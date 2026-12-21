@@ -128,5 +128,10 @@ def rider(name, k, seed):
     m.box((0, .04, 1.05), (.36, .27, .22), p, (0, 0, 0), .05); m.box((0, -.04, 1.33), (.44, .28, .52), j, (.32, 0, 0), .07, .86)
     h = JACK[(k * 3 + 1) % 8]; m.ball((0, -.14, 1.76), .145, h, 2, (1, 1.12, 1)); m.box((0, -.275, 1.745), (.20, .07, .085), (.9, .35, .05), bev=.02); m.box((0, -.21, 1.64), (.15, .13, .11), DARK, bev=.03); m.done(name)
 for i in range(4): rider("Skieur%d" % i, [1, 2, 3, 5][i], i)
+# main gantée, manchette et bâton pour la vue à la première personne (origine : le poing ; avant = -Y)
+for nm, s in (("MainG", -1), ("MainD", 1)):
+    m = M(); g = (.05, .052, .065); m.box((0, 0, 0), (.085, .115, .10), g, (.1, 0, 0), .022, .9); m.box((0, -.045, -.012), (.080, .05, .085), (.075, .078, .09), (.35, 0, 0), .016); m.box((s * -.052, -.012, .030), (.035, .085, .038), g, (.2, 0, s * .25), .012)
+    m.box((s * .012, .105, -.012), (.098, .10, .105), (.075, .078, .09), (.12, 0, 0), .02); m.box((s * .035, .27, -.045), (.125, .26, .13), (.52, .035, .045), (.18, 0, s * -.12), .03); m.box((s * .085, .52, -.13), (.15, .32, .155), (.42, .025, .035), (.30, 0, s * -.18), .035)
+    m.rod((0, -.012, -.02), (0, -.035, .115), .017, DARK, 7, .021); m.rod((0, -.012, -.05), (0, .30, -1.02), .009, (.62, .06, .07), 6, .007); m.rod((0, .285, -.97), (0, .29, -.985), .045, DARK, 7); m.done(nm)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)

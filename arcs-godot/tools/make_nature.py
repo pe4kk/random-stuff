@@ -19,7 +19,7 @@ def build(name, tris):
 def tint(c, r, amt=0.10):
     k = 1 + r.uniform(-amt, amt); return tuple(max(0, min(1, x * k)) for x in c)
 BARK = (0.115, 0.06, 0.04)
-SNOW = (0.88, 0.91, 0.96)
+SNOW = (0.83, 0.86, 0.91)
 def conifer(name, seed, tiers, sides, width, green, snow=0.62, bare=0.10, shape=1.0, simple=False):
     r = random.Random(seed); T = []
     n = 5
@@ -46,8 +46,8 @@ def conifer(name, seed, tiers, sides, width, green, snow=0.62, bare=0.10, shape=
             if not simple: T.append((under, b, a, tuple(x * .38 for x in green)))
     build(name, T)
 G1, G2, G3 = (0.045, 0.135, 0.105), (0.06, 0.155, 0.09), (0.035, 0.105, 0.10)
-conifer("Sapin0", 3, 7, 6, 0.40, G1, .50); conifer("Sapin1", 8, 8, 5, 0.34, G3, .42, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
-conifer("Loin0", 3, 3, 3, 0.40, G1, .50, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .42, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
+conifer("Sapin0", 3, 7, 6, 0.40, G1, .63); conifer("Sapin1", 8, 8, 5, 0.34, G3, .56, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
+conifer("Loin0", 3, 3, 3, 0.40, G1, .63, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .56, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
 
 def shard(r, c, w, h, lean, tip=0.16, n=5):
     """éclat de roche : base anguleuse, sommet pointu ou en biseau, arêtes vives"""
@@ -70,14 +70,19 @@ def drift(q, sx=1.0, n=9):
     o = []; R = []; I = []
     for i in range(n):
         a = 6.283 * i / n; k = r.uniform(.88, 1.15) * (1.35 if math.cos(a - .8) > .4 else 1.0)
-        R.append(Vector((q * 1.35 * k * sx * math.cos(a), q * 1.35 * k * math.sin(a), -.16))); I.append(Vector((q * .62 * sx * math.cos(a), q * .62 * math.sin(a), .30 + r.uniform(-.05, .07))))
+        R.append(Vector((q * 1.35 * k * sx * math.cos(a), q * 1.35 * k * math.sin(a), -.25))); I.append(Vector((q * .62 * sx * math.cos(a), q * .62 * math.sin(a), .26 + r.uniform(-.05, .05))))
     for i in range(n):
         b = (i + 1) % n; o += [(R[i], R[b], I[b], tint(SNOW, r, .02)), (R[i], I[b], I[i], tint(SNOW, r, .02))]
     return o
-build("Roche0", shard(r, (0, 0, 0), (.75, .6), 1.15, (.25, .05, 0)) + shard(r, (.65, .15, -.1), (.5, .45), .7, (.3, .1, 0)) + drift(.95, 1.25))
-build("Roche1", shard(r, (0, 0, 0), (.6, .5), 1.7, (.18, 0, 0), .1) + shard(r, (-.6, .1, 0), (.5, .4), 1.05, (.12, .05, 0)) + shard(r, (.55, -.2, -.1), (.45, .4), .8, (.3, 0, 0)) + drift(.95, 1.2))
-build("Roche2", shard(r, (0, 0, 0), (1.05, .55), .75, (.35, .1, 0), .3, 6) + shard(r, (-.7, .3, 0), (.45, .45), .95, (.2, 0, 0)) + drift(1.0, 1.25))
-build("Roche3", shard(r, (0, 0, 0), (.8, .5), 1.25, (.22, .05, 0), .2) + shard(r, (.75, 0, 0), (.5, .45), 1.55, (.25, 0, 0), .08) + shard(r, (-.75, -.1, -.1), (.55, .5), .65, (.2, .1, 0)) + shard(r, (.2, -.6, -.15), (.4, .35), .5, (.3, 0, 0)) + drift(1.05, 1.3))
+def block(c, w, h, lean, tip=.42, n=6):
+    """rocher trapu : corps en biseau, plus une épaule plus basse qui fait une marche"""
+    a = r.uniform(0, 6.28); o = Vector((math.cos(a) * w[0], math.sin(a) * w[1], 0)) * .62; c = Vector(c)
+    return shard(r, c, w, h, lean, tip, n) + shard(r, c + o, (w[0] * .72, w[1] * .74), h * r.uniform(.46, .62), lean, tip * 1.15, 5)
+build("Roche0", block((0, 0, 0), (.80, .66), .95, (.25, .05, 0)) + shard(r, (.75, .25, -.1), (.42, .4), .45, (.3, .1, 0), .5))
+build("Roche1", block((0, 0, 0), (.62, .55), 1.45, (.20, 0, 0), .30) + shard(r, (-.65, .15, -.05), (.5, .42), .75, (.14, .05, 0), .45))
+build("Roche2", block((0, 0, 0), (1.10, .62), .66, (.35, .1, 0), .55) + shard(r, (-.75, .35, 0), (.45, .45), .62, (.2, 0, 0), .5))
+build("Roche3", block((0, 0, 0), (.85, .6), 1.05, (.22, .05, 0), .45) + shard(r, (.2, -.65, -.12), (.42, .38), .42, (.3, 0, 0), .5))
+build("Talus", drift(1.0, 1.2, 9))
 # très loin : trois pans
 def far_tree(name, g, w, k):
     r = random.Random(1); T = []; top = Vector((0, 0, 1))
@@ -86,6 +91,6 @@ def far_tree(name, g, w, k):
         for i in range(3):
             a, b = R[i], R[(i + 1) % 3]; ma, mb = ap.lerp(a, k), ap.lerp(b, k); T += [(ma, a, b, tint(g, r)), (ma, b, mb, tint(g, r)), (ap, ma, mb, SNOW)]
     build(name, T)
-far_tree("Tres0", G1, .36, .52); far_tree("Tres1", G3, .30, .45); far_tree("Tres2", G2, .38, .60)
+far_tree("Tres0", G1, .36, .62); far_tree("Tres1", G3, .30, .57); far_tree("Tres2", G2, .38, .60)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)

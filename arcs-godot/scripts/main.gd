@@ -44,6 +44,7 @@ var _up := Vector3.UP               # redressement du skieur, lissé
 var _air := 0.0
 var _cam_off := Vector3.ZERO        # la caméra suit un écart lissé, jamais une position en retard
 var _look_off3 := Vector3.ZERO
+var hands := []
 var burst: GPUParticles3D
 var _tip := 0                       # conseils de tremplin déjà donnés
 var _kicks: Array = []
@@ -230,7 +231,7 @@ func _environment() -> void:
 	env.tonemap_exposure = 0.71
 	env.tonemap_white = 6.0
 	env.ambient_light_energy = 0.74
-	env.ambient_light_sky_contribution = 0.6
+	env.ambient_light_sky_contribution = 0.3
 	env.ambient_light_color = Color(0.58, 0.70, 0.94)
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
@@ -275,7 +276,7 @@ func _nature() -> void:
 	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
 	_tree_mat = tree_mat; _saplings = [kit["Loin0"], kit["Loin1"], kit["Loin2"]]
 	forest.build(tree_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n]))
-	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3"].map(func(n): return kit[n]))
+	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
 	_cliffs(rock_mat)
 	skier.rocks = rocks
@@ -589,6 +590,14 @@ func _update_camera(dt: float, snap: bool) -> void:
 	var target: Vector3
 	var look: Vector3
 	body.set_first_person(cam_mode == 2 and skier.crash_t <= 0.0)
+	if hands.is_empty():
+		for nm in ["MainD", "MainG"]:
+			var h := MeshInstance3D.new(); h.mesh = station.kit[nm]; h.material_override = station.mat; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; camera.add_child(h); hands.append(h)
+	for i in 2:                               # deux mains symétriques devant soi : elles vivent avec la vitesse, les virages et l'élan
+		var sd := -1.0 if i == 0 else 1.0; var h: Node3D = hands[i]; h.visible = cam_mode == 2 and skier.crash_t <= 0.0
+		var bob := sin(skier.t * 9.0 + i * 1.3) * 0.004 * minf(1.0, sp / 12.0)
+		h.position = Vector3(sd * (0.36 - 0.10 * skier.tuck) + v_lean * 0.05, -0.31 + bob + sd * v_lean * 0.10 + 0.06 * _air, -0.56 - 0.06 * skier.tuck)
+		h.rotation = Vector3(-0.42, PI + sd * 0.20, v_lean * 0.25)
 	camera.near = 0.04 if cam_mode == 2 else 0.3
 	if cam_mode == 2:
 		# aux yeux du skieur : suit la tête (flexion, inclinaison), vibre avec la vitesse
@@ -637,11 +646,11 @@ func _update_camera(dt: float, snap: bool) -> void:
 # --------------------------------------------------------------- neige : traces et gerbes
 func _make_spray() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = 1500; p.lifetime = 0.85; p.local_coords = false; p.emitting = false
+	p.amount = 1600; p.lifetime = 0.62; p.local_coords = false; p.emitting = false
 	p.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 20, 50))
 	var m := ParticleProcessMaterial.new()
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.12, 0.03, 0.7)
-	m.direction = Vector3(0, 1, 0); m.spread = 24.0
+	m.direction = Vector3(0, 1, 0); m.spread = 15.0
 	m.initial_velocity_min = 1.5; m.initial_velocity_max = 5.5
 	m.gravity = Vector3(0, -8.5, 0); m.damping_min = 1.0; m.damping_max = 2.5
 	m.angle_min = 0.0; m.angle_max = 360.0; m.angular_velocity_min = -400.0; m.angular_velocity_max = 400.0
@@ -679,11 +688,11 @@ func _update_snow_fx() -> void:
 	# la neige part de la carre du ski extérieur, vers l'extérieur du virage
 	var out := signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
 	var ob := Basis(b.basis.x.normalized(), b.basis.y.normalized(), b.basis.z.normalized())
-	spray.global_transform = Transform3D(ob, v_pos + ob.x * 0.20 * -out + Vector3(0, 0.06, 0))
+	spray.global_transform = Transform3D(ob, v_pos + ob.x * 0.24 * -out - ob.z * 0.45 + Vector3(0, 0.05, 0))
 	var pm := spray.process_material as ParticleProcessMaterial
-	pm.direction = (skier.vel * 0.05 - ob.x * out * 0.9 + Vector3(0, 0.75, 0)).normalized()
+	pm.direction = (skier.vel * 0.02 - ob.x * out * 1.0 + Vector3(0, 0.55, 0)).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
-	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.7)
+	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
 
 # --------------------------------------------------------------- interface
 ## fines paillettes de neige dans l'air : donnent la vitesse
@@ -740,16 +749,17 @@ func _build_ui() -> void:
 	hud_badge = _panel(Color(0.1, 0.3, 0.8), 24, 5)
 	hud_piste = _label(34, Color.WHITE, font_bold); hud_badge.add_child(hud_piste)
 	_place(hud_badge, Control.PRESET_CENTER_TOP, Vector2(0, 28))
-	hud_msg = _label(46, Color.WHITE, font_bold); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 150))
+	hud_msg = _label(46, Color.WHITE, font_bold); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var mb := StyleBoxFlat.new(); mb.bg_color = Color(GameMenu.INK, 0.66); mb.set_corner_radius_all(8); mb.content_margin_left = 26; mb.content_margin_right = 26; mb.content_margin_top = 4; mb.content_margin_bottom = 6; hud_msg.add_theme_stylebox_override("normal", mb); _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 150))
 	# slalom
 	hud_panel = _panel(Color(GameMenu.INK, 0.72), 26, 4); hud_panel.custom_minimum_size = Vector2(320, 208); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-36, 28))
 	hud_time = _label(84, Color.WHITE, font_bold); hud_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_time, Control.PRESET_TOP_RIGHT, Vector2(-62, 26))
 	hud_info = _label(32, Color(1, 1, 1, 0.92)); hud_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_info, Control.PRESET_TOP_RIGHT, Vector2(-62, 128))
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
 	# rappel des commandes, seulement au début
-	hud = _panel(Color(GameMenu.INK, 0.60), 22, 12)
-	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→  tourner\n↑  schuss\n↓  freiner\nEspace  sauter\nC  caméra\nÉchap  menu"; hud.add_child(hl)
-	_place(hud, Control.PRESET_CENTER_LEFT, Vector2(36, 0))
+	hud = _panel(Color(0, 0, 0, 0), 0, 0)
+	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu"; hud.add_child(hl)
+	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
 	var maptex: Texture2D = load("res://data/map.png")
 	mini_map = MapView.new(maptex, lifts, true)
 	mini_map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mini_map.offset_left = 36; mini_map.offset_right = 276; mini_map.offset_top = -276; mini_map.offset_bottom = -36
@@ -796,7 +806,8 @@ func _snap_view() -> void:
 	_update_camera(1.0, true)
 
 var _steer := 0.0
-var _hint_t := 14.0
+var _hint_t := 8.0
+var _first_run := true
 ## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
 func _steer_axis(dt: float) -> float:
 	var want := Input.get_axis("left", "right")
@@ -821,7 +832,7 @@ func _message(t: String, dur: float) -> void:
 
 func _restart() -> void:
 	if slalom.state != "off": _start_slalom(); return
-	_hint_t = 14.0
+	_hint_t = 8.0 if _first_run else 0.0; _first_run = false
 	_depart(home_spot[0], home_spot[1])
 	_message(home_spot[2], 4.0)
 
@@ -835,7 +846,7 @@ func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
 	var st := _start_near(top, str(lifts[i].name))
 	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name)]
-	slalom.stop(); _toggle_map(false); _hint_t = 6.0
+	slalom.stop(); _toggle_map(false)
 	_depart(st[0], st[1])
 	_message(home_spot[2], 2.0)
 
@@ -1000,6 +1011,7 @@ func _update_hud(dt: float) -> void:
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
+	hud_msg.visible = hud_msg.text != ""; hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	mini_map.center = Vector2(skier.pos.x, skier.pos.z)
 	mini_map.player = skier.pos; mini_map.player_yaw = skier.yaw
 	mini_map.queue_redraw()

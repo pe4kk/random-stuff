@@ -45,7 +45,7 @@ func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07))
 		m.shader = load("res://shaders/ski_wear.gdshader")
 		m.set_shader_parameter("part", {"Veste": 0, "Manches": 0, "Pantalon": 1, "Gants": 2}[nm])
 		m.set_shader_parameter("main_color", jacket if nm in ["Veste", "Manches"] else pants)
-		m.set_shader_parameter("accent", Color(0.05, 0.06, 0.08) if nm in ["Veste", "Manches"] else Color(0.5, 0.52, 0.55))
+		m.set_shader_parameter("accent", Color(0.05, 0.06, 0.08) if nm in ["Veste", "Manches"] else pants * 1.5)
 		mat_for[nm] = m
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name).begins_with("Human_") or String(mi.name).begins_with("Human."): mi.visible = false; continue      # yeux, cils et sourcils : derrière le masque
@@ -161,8 +161,9 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 ## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, crash 0/1
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
 func set_first_person(on: bool) -> void:
+	for p in poles: p.visible = not on
 	for mi in meshes:
-		for nm in ["Human", "Veste", "Cagoule", "Casque", "Masque"]:
+		for nm in ["Human", "Veste", "Manches", "Gants", "Cagoule", "Casque", "Masque"]:
 			if String(mi.name).begins_with(nm): mi.visible = not on
 
 ## position des yeux (repère monde)

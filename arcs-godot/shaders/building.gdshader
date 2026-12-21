@@ -12,7 +12,9 @@ void fragment() {
 	vec2 f = vec2(fract(bay), fract(fl)); vec2 id = floor(vec2(bay, fl));
 	float fade = 1.0 - smoothstep(0.25, 0.9, max(fwidth(bay), fwidth(fl)));
 	float ok = step(0.0, UV.y) * step(UV.y, UV2.y - 1.2) ;
-	float win = step(0.16, f.x) * step(f.x, 0.84) * step(0.30, f.y) * step(f.y, 0.80) * ok;
+	float win = smoothstep(0.16 - fwidth(bay), 0.16 + fwidth(bay), f.x) * smoothstep(0.84 + fwidth(bay), 0.84 - fwidth(bay), f.x) * smoothstep(0.30 - fwidth(fl), 0.30 + fwidth(fl), f.y) * smoothstep(0.80 + fwidth(fl), 0.80 - fwidth(fl), f.y) * ok;
+	float af = max(fwidth(bay), 0.001), av = max(fwidth(fl), 0.001);
+	float fr = smoothstep(0.12 - af, 0.12 + af, f.x) * smoothstep(0.88 + af, 0.88 - af, f.x) * smoothstep(0.25 - av, 0.25 + av, f.y) * smoothstep(0.85 + av, 0.85 - av, f.y) * ok;      // encadrement en bois
 	float hb = hash12(id + UV2.x * 19.0);
 	win *= step(0.13, hb);                                                       // quelques travées pleines
 	win *= 1.0 - step(0.47, f.x) * step(f.x, 0.53) * step(0.45, style);          // fenêtres à deux battants
@@ -24,7 +26,10 @@ void fragment() {
 	vec3 lit = vec3(0.95, 0.62, 0.28);
 	float on = step(mix(0.93, 0.62, g_mood.z), h); glass = mix(glass, lit * 0.5, on);
 	EMISSION = lit * on * win * fade * (0.12 + 0.9 * g_mood.z);
-	vec3 det = mix(mix(c, c * 0.62, slab), glass, win);
+	fr *= step(0.13, hb);
+	vec3 wood = vec3(0.24, 0.125, 0.065) * (0.85 + 0.15 * step(0.5, fract(UV.x * 5.0)));
+	vec3 wall = mix(mix(c, c * 0.62, slab), wood, step(UV.y, 1.05));                       // soubassement en bois
+	vec3 det = mix(mix(wall, wood * 0.8, fr), glass, win);
 	det = mix(det, mix(vec3(0.30, 0.16, 0.08), c * 0.8, 0.35) * (0.86 + 0.14 * step(0.5, fract(UV.x * 4.0))), balc);
 	float eave = 1.0 - 0.42 * step(UV2.y - 2.1, UV.y) * fade;                         // ombre sous l'avant-toit
 	ALBEDO = mix(avg, det, fade) * eave;

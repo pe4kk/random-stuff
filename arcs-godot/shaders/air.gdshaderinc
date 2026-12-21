@@ -16,16 +16,27 @@ vec4 air(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
 	float a = 1.0 - exp(-d * g_haze.w);
 	vec4 o = vec4(air_color(dir, d), a);
-	// mer de nuages : évaluée sur son plan, elle garde sa vraie perspective
-	if (w.y < g_cloud.w + 120.0 && cam.y > g_cloud.w + 60.0) {
-		vec2 q = cam.xz + dir.xz * min(d, (cam.y - g_cloud.w) / max(-dir.y, 0.0001));
-		float L = mix(900.0, 1500.0, smoothstep(5000.0, 7000.0, d)), l = L * 0.345;
-		float n = air_puff(q, L, l);
-		float n2 = air_puff(q + g_sun.xz * 130.0, L, l);
-		float top = g_cloud.w + (n - 0.5) * 230.0;
-		float k = smoothstep(top + 22.0, top - 34.0, w.y) * g_cloud_low.a * smoothstep(900.0, 2600.0, d);
-		vec3 cc = mix(g_cloud_low.rgb, g_cloud.rgb * 1.45, smoothstep(0.0, 0.80, 0.50 + (n - n2) * 1.5 + (n - 0.5) * 0.9));
-		o = vec4(mix(o.rgb * o.a, mix(cc, o.rgb, a * 0.28), k) / max(mix(o.a, 1.0, k), 0.0001), mix(o.a, 1.0, k));
+	// mer de nuages : le rayon avance dans un vrai relief de nuages, les dos cachent les creux
+	const float R = 120.0;
+	if (dir.y < -0.002 && w.y < g_cloud.w + R && cam.y > g_cloud.w + R) {
+		float t0 = (cam.y - g_cloud.w - R) / -dir.y, t1 = min(d, (cam.y - g_cloud.w + R) / -dir.y);
+		if (t0 > 900.0 && t1 > t0) {
+			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0, L = 900.0, l = 330.0, gap = 1.0;
+			for (int i = 0; i < 16; i++) {
+				vec2 q = cam.xz + dir.xz * t; L = mix(900.0, 3600.0, smoothstep(2500.0, 13000.0, t)); l = L * 0.37;
+				n = air_puff(q, L, l); float g = cam.y + dir.y * t - (g_cloud.w + (n - 0.5) * 2.0 * R);
+				if (g < 0.0) { t -= dt * (-g) / max(gap - g, 0.001); break; }
+				gap = g; t += dt;
+			}
+			if (t < d) {
+				vec2 q = cam.xz + dir.xz * t; n = air_puff(q, L, l);
+				float n2 = air_puff(q + normalize(g_sun.xz) * L * 0.16, L, l), x = 0.5 + (n - n2) * 2.0 + (n - 0.5) * 0.9;
+				float lit = smoothstep(0.05, 0.85, x) * 0.7 + smoothstep(0.40, 0.60, x) * 0.3;
+				vec3 cc = mix(g_cloud_low.rgb, g_cloud.rgb * 1.45, lit); float ca = (1.0 - exp(-t * g_haze.w)) * 0.45;
+				float k = smoothstep(0.0, 90.0, d - t) * g_cloud_low.a * smoothstep(900.0, 2200.0, t);
+				o = vec4(mix(o.rgb * o.a, mix(cc, air_color(dir, t), ca), k) / max(mix(o.a, 1.0, k), 0.0001), mix(o.a, 1.0, k));
+			}
+		}
 	}
 	return o;
 }

@@ -20,7 +20,7 @@ void fragment() {
 	c *= mix(v_tint, vec3(1.0), white);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float s = snow_on_top * smoothstep(0.60, 0.66, up);
-	ALBEDO = mix(c, vec3(0.88, 0.91, 0.96), s);
+	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91), s);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }

@@ -59,6 +59,9 @@ for x, z, r, a, t, _ in iso:
         if free(u, v): fam.append([u, v, q, a + rng.uniform(-.3, .3), t, rng.integers(0, 4)])
 out.append(np.array(fam)); print(len(fam), "compagnons")
 np.concatenate(out).astype(np.float32).tofile(os.path.join(d, "rocks.f32"))
+def place_group(c, t, w, big):
+    g = [[*c, big, 0.]] + [[*(c + t * u + w * v), big * k, 0.] for u, v, k in ((big * 1.3, big * .3, .62), (-big * 1.2, big * .5, .5), (big * .5, -big * .9, .28), (-big * .6, -big * .9, .22))]
+    a = rng.uniform(0, 6.28); return [[x, z, q, a + rng.uniform(-.25, .25), rng.uniform(-.08, .08), rng.integers(0, 4)] for x, z, q, _ in g if free(x, z)]
 # bosquets d'altitude, côté soleil couchant : leurs ombres rayent les longues pentes nues
 T = np.fromfile(os.path.join(d, "trees.f32"), np.float32).reshape(-1, 3); F = json.load(open(os.path.join(d, "features.json"))); trees = []; spots = []
 lifts = np.vstack([np.array([np.linspace(l["pts"][i], l["pts"][i + 1], 40) for i in range(len(l["pts"]) - 1)]).reshape(-1, 2) for l in F["lifts"]])
@@ -76,4 +79,23 @@ for p in F["pistes"]:
             v = c + w * rng.uniform(-5, 14) + t * rng.normal(0, 8)
             if free(*v) and all(np.hypot(v[0] - e[0], v[1] - e[1]) > 2.6 for e in g): g.append([*v, rng.uniform(6, 15)])
         if len(g) > 3: trees += g; spots.append(c)
+# le cadre : tous les 170 m, alternés gauche et droite, un bosquet serré ou une barre rocheuse trapue près du bord
+bars = []; side = 1
+for p in F["pistes"]:
+    if p["area"] or p["name"] not in ("Belvédère", "Cachette"): continue
+    q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
+    if len(q) < 2: continue
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)]); k = 0; s = 70.0
+    while s < L[-1] - 50:
+        t = at(s + 5) - at(s - 5); t /= max(1e-6, np.linalg.norm(t)); w = np.array([-t[1], t[0]]) * side; c = at(s) + w * 32; y = h[int((c[1] + 2048) / 2), int((c[0] + 2048) / 2)]
+        if not free(*c) or np.hypot(*(lifts - c).T).min() < 22 or np.hypot(*(T[:, :2] - c).T).min() < 12 or any(np.hypot(c[0] - e["x"], c[1] - e["z"]) < 24 for e in kick) or any(np.hypot(*(c - o)) < 45 for o in spots): s += 12; continue
+        if k % 2 == 0 or y > 2280: bars += place_group(c, t, w, rng.uniform(3.2, 4.8))
+        else:
+            g = []
+            for _ in range(8):
+                v = c + w * rng.uniform(-2, 9) + t * rng.normal(0, 6)
+                if free(*v) and all(np.hypot(v[0] - e[0], v[1] - e[1]) > 2.4 for e in g): g.append([*v, rng.uniform(7, 16)])
+            trees += g
+        spots.append(c); k += 1; side = -side; s += 150
+R0 = np.fromfile(os.path.join(d, "rocks.f32"), np.float32).reshape(-1, 6); np.vstack([R0, np.array(bars, np.float32)]).tofile(os.path.join(d, "rocks.f32")); print(len(bars), "rochers de cadre")
 np.array(trees, np.float32).tofile(os.path.join(d, "groves.f32")); print(len(spots), "bosquets,", len(trees), "sapins")

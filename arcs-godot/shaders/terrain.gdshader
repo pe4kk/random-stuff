@@ -80,7 +80,7 @@ void fragment() {
 
 	// --- neige : une nuance par facette
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * id);
-	alb *= mix(0.885 + 0.125 * id, 1.0, piste);
+	alb *= mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);        // hors piste plus froid : la piste se lit d'un coup d'œil
 	// la pente se lit : versants tournés vers le soleil plus clairs, et grands pans de neige plus ou moins tassée
 	alb *= mix(0.90, 1.03, smoothstep(-0.25, 0.35, dot(n.xz, normalize(g_sun.xz))));
 	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, vnoise(p.xz / vec2(55.0, 140.0)));
@@ -92,12 +92,12 @@ void fragment() {
 		vec2 fall = normalize(n.xz + vec2(1e-4));
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
 		float fw = fwidth(across);
-		float cord = cos(across * 42.0) * (1.0 - smoothstep(0.03, 0.075, fw)) * (1.0 - smoothstep(5.0, 28.0, dist));
+		float cord = cos(across * 42.0) * (1.0 - smoothstep(0.03, 0.075, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw));
-		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(1.0, 4.0, fw));
-		alb *= mix(1.0, 0.985 - 0.045 * band - 0.045 * seam + 0.022 * cord, piste);
-		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.07 * piste);
+		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
+		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam + 0.030 * cord, piste);
+		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.07 * max(0.45, smoothstep(0.08, 0.45, g_sun.y)) * piste);
 	} else {
 		// neige travaillée hors piste : petites vagues de vent, de près seulement
 		float k = 1.0 - smoothstep(10.0, 60.0, dist);
@@ -114,6 +114,7 @@ void fragment() {
 	// --- roche : facettes raides, strates horizontales
 	float lim = in_core ? 0.325 : 0.235;
 	float rock = step(lim, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
+	if (in_core) rock *= step(3300.0, dist);       // de près, les parois sont de vrais triangles (data/cliffs.bin)
 	vec3 rc = mix(rock_dark, rock_light, id);
 	float strata = fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3);
 	rc *= 0.90 + 0.16 * step(0.42, strata);
@@ -123,9 +124,12 @@ void fragment() {
 	float forest = in_core ? m.g * smoothstep(2900.0, 3300.0, dist) : texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
 	if (forest > 0.02) {
 		// masses pleines à lisière déchiquetée, percées de clairières
-		float e = vnoise(p.xz / 38.0) * 0.6 + vnoise(p.xz / 11.0) * 0.4;
-		float cover = smoothstep(0.42, 0.50, forest + (e - 0.5) * 0.55) * (1.0 - smoothstep(0.70, 0.74, vnoise(p.xz / 160.0)));
-		alb = mix(alb, mix(vec3(0.045, 0.085, 0.095), vec3(0.075, 0.125, 0.125), step(0.5, vnoise(p.xz / 90.0))) * (0.85 + 0.3 * id), cover * (1.0 - rock));
+		float e = vnoise(p.xz / 38.0) * 0.45 + vnoise(p.xz / 11.0) * 0.30 + mix(vnoise(p.xz / 4.0), 0.5, smoothstep(2500.0, 7000.0, dist)) * 0.25;
+		// couloirs : la forêt s'ouvre dans les creux du vrai relief, le long de la pente
+		float gully = in_core ? 0.0 : (H(p.xz + vec2(70.0, 0.0)) + H(p.xz - vec2(70.0, 0.0)) + H(p.xz + vec2(0.0, 70.0)) + H(p.xz - vec2(0.0, 70.0))) * 0.25 - p.y;
+		forest *= 1.0 - 0.8 * smoothstep(1.5, 7.0, gully);
+		float cover = smoothstep(0.38, 0.52, forest + (e - 0.5) * 0.75);
+		alb = mix(alb, mix(vec3(0.042, 0.082, 0.085), vec3(0.055, 0.100, 0.098), step(0.5, vnoise(p.xz / 90.0))) * (0.85 + 0.3 * id), cover * (1.0 - rock));
 	}
 	float line = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
 	float ground = in_core ? 0.0 : 1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0);

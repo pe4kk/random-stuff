@@ -79,7 +79,7 @@ func _draw() -> void:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
 		var w0 := world_to_screen(Vector2(-half, -half)); var w1 := world_to_screen(Vector2(half, half))
 		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
-		var busy: Array[Rect2] = []
+		var busy: Array[Rect2] = [Rect2(0, 0, size.x, 84)]
 		for i in lifts.size():
 			var l: Dictionary = lifts[i]
 			var p := world_to_screen(l.top)
