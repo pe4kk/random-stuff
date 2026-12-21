@@ -88,7 +88,8 @@ void fragment() {
 	vec4 m = vec4(0.0);
 	float inCore = step(max(abs(p.x), abs(p.z)), core_half - 4.0);
 	if (inCore > 0.5) m = texture(core_mask, (p.xz + core_half) / (2.0 * core_half));
-	float forestMid = texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - inCore);
+	float forestMid = texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - inCore)
+		* (1.0 - smoothstep(mid_half - 600.0, mid_half, max(abs(p.x), abs(p.z))));   // hors du masque : pas de forêt étirée
 	float piste = smoothstep(0.35, 0.75, m.r);
 	float edge = smoothstep(0.1, 0.22, m.r) * (1.0 - smoothstep(0.26, 0.38, m.r));
 	float low = vnoise(p.xz / 530.0) * 0.6 + vnoise(p.xz / 190.0) * 0.4;

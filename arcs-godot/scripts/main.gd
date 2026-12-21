@@ -213,7 +213,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("camera"): cam_mode = (cam_mode + 1) % 3
 		var frozen := paused or map_view.visible
 		var inp := {
-			"steer": Input.get_axis("left", "right"), "tuck": Input.get_action_strength("tuck"),
+			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"),
 		}
 		if not args.has("shot") and not frozen:
@@ -345,7 +345,11 @@ func _inputs() -> void:
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
-			var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(act, e)
+			var e := InputEventKey.new()
+			# direction : position des touches ; lettres (M, N, R, C) : ce qui est écrit dessus, AZERTY compris
+			if act in ["left", "right", "tuck", "brake"]: e.physical_keycode = k
+			else: e.keycode = k
+			InputMap.action_add_event(act, e)
 	var pads := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "tuck": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "brake": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
@@ -417,6 +421,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		look = p + cam_dir * 6.0 + Vector3(0, 0.9, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
 	cam_pos = cam_pos.lerp(target, k)
+	cam_pos.y = maxf(cam_pos.y, core.height(cam_pos.x, cam_pos.z) + 1.2)
 	cam_look = look if snap else cam_look.lerp(look, minf(1.0, dt * 10.0))
 	camera.position = cam_pos
 	camera.look_at(cam_look)
@@ -527,6 +532,19 @@ func _build_ui() -> void:
 	pause_panel.visible = false
 	root.add_child(pause_panel)
 
+## téléportation : corps et caméra replacés d'un coup
+func _snap_view() -> void:
+	_update_body(1.0)
+	_update_camera(1.0, true)
+
+var _steer := 0.0
+## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
+func _steer_axis(dt: float) -> float:
+	var want := Input.get_axis("left", "right")
+	var rate := 7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0)
+	_steer = move_toward(_steer, want, rate * dt)
+	return _steer
+
 func _toggle_pause(on: bool) -> void:
 	paused = on
 	pause_panel.visible = on
@@ -545,6 +563,7 @@ func _message(t: String, dur: float) -> void:
 
 func _restart() -> void:
 	skier.place(spawn.x, spawn.z, spawn_yaw)
+	_snap_view()
 	tracks.reset()
 	_message("Sommet du Mont-Blanc : suis Belvédère vers Cachette, ou plonge dans la Mont-Blanc", 5.0)
 
@@ -552,6 +571,7 @@ func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
 	var st := _start_near(top, str(lifts[i].name))
 	skier.place(st[0].x, st[0].z, st[1])
+	_snap_view()
 	tracks.reset()
 	_toggle_map(false)
 	_message("Sommet : " + str(lifts[i].name), 2.0)

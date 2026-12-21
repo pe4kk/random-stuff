@@ -48,6 +48,9 @@ func place(x: float, z: float, y_aw: float) -> void:
 	yaw = y_aw
 	grounded = true
 	crash_t = 0.0
+	tumble = Vector3.ZERO
+	lean = 0.0; skid = 0.0; compress = 0.0
+	_edge_loss = 0.0; _jump_held = false
 
 func _crash(msg: String) -> void:
 	if crash_t > 0.0: return
@@ -104,8 +107,10 @@ func step(dt: float, inp: Dictionary) -> void:
 		var yaw_rate := -steer * (absf(vf) / R)
 		# virage limité par l'adhérence : à grande vitesse le rayon s'élargit, pas de chute pour un coup de direction
 		if absf(vf) > 1.0:
-			var lim := (grip * 1.3) / absf(vf)
-			yaw_rate = clampf(yaw_rate, -lim, lim)
+			# les carres doivent fournir le virage ET retenir la gravité de côté : |a_virage - g_côté| <= adhérence
+			var lim := grip * (0.95 + 0.6 * brake)
+			var g_side := -G * SLOPE_BOOST * l.y
+			yaw_rate = clampf(yaw_rate * vf, minf(g_side - lim, 0.0), maxf(g_side + lim, 0.0)) / vf
 		yaw_rate += -steer * 1.9 * maxf(0.0, 1.0 - sp / 9.0)     # pivot à basse vitesse
 		yaw_rate += -steer * brake * 1.2                          # dérapage piloté
 		yaw += yaw_rate * dt
@@ -122,7 +127,8 @@ func step(dt: float, inp: Dictionary) -> void:
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
 		if inp.push > 0.0 and sp < 11.0:
-			a += d * (4.2 * inp.push * (1.0 - sp / 11.0))
+			# presque à l'arrêt : montée en canard, pour toujours pouvoir ressortir d'un creux
+			a += d * ((4.2 * (1.0 - sp / 11.0) + 3.0 * maxf(0.0, 1.0 - sp / 2.0)) * inp.push)
 		if brake > 0.05 and sp > 0.01:
 			a -= vel * (minf(brake * 5.5, sp / dt) / sp)
 		vel += a * dt
@@ -225,9 +231,4 @@ func _collide(crashed: bool) -> void:
 				vel.x -= vn * dx / l * 1.3; vel.z -= vn * dz / l * 1.3
 			if not crashed and sp > 6.0 and vn < -3.0: _crash("Sapin !")
 			vel *= 0.7
-	if mask.building(pos.x, pos.z) > 0.75:
-		var sp := speed()
-		pos -= vel * (2.0 / 60.0)
-		vel *= -0.25
-		pos.y = hf.height(pos.x, pos.z)
-		if not crashed and sp > 6.0: _crash("Bâtiment !")
+	# bâtiments : pas de collision tant qu'ils ne sont pas affichés (murs invisibles, skieur coincé au front de neige)
