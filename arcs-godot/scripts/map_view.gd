@@ -47,6 +47,10 @@ func world_to_screen(w: Vector2) -> Vector2: return size / 2.0 + (w - center) / 
 func screen_to_world(s: Vector2) -> Vector2: return center + (s - size / 2.0) * mpp
 
 func _draw() -> void:
+	if not mini:                      # la carte remplit toujours l'écran
+		mpp = minf(mpp, 2.0 * half / maxf(size.x, 1.0))
+		var lim := Vector2(half, half) - size * mpp / 2.0
+		center = center.clamp(-lim, lim)
 	var r := Rect2(Vector2.ZERO, size)
 	if mini:
 		draw_circle(size / 2.0, size.x / 2.0, Color(1, 1, 1, 0.9))

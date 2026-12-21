@@ -5,7 +5,7 @@ extends Control
 signal action(id: String)
 const ACCENT := Color(1.0, 0.48, 0.12)
 const INK := Color(0.045, 0.085, 0.14)
-var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0}
+var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true}
 var page := ""
 var bold: Font
 var _box: VBoxContainer
@@ -67,11 +67,14 @@ func open(p: String, data := {}) -> void:
 		"options":
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
 			first = _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
+			_cycle("Secousses de caméra", ["Non", "Oui"], "shake")
 			_gap(12); button("Retour", "back")
 		"run":
 			_from = "pause"
 			label("En bas !", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
 			label("Vitesse maximale   %d km/h\nDistance   %.1f km      Dénivelé   %d m\nSauts   %d      Plus long   %d m" % [data.vmax, data.dist / 1000.0, data.drop, data.jumps, data.best_jump], 32, Color(1, 1, 1, 0.92))
+			if data.get("records", []).size() > 0: label("\n".join(PackedStringArray(data.records)), 30, ACCENT)
+			elif data.get("best", 0.0) > 0.0: label("Record sur cette descente : " + fmt(data.best), 28, Color(1, 1, 1, 0.75))
 			if data.falls > 0: label("Chutes   %d" % data.falls, 28, Color(1, 1, 1, 0.7))
 			else: label("Aucune chute", 28, ACCENT)
 			_gap(18); first = button("Remonter au même sommet", "restart"); button("Choisir un autre sommet", "map"); button("Slalom chronométré · Cachette", "slalom"); button("Continuer à skier", "resume")
@@ -94,6 +97,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 	var idx := func() -> int:
 		match key:
 			"fps": return int(opts.fps)
+			"shake": return int(opts.shake)
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 		return int(opts.quality)
@@ -103,6 +107,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		var i: int = (idx.call() + 1) % names.size()
 		match key:
 			"fps": opts.fps = i == 1
+			"shake": opts.shake = i == 1
 			"volume": opts.volume = i / 5.0
 			"sens": opts.sens = [0.75, 1.0, 1.3][i]
 			_: opts.quality = i
@@ -113,4 +118,5 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 	return b
 
 static func fmt(t: float) -> String:
-	return "%d:%05.2f" % [int(t / 60.0), fmod(t, 60.0)]
+	var c := roundi(t * 100.0)
+	return "%d:%02d.%02d" % [c / 6000, (c / 100) % 60, c % 100]

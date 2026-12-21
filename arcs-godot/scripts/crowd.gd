@@ -40,12 +40,12 @@ func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
 		var k := _rng.randi() % paths.size()
 		var s: float = _rng.randf() * (paths[k].len - 60.0)
 		if ahead and tries < 6:                  # devant, sur la même piste : on les rattrape
-			k = _mine[0]; s = _mine[1] + _rng.randf_range(45.0 if first else 110.0, 260.0)
+			k = _mine[0]; s = _mine[1] + _rng.randf_range(28.0 if first else 105.0, 210.0)
 			if s > paths[k].len - 40.0: continue
 		if quiet and paths[k].name == "Cachette": continue
 		var q: Vector2 = _at(paths[k], s)[0]
 		var d := q.distance_to(Vector2(me.x, me.z))
-		if d > (40.0 if first else 105.0) and d < 450.0:
+		if d > (25.0 if first else 100.0) and d < 450.0:
 			w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.fall = 0.0
 			w.n.visible = true; return
 	w.path = -1; w.n.visible = false

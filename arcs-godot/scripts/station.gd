@@ -15,6 +15,7 @@ var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, 
 var _polys := {}                 # case de 24 m -> emprises de bâtiments
 var pylons := {}                 # case de 16 m -> [Vector2]
 var gares: Array[Vector2] = []
+var young := {}                  # cases de 1,5 m occupées par un jeune sapin
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var _t := 0.0
@@ -436,10 +437,28 @@ func _marks(pistes: Array) -> void:
 	# tremplins : deux fanions à la lèvre, deux au début de l'élan
 	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
-		for e in [[-0.3, 4.6], [-0.3, -4.6], [-12.0, 4.6], [-12.0, -4.6]]:
+		for e in [[-0.3, 4.9], [-0.3, -4.9], [-13.0, 4.9], [-13.0, -4.9]]:
 			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1]
-			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
+			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
+	_paint()
 	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)
+
+## peinture sur la neige : trois chevrons bleus sur l'élan des tremplins, bande orange sur la lèvre
+func _paint() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
+		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z)
+		var strip := func(a: Vector2, b: Vector2, th: float, col: Color) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
+			for i in 6:
+				var v := []
+				for e in [[i, 0.0], [i + 1, 0.0], [i + 1, th], [i, th]]:
+					var c: Vector2 = a.lerp(b, e[0] / 6.0); var q: Vector2 = o + w * c.x + f * (c.y + e[1])
+					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.07, q.y))
+				_quad(st, v, Vector3.UP, [], col)
+		strip.call(Vector2(-3.6, -0.75), Vector2(3.6, -0.75), 0.6, Color(1.0, 0.30, 0.01))
+		for s in [-4.2, -7.4, -10.6]:
+			strip.call(Vector2(-1.9, s - 1.3), Vector2(0.0, s), 0.55, Color(0.02, 0.16, 0.72)); strip.call(Vector2(0.0, s), Vector2(1.9, s - 1.3), 0.55, Color(0.02, 0.16, 0.72))
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
 func saplings(meshes: Array, m: Material) -> void:
@@ -458,5 +477,6 @@ func saplings(meshes: Array, m: Material) -> void:
 			var k := ["Jeune%d" % rng.randi_range(0, 2), Vector2i(floori(q.x / 256.0), floori(q.y / 256.0))]
 			if not sets.has(k): sets[k] = []
 			var v := rng.randf_range(0.9, 1.2)
+			young[Vector2i(floori(q.x / 1.5), floori(q.y / 1.5))] = true
 			sets[k].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.62, h, h * 0.62)), Vector3(q.x, y - 0.15, q.y)), Color(v, v, v)])
 	for k in sets: _many(k[0], sets[k], 260.0, self, false).material_override = m

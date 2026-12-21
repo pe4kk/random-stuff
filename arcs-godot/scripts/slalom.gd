@@ -4,10 +4,10 @@ extends Node3D
 
 signal finished(result: Dictionary)
 const SAVE := "user://slalom.json"
-const PENALTY := 3.0
+const PENALTY := 2.0
 const MAX_MISSED := 3                   # au-delà, pas de médaille
 const WIDTH := 4.0                      # demi-largeur d'une porte
-const MEDALS := [["OR", 85.0], ["ARGENT", 92.0], ["BRONZE", 104.0]]
+const MEDALS := [["OR", 90.0], ["ARGENT", 97.0], ["BRONZE", 108.0]]
 var gates: Array = []                   # {c, d, col}
 var save := true                        # faux pendant les essais automatiques
 var state := "off"                      # off, count, run, done
@@ -18,9 +18,11 @@ var missed := 0
 var start_pos := Vector3.ZERO
 var start_yaw := 0.0
 var best := {}
+var guide := {}                       # course d'exemple fournie avec le jeu : fantôme et écarts tant qu'il n'y a pas de record
 var splits: Array = []
 var split_msg := ""
 var split_t := 0.0
+var last_run := {}
 var _rec: Array = []
 var _ghost: MeshInstance3D
 var _prev := Vector2.ZERO
@@ -54,7 +56,7 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 		var c: Vector2 = at.call(s)
 		var d: Vector2 = dir.call(s)
 		var side := Vector2(-d.y, d.x)
-		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(7.0, 2.5 + k * 1.5)      # les premières portes sont faciles
+		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(7.0, 2.5 + k * 1.5) * (0.68 if k in [8, 28] else 1.0)      # les premières portes sont faciles
 		# recalé vers l'axe si la porte sort de la piste damée
 		for n in 6:
 			if minf(st.mask.piste(c.x + side.x * 5.0, c.y + side.y * 5.0), st.mask.piste(c.x - side.x * 5.0, c.y - side.y * 5.0)) > 0.6: break
@@ -83,6 +85,8 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader"); _ghost.material_override = gm
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ghost.visible = false; add_child(_ghost)
 	visible = false
+	var demo = JSON.parse_string(FileAccess.get_file_as_string("res://data/ghost.json")) if FileAccess.file_exists("res://data/ghost.json") else null
+	if demo is Dictionary and demo.get("gates", 0) == gates.size(): guide = demo
 	if FileAccess.file_exists(SAVE):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if j is Dictionary and j.get("gates", 0) == gates.size(): best = j
@@ -115,11 +119,12 @@ func step(dt: float, sk: Skier) -> void:
 				missed += 1; split_msg = "Porte manquée  +%d s" % int(PENALTY); split_t = 1.6; bad = true; sounds.append("miss")
 			else: sounds.append("gate")
 			next += 1
-			if next % 8 == 0:
+			if next % 4 == 0:
 				splits.append(total())
 				var i := splits.size() - 1
-				if best.has("splits") and i < best.splits.size():
-					split_msg = "%+.2f s" % (total() - best.splits[i]); split_t = 2.2; bad = total() > best.splits[i]
+				var ref := best if best.has("splits") else guide
+				if ref.has("splits") and i < ref.splits.size():
+					split_msg = "%+.2f s" % (total() - ref.splits[i]); split_t = 2.2; bad = total() > ref.splits[i]
 	_prev = p
 
 func _finish() -> void:
@@ -131,6 +136,7 @@ func _finish() -> void:
 	if medal != "": sounds.append("medal")
 	var record: bool = best.is_empty() or t < best.time
 	var old: float = best.get("time", 0.0)
+	last_run = {"time": t, "splits": splits, "ghost": _rec, "gates": gates.size()}
 	if record and save:
 		best = {"time": t, "splits": splits, "ghost": _rec, "gates": gates.size()}
 		var f := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -149,7 +155,7 @@ func frame(dt: float) -> void:
 		count -= dt
 		if count <= 0.0: state = "run"; sounds.append("go")
 	split_t = maxf(0.0, split_t - dt)
-	var g: Array = best.get("ghost", [])
+	var g: Array = (best if best.has("ghost") else guide).get("ghost", [])
 	var i := int(time / 0.1)
 	_ghost.visible = state == "run" and i < g.size() - 1
 	if _ghost.visible:

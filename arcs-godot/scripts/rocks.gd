@@ -20,12 +20,12 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array) -> void:
 		var g := Vector2i(floori(x / GCELL), floori(z / GCELL))
 		if not _grid.has(g): _grid[g] = PackedInt32Array()
 		_grid[g].append(i)
-		var k := Vector3i(floori(x / 256.0), floori(z / 256.0), int(raw[i * 6 + 5]))
+		var k := Vector3i(floori(x / 512.0), floori(z / 512.0), int(raw[i * 6 + 5]))
 		if not buckets.has(k): buckets[k] = PackedInt32Array()
 		buckets[k].append(i)
 	for k in buckets:
 		var ids: PackedInt32Array = buckets[k]
-		var c := Vector3((k.x + 0.5) * 256.0, 0, (k.y + 0.5) * 256.0)
+		var c := Vector3((k.x + 0.5) * 512.0, 0, (k.y + 0.5) * 512.0)
 		c.y = hf.height(c.x, c.z)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true

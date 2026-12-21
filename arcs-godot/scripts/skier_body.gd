@@ -171,7 +171,7 @@ func eye_position() -> Vector3:
 	var h := m2s.affine_inverse() * sk.get_bone_global_pose(bi["head"]).origin
 	return global_transform * (h + Vector3(0, 0.08, 0.06))
 
-func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, crash: float) -> void:
+func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, crash: float, air := 0.0) -> void:
 	var a := 0.42 + crouch * 0.6 + tuck * 0.45
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
@@ -189,10 +189,10 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var torso_t := hips_t * Transform3D(_rx(0.18 + a * 0.12 + tuck * 0.85) * _rz(-lean * 0.55), Vector3.ZERO)
 	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8
 	var head_t := torso_t * Transform3D(_rx(hx) * _rz(lean * 0.3), dims.head)
-	var plough := brake * 0.13
+	var plough := brake * 0.28
 	var ski_t: Array[Transform3D] = []
 	for s in 2:
-		var sx := (0.13 + brake * 0.07) * (-1.0 if s == 0 else 1.0)
+		var sx := (0.13 + brake * 0.15) * (-1.0 if s == 0 else 1.0)
 		var inner := maxf(0.0, -lean if s == 0 else lean)        # ski intérieur : un peu avancé, jambe moins repliée
 		# chaque ski pivote sur sa propre carre, au niveau de la neige
 		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, inner * 0.16))
@@ -207,7 +207,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var sg := -1.0 if s == 0 else 1.0
 		var pl := sin(minf(1.0, plant) * PI) if plant_side == int(sg) else 0.0
 		var ux := -0.72 - tuck * 0.85 + swing * 0.9 - pl * 0.55
-		var uz := sg * (0.3 - tuck * 0.18) + (sg * sin(t * 11.0 + s) * 1.2 * crash)
+		var uz := sg * (0.3 - tuck * 0.18) + sg * 0.44 * air + (sg * sin(t * 11.0 + s) * 0.9 * crash)
 		var sh: Vector3 = dims.shoulder
 		var up_t := torso_t * Transform3D(_rx(ux) * _rz(uz), Vector3(sg * sh.x, sh.y, sh.z))
 		var lo_t := up_t * Transform3D(_rx(-0.8 - tuck * 0.55 + pl * 0.35), Vector3(0, -dims.upper, 0))

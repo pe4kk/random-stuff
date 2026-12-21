@@ -42,6 +42,8 @@ var takeoff := Vector3.ZERO
 var spin := 0.0
 var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
+var _popped := false
+var _need_release := false     # Espace encore tenu après le décollage : pas de second saut à la réception
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
 
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
@@ -58,11 +60,11 @@ func place(x: float, z: float, y_aw: float) -> void:
 	crash_t = 0.0
 	tumble = Vector3.ZERO
 	lean = 0.0; skid = 0.0; compress = 0.0
-	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0
+	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
 
 func _crash(msg: String) -> void:
 	if crash_t > 0.0: return
-	crash_t = 2.2
+	crash_t = 1.7
 	crash_msg = msg
 	events.append("crash")
 
@@ -132,7 +134,8 @@ func step(dt: float, inp: Dictionary) -> void:
 			a_lat = signf(a_lat) * grip
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
-		var mu := 0.022 + 0.03 * powder + 0.15 * brake + 0.12 * sk
+		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
+		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder + 0.15 * brake + 0.12 * sk
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
 		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * (0.01 * sp * sp + 0.25 * sp)
 		if sp > 0.01:
@@ -165,27 +168,28 @@ func step(dt: float, inp: Dictionary) -> void:
 		pos += vel * dt
 		var ty := hf.height(pos.x, pos.z)
 		if sp > 8.0 and _lifts_off(sp):
+			if _jump_held: _pop(n); _need_release = true        # Espace tenu sur la lèvre : l'impulsion part au bon moment
 			_take_off()
 		else:
 			pos.y = ty
-		if inp.jump and not _jump_held: _jump_held = true
-		if inp.jump: compress = minf(1.0, compress + dt * 3.0)
+		if not inp.jump: _need_release = false
+		var hold: bool = inp.jump and not _need_release
+		if hold and grounded: _jump_held = true
+		if hold and grounded: compress = minf(1.0, compress + dt * 3.0)
 		if not inp.jump and _jump_held:
-			_jump_held = false
-			vel += n * (3.0 + 3.4 * compress)
-			_take_off()
-			pos.y += 0.05
-			events.append("jump")
-			compress = 0.0
+			_pop(n); _take_off()
 		if not inp.jump: compress *= exp(-dt * 6.0)
 	else:
 		var sp := vel.length()
 		vel.y -= G * dt
 		var cda := 0.5 - 0.25 * tuck
 		vel *= 1.0 - (0.5 * 1.2 * cda / 80.0) * sp * dt
-		var tw := -steer * minf(3.6, 0.6 + 4.0 * air_time) * dt
-		if absf(steer) < 0.1 and absf(spin) < 0.6:         # mains libres : les skis reviennent dans le sens du vol
-			tw = clampf(wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI), -1.5 * dt, 1.5 * dt)
+		var tw := -steer * minf(4.4, 1.8 + 4.0 * air_time) * dt
+		if absf(steer) < 0.12:         # mains libres : les skis reviennent dans l'axe du vol (en avant ou en arrière)
+			var off := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
+			if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
+			tw = clampf(off, -4.0 * dt, 4.0 * dt)
+		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true
 		yaw += tw; spin += tw
 		air_time += dt
 		pos += vel * dt
@@ -198,21 +202,23 @@ func step(dt: float, inp: Dictionary) -> void:
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
 			pos.y = ty
-			grounded = true
+			grounded = true; _popped = false; _jump_held = false
 			compress = -minf(1.0, impact / 9.0)
 			var d := Vector3(sin(yaw), 0, cos(yaw))
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
-			if impact > 15.0 or (hs > 9.0 and align < 0.35 and air_time > 0.6):
+			if impact > 15.0 or (hs > 9.0 and align < 0.35 and air_time > 1.0):
 				_crash("Réception trop violente" if impact > 15.0 else "Réception de travers")
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
-				if air_time > 0.45:
+				if clean: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
+				if air_time > 0.7:
 					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
 					events.append("jumped")
+				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0        # presque de travers : gros dérapage, pas une chute
 				if impact > 3.0: events.append("land")
 				if hs > 2.0 and align > 0.4:
 					var target := atan2(hv.x, hv.z)
@@ -242,9 +248,13 @@ func _lifts_off(sp: float) -> bool:
 	var b := 1.2 / sp
 	var vy := maxf(vel.y, (h0 - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b)
 	for u in [0.05, 0.11, 0.2]:
-		if h0 + vy * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u) + 0.55 * u: return false
+		if h0 + vy * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
 	vel.y = vy
 	return true
+
+func _pop(n: Vector3) -> void:
+	vel += n * (3.0 + 3.4 * clampf(compress, 0.0, 1.0)); pos.y += 0.05; compress = 0.0
+	_jump_held = false; _popped = true; events.append("jump")
 
 func _take_off() -> void:
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0

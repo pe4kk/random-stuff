@@ -1,6 +1,6 @@
 """Place les rochers à facettes là où le relief IGN est vraiment rocheux (pentes raides), hors des pistes, bâtiments et arbres.
 Usage : python place_rocks.py data/   -> data/rocks.f32 : x, z, rayon, cap, inclinaison, type"""
-import numpy as np, sys, os
+import numpy as np, sys, os, json
 from PIL import Image
 d = sys.argv[-1]; N = 2048
 h = np.fromfile(os.path.join(d, "core_low.f32"), np.float32).reshape(N, N); m = np.asarray(Image.open(os.path.join(d, "core_mask_low.png")).convert("RGBA")).astype(float) / 255
@@ -23,4 +23,17 @@ def scatter(step, cond, rmin, rmax, clear):
 scatter(9.5, lambda j, i, q: (steep[j, i] > 0.30) & (q < 0.8), 3.0, 8.0, 6)              # aiguilles et dalles des barres rocheuses
 scatter(12, lambda j, i, q: (near[j, i] > 0) & (steep[j, i] < 0.30) & (q < 0.20), 0.8, 2.6, 4)   # éboulis au pied
 scatter(26, lambda j, i, q: (m[j, i, 1] < 0.5) & (q < 0.22), 0.8, 3.0, 4)               # blocs isolés
+# portes de rochers : deux blocs face à face au bord de la piste, de loin en loin
+for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
+    if p["area"] or p["name"] not in ("Belvédère", "Cachette", "Mont-Blanc"): continue
+    q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
+    if len(q) < 2: continue
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)])
+    for s in np.arange(130, L[-1] - 60, 260):
+        t = at(s + 5) - at(s - 5); t /= max(1e-6, np.linalg.norm(t)); w = np.array([-t[1], t[0]]); pts = []
+        for sd in (-1, 1):
+            for off, rad in ((21.5, 4.6), (27.0, 3.4), (24.0, 2.2)):
+                c = at(s) + w * sd * (off + rng.uniform(-.6, .6)) + t * rng.uniform(-5, 5) * (off != 21.5); j, i = int((c[1] + 2048) / 2), int((c[0] + 2048) / 2)
+                if m[j, i, 0] < 0.5 and grow(m[max(0, j - 6):j + 7, max(0, i - 6):i + 7, 3], 1).max() < 0.05: pts.append([c[0], c[1], rad * rng.uniform(.85, 1.15), rng.uniform(0, 6.28), rng.uniform(-.15, .15), rng.integers(0, 4)])
+        if pts: out.append(np.array(pts))
 np.concatenate(out).astype(np.float32).tofile(os.path.join(d, "rocks.f32"))

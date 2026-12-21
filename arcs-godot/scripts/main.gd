@@ -40,6 +40,14 @@ var run := {}                       # descente libre en cours : temps, vitesse m
 var arches: Array = []              # arrivées des descentes libres : [position, sens]
 var arch_root: Node3D
 var _whoosh_t := 0.0
+var _up := Vector3.UP               # redressement du skieur, lissé
+var _air := 0.0
+var _cam_off := Vector3.ZERO        # la caméra suit un écart lissé, jamais une position en retard
+var _look_off3 := Vector3.ZERO
+var burst: GPUParticles3D
+var _tip := 0                       # conseils de tremplin déjà donnés
+var _kicks: Array = []
+var _young_t := 0.0
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -102,6 +110,10 @@ func _ready() -> void:
 	add_child(body)
 	tracks = Tracks.new(SUN_DIR)
 	add_child(tracks)
+	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
+	var bp := burst.process_material as ParticleProcessMaterial
+	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
+	_kicks = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json"))
 	spray = _make_spray()
 	add_child(spray)
 	_index_pistes()
@@ -135,7 +147,9 @@ func _ready() -> void:
 			_route.append(Vector2(skier.pos.x, skier.pos.z))
 			for g in slalom.gates: _route.append(g.c)
 			_route.append(slalom.gates[-1].c + slalom.gates[-1].d * 30.0)
-			slalom.finished.connect(func(r): print("SLALOM ", r))
+			slalom.finished.connect(func(r):
+				print("SLALOM ", r)
+				if args.has("ghost"): FileAccess.open(args["ghost"], FileAccess.WRITE).store_string(JSON.stringify(slalom.last_run)))
 		elif sim > 0.0: _build_route(String(args.get("route", "Belvédère,Cachette")).split(","))
 		while tsim < sim:
 			skier.step(STEP, _pilot()); slalom.step(STEP, skier)
@@ -162,6 +176,14 @@ func _ready() -> void:
 		if args.has("cammode"): cam_mode = int(args["cammode"])
 		_sync_view(1.0); _update_body(1.0)
 		_update_camera(1.0, true)
+		if args.has("kick"):              # --kick=n,vitesse,secondes : saute le tremplin n (Espace tenu) puis fige l'image
+			var o := String(args["kick"]).split(","); var kk: Dictionary = _kicks[int(o[0])]
+			skier.place(kk.x - sin(kk.yaw) * 22.0, kk.z - cos(kk.yaw) * 22.0, kk.yaw); skier.vel = Vector3(sin(kk.yaw), 0, cos(kk.yaw)) * float(o[1]) / 3.6
+			_sync_view(1.0); _update_body(1.0); _update_camera(1.0, true)
+			for i in int(float(o[2]) * 60.0):
+				for q in 2: skier.step(STEP, {"steer": float(args.get("steer", "0")) if not skier.grounded else 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": true})
+				if args.has("fall") and i == int(float(args["fall"]) * 60.0): skier._crash("Chute")
+				_sync_view(1.0); _update_body(1.0 / 60.0); _update_camera(1.0 / 60.0, false); _update_snow_fx()
 		if args.has("side"):
 			# --side=angle,distance,hauteur visée : tourne autour du skieur (0 = de face, 90 = sa gauche)
 			var o := String(args["side"]).split(",")
@@ -216,7 +238,7 @@ func _environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.74
+	env.tonemap_exposure = 0.71
 	env.tonemap_white = 6.0
 	env.ambient_light_energy = 0.74
 	env.ambient_light_sky_contribution = 0.6
@@ -339,9 +361,10 @@ func _process(dt: float) -> void:
 		for ev in skier.events:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
-				_message(skier.crash_msg, 2.0); audio.play("crash", 0.9)
+				_message(skier.crash_msg, 2.0); audio.play("crash", 0.9); _puff(1.0)
 			if ev == "jump": audio.play("jump", 0.7)
 			if ev == "jumped": _jumped(skier.jump_info)
+			if ev == "land": _puff(0.5)
 			if ev == "land": audio.play("land", clampf(skier.speed() / 15.0, 0.3, 1.0))
 			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
 		skier.events.clear()
@@ -351,6 +374,10 @@ func _process(dt: float) -> void:
 		if _whoosh_t <= 0.0 and skier.speed() > 11.0 and not frozen:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", clampf(skier.speed() / 25.0, 0.3, 1.0)); _whoosh_t = 0.35
+		_young_t -= dt
+		if _young_t <= 0.0 and skier.grounded and skier.speed() > 4.0 and station.young.has(Vector2i(floori(skier.pos.x / 1.5), floori(skier.pos.z / 1.5))):
+			_young_t = 0.25; _puff(0.35); audio.play("whoosh", 0.6)
+		if _tip < 2 and slalom.state == "off" and skier.grounded and not frozen and skier.speed() > 8.0: _kick_tip()
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
@@ -519,7 +546,13 @@ func _sync_view(u: float) -> void:
 	else: v_pos = (_p0[0] as Vector3).lerp(skier.pos, u); v_yaw = lerp_angle(_p0[1], skier.yaw, u); v_lean = lerpf(_p0[2], skier.lean, u)
 
 func _update_body(dt: float) -> void:
-	var up := skier.normal if skier.grounded else Vector3.UP
+	var goal := skier.normal
+	if not skier.grounded and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
+		var vd := skier.vel.normalized()
+		goal = (Vector3.UP - vd * vd.y).normalized().slerp(skier.normal, 0.25)
+	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if skier.grounded else 7.0))).normalized()
+	_air = move_toward(_air, 0.0 if skier.grounded else 1.0, dt * 4.0)
+	var up := _up
 	var yaw := v_yaw - signf(v_lean) * skier.over * 0.24        # en dérapage, les skis se mettent un peu en travers
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	fwd = (fwd - up * fwd.dot(up)).normalized()
@@ -527,11 +560,14 @@ func _update_body(dt: float) -> void:
 	var b := Basis(left, up, fwd)
 	var p := v_pos
 	if skier.crash_t > 0.0:
-		b = b * Basis.from_euler(skier.tumble); p.y += 0.3
+		# roulé-boulé, puis le skieur se remet debout en une demi-seconde
+		var g := smoothstep(0.0, 0.5, skier.crash_t)
+		var tb := Vector3(wrapf(skier.tumble.x, -PI, PI), 0.0, wrapf(skier.tumble.z, -PI, PI)) * g
+		b = b * Basis.from_euler(tb); p.y += 0.45 * g * sin(minf(PI, tb.length()) * 0.5)
 	body.global_transform = Transform3D(b, p)
-	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.55 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + (0.0 if skier.grounded else 0.25)
-	crouch += (ct - crouch) * minf(1.0, dt * 8.0)
-	body.pose(crouch, -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.0 else 0.0)
+	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.85 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (0.75 if skier.crash_t > 0.4 else 0.0)
+	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (16.0 if skier.compress < -0.15 else 8.0))
+	body.pose(crouch, -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.5 else 0.0, _air)
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
@@ -548,8 +584,9 @@ func _update_camera(dt: float, snap: bool) -> void:
 	if cam_mode == 2:
 		# aux yeux du skieur : suit la tête (flexion, inclinaison), vibre avec la vitesse
 		var eye := body.eye_position()
-		var shake := minf(1.0, sp / 25.0) * 0.012
-		eye += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake
+		var shake := smoothstep(8.0, 30.0, sp) * 0.007 * (1.0 if skier.grounded else 0.0)
+		var bb0 := body.global_transform.basis
+		if menu.opts.shake: eye += (bb0.y * sin(skier.t * 31.0) + bb0.x * 0.6 * sin(skier.t * 23.0 + 1.0)) * shake
 		# regard le long de la pente, un peu vers le bas (spatules en bas de l'écran), roulis modéré dans les virages
 		var bb := body.global_transform.basis
 		var fwd := bb.z.normalized()
@@ -570,17 +607,22 @@ func _update_camera(dt: float, snap: bool) -> void:
 		for q in [1.0, 0.72, 0.48, 0.3]:
 			target = p - back * dist * q
 			var tr := forest.nearest(target.x, target.z, 3.0)
-			if tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13: break
+			var rk := rocks.nearest(target.x, target.z, 6.0)
+			var free: bool = (tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13) and (rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0)
+			if free and station.hit(Vector2(target.x, target.z), 0.6).is_empty(): break
 		target.y = maxf(p.y + height + look_off.y * -3.0, core.height(target.x, target.z) + 1.3)
 		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
-	cam_pos = cam_pos.lerp(target, k)
+	k = 1.0 if snap else 1.0 - exp(-6.0 * dt)
+	_cam_off = _cam_off.lerp(target - p, k)
+	cam_pos = p + _cam_off
 	cam_pos.y = maxf(cam_pos.y, core.height(cam_pos.x, cam_pos.z) + 1.2)
-	cam_look = look if snap else cam_look.lerp(look, minf(1.0, dt * 10.0))
+	_look_off3 = look - p if snap else _look_off3.lerp(look - p, 1.0 - exp(-10.0 * dt))
+	cam_look = p + _look_off3
 	camera.position = cam_pos
 	camera.look_at(cam_look)
 	var sh := smoothstep(21.0, 36.0, sp) * (1.0 if skier.grounded else 0.2)
-	if sh > 0.0 and not snap: camera.rotate_object_local(Vector3.RIGHT, sin(skier.t * 47.0) * 0.0022 * sh); camera.rotate_object_local(Vector3.UP, sin(skier.t * 39.0 + 1.0) * 0.0016 * sh)
+	if sh > 0.0 and not snap and menu.opts.shake: camera.rotate_object_local(Vector3.RIGHT, sin(skier.t * 47.0) * 0.0022 * sh); camera.rotate_object_local(Vector3.UP, sin(skier.t * 39.0 + 1.0) * 0.0016 * sh)
 	camera.fov = lerpf(camera.fov, (74.0 if cam_mode == 2 else 62.0) + minf(22.0, sp * 0.62), 1.0 if snap else minf(1.0, dt * 2.0))
 
 # --------------------------------------------------------------- neige : traces et gerbes
@@ -602,6 +644,7 @@ func _make_spray() -> GPUParticles3D:
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var sm := StandardMaterial3D.new(); sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.billboard_keep_scale = true
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = Color(0.93, 0.965, 1.0)
+	sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; sm.distance_fade_min_distance = 1.1; sm.distance_fade_max_distance = 1.8
 	q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
@@ -622,7 +665,8 @@ func _update_snow_fx() -> void:
 	else:
 		tracks.reset()
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
-	if skier.crash_t > 0.0 and sp > 2.0: inten = 0.6
+	inten += skier.brake * minf(1.0, sp / 7.0) * 0.6
+	if skier.crash_t > 0.0 and sp > 2.0: inten = 1.0
 	spray.emitting = (on or skier.crash_t > 0.0) and inten > 0.04
 	spray.amount_ratio = clampf(inten, 0.05, 1.0)
 	# la neige part de la carre du ski extérieur, vers l'extérieur du virage
@@ -691,7 +735,7 @@ func _build_ui() -> void:
 	_place(hud_badge, Control.PRESET_CENTER_TOP, Vector2(0, 28))
 	hud_msg = _label(46, Color.WHITE, font_bold); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 150))
 	# slalom
-	hud_panel = _panel(Color(GameMenu.INK, 0.72), 26, 4); hud_panel.custom_minimum_size = Vector2(320, 208); _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-36, 28))
+	hud_panel = _panel(Color(GameMenu.INK, 0.72), 26, 4); hud_panel.custom_minimum_size = Vector2(320, 208); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-36, 28))
 	hud_time = _label(84, Color.WHITE, font_bold); hud_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_time, Control.PRESET_TOP_RIGHT, Vector2(-62, 26))
 	hud_info = _label(32, Color(1, 1, 1, 0.92)); hud_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_info, Control.PRESET_TOP_RIGHT, Vector2(-62, 128))
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
@@ -816,7 +860,7 @@ func _finish_lines() -> void:
 			k -= 1
 		var at := Vector2(pts[k][0], pts[k][1])
 		var d := (at - Vector2(pts[k - 1][0], pts[k - 1][1])).normalized()
-		arches.append([at, d])
+		arches.append([at, d, nm])
 		var yaw := atan2(-d.x, -d.y); var y := core.height(at.x, at.y)
 		station._many("Arrivee", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, y - 0.15, at.y)), Color(1.0, 0.42, 0.02)]], 2000.0, arch_root)
 		var l := Label3D.new(); l.text = "ARRIVÉE"; l.font = font_bold; l.font_size = 96; l.pixel_size = 0.0062; l.outline_size = 0; l.modulate = Color(0.05, 0.08, 0.14)
@@ -833,13 +877,49 @@ func _track_run(dt: float) -> void:
 		var q := Vector2(skier.pos.x, skier.pos.z) - (a[0] as Vector2)
 		if absf(q.dot(Vector2(-a[1].y, a[1].x))) < 24.0 and q.dot(a[1]) > 0.0 and q.dot(a[1]) < 15.0:
 			run.on = false; audio.play("medal", 0.6)
-			menu.open("run", {"time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
+			var rec := _records(str(home_spot[2]) + " > " + str(a[2]), run)
+			menu.open("run", {"records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
+
+## nuage d'éclats : choc, réception, jeune sapin traversé
+func _puff(force: float) -> void:
+	burst.global_position = v_pos + Vector3(0, 0.25, 0)
+	(burst.process_material as ParticleProcessMaterial).direction = (skier.vel * 0.12 + Vector3.UP).normalized()
+	burst.amount_ratio = force; burst.restart()
+
+## à l'approche des deux premiers tremplins, rappelle le geste
+func _kick_tip() -> void:
+	var d := Vector2(skier.vel.x, skier.vel.z).normalized()
+	for k in _kicks:
+		var q := Vector2(k.x - skier.pos.x, k.z - skier.pos.z)
+		var a := q.dot(d)
+		if a > 25.0 and a < 60.0 and absf(q.cross(d)) < 14.0:
+			_tip += 1; _message("Tremplin !  Tiens Espace, relâche sur la bande orange", 3.0); return
+
+const RECORDS := "user://descentes.json"
+## records par départ et par arrivée ; renvoie les lignes à afficher
+func _records(key: String, r: Dictionary) -> Dictionary:
+	var all := {}
+	if FileAccess.file_exists(RECORDS):
+		var j = JSON.parse_string(FileAccess.get_file_as_string(RECORDS))
+		if j is Dictionary: all = j
+	var old: Dictionary = all.get(key, {})
+	var lines: Array[String] = []
+	var best := float(old.get("time", 0.0))
+	if best > 0.0 and r.time < best: lines.append("Meilleur temps !  %.2f s de mieux" % (best - r.time))
+	if old.has("jump") and r.best_jump >= float(old.jump) + 1.0: lines.append("Plus long saut !  +%d m" % roundi(r.best_jump - float(old.jump)))
+	if old.has("vmax") and r.vmax >= float(old.vmax) + 1.0: lines.append("Vitesse record !  +%d km/h" % roundi(r.vmax - float(old.vmax)))
+	all[key] = {"time": minf(r.time, best) if best > 0.0 else r.time, "jump": maxf(r.best_jump, float(old.get("jump", 0.0))), "vmax": maxf(r.vmax, float(old.get("vmax", 0.0)))}
+	var f := FileAccess.open(RECORDS, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(all))
+	return {"records": lines, "best": best}
 
 func _jumped(j: Dictionary) -> void:
+	_tip = 9
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
 	var turns := roundi(j.spin / TAU * 2.0) * 180
 	var t := "Saut de %d m" % roundi(j.d)
+	if turns == 180: t = "180 !   %d m" % roundi(j.d)
 	if turns >= 360: t = "%d !   %d m" % [turns, roundi(j.d)]
 	if j.clean and j.d > 12.0: t += "   belle réception"
 	_message(t, 1.6)
@@ -884,6 +964,7 @@ func _update_hud(dt: float) -> void:
 		hud_piste.text = "Hors-piste" if skier.on_piste < 0.3 else "Liaison"
 		sb.bg_color = Color(0.78, 0.40, 0.05) if skier.on_piste < 0.3 else Color(0.25, 0.32, 0.42)
 	var racing := slalom.state in ["run", "count"] and not hide
+	hud_panel.custom_minimum_size.y = 208 if not slalom.best.is_empty() else 160; hud_panel.size.y = 0
 	hud_time.visible = racing; hud_info.visible = racing; hud_panel.visible = racing
 	hud_msg.modulate = Color(1.0, 0.36, 0.30) if racing and slalom.bad and slalom.split_t > 0.0 else Color.WHITE
 	if racing:

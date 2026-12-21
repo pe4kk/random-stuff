@@ -6,7 +6,7 @@ from scipy.spatial import Delaunay
 from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter, minimum_filter, map_coordinates
 from PIL import Image, ImageDraw
 d = sys.argv[-1]; rng = np.random.default_rng(11)
-def facets(h, cell, coarse, fine, k_ridge, jag):
+def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0):
     """points : semis irrégulier + points de crête/creux (forte courbure) ; jag = relief ajouté aux parois raides (m)"""
     n = h.shape[0]; gz, gx = np.gradient(h, cell); slope = 1 - 1 / np.sqrt(1 + gx ** 2 + gz ** 2)
     def semis(step):
@@ -19,7 +19,7 @@ def facets(h, cell, coarse, fine, k_ridge, jag):
     ex = ((dv == maximum_filter(dv, w)) & (dv > k_ridge)) | ((dv == minimum_filter(dv, w)) & (dv < -k_ridge)); rz, rx = np.nonzero(ex)
     x = np.concatenate([x, xf[keep], rx, [0, 0, n - 1, n - 1]]).clip(0, n - 1); z = np.concatenate([z, zf[keep], rz, [0, n - 1, 0, n - 1]]).clip(0, n - 1)
     y = map_coordinates(h, [z, x], order=1); s = map_coordinates(slope, [z, x], order=1)
-    y = y + rng.uniform(-1, 1, len(y)) * jag * np.clip((s - 0.25) / 0.15, 0, 1)
+    y = y + rng.uniform(-1, 1, len(y)) * jag * np.clip((s - 0.25) / 0.15, 0, 1) + rng.uniform(-1, 1, len(y)) * rough
     T = Delaunay(np.stack([x, z], 1)); out = np.empty_like(h); tint = np.empty((n, n), np.uint8); col = rng.integers(0, 256, len(T.simplices)).astype(np.uint8)
     for j0 in range(0, n, 256):
         Z, X = np.mgrid[j0:min(n, j0 + 256), 0:n]; P = np.stack([X.ravel(), Z.ravel()], 1).astype(float); t = T.find_simplex(P)
@@ -41,8 +41,8 @@ out = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).c
 # --- tremplins sur le côté de la piste : élan de 13 m, lèvre franche
 def height(x, z): return map_coordinates(h, [[(z + 2048) / 2 - .5], [(x + 2048) / 2 - .5]], order=1)[0]
 kick = []; GX, GZ = np.meshgrid((np.arange(N) + .5) * 2 - 2048, (np.arange(N) + .5) * 2 - 2048); add = np.zeros((N, N))
-for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 210, 15.5), ("Mont-Blanc", 170, 9.0), ("Arpette", 200, 9.0), ("Clair Blanc", 200, 9.0), ("Vallée de l'Arc 1", 220, 9.0)):
-    side = 1
+for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 190, 14.5), ("Mont-Blanc", 170, 9.0), ("Arpette", 200, 9.0), ("Clair Blanc", 200, 9.0), ("Vallée de l'Arc 1", 220, 9.0)):
+    side = 1; count = 0
     for p in feat["pistes"]:
         if p["area"] or p["name"] != name: continue
         q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
@@ -51,15 +51,36 @@ for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 210, 15.5), ("Mo
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); s0 = 70.0
         while s0 < L[-1] - 60:
             a = np.array([np.interp(s0, L, q[:, k]) for k in (0, 1)]); b = np.array([np.interp(s0 + 14, L, q[:, k]) for k in (0, 1)]); t = (b - a) / max(1e-6, np.linalg.norm(b - a)); w = np.array([-t[1], t[0]])
-            c = a + w * off * side; drop = (height(*(c - t * 10)) - height(*(c + t * 16))) / 26
+            c = a + w * (2.5 if count % 3 == 1 and name != "Cachette" else off) * side; drop = (height(*(c - t * 10)) - height(*(c + t * 16))) / 26
             ok = 0.10 < drop < 0.45 and all((axis if False else R)[int((z + 2048) / 2), int((x + 2048) / 2)] > .8 for x, z in (c - t * 14, c, c + t * 10)) and all(np.hypot(c[0] - k["x"], c[1] - k["z"]) > 60 for k in kick)
             if ok:
                 big = 1.0 + 0.5 * rng.random(); u = (GX - c[0]) * t[0] + (GZ - c[1]) * t[1]; v = (GX - c[0]) * w[0] + (GZ - c[1]) * w[1]
                 prof = np.where(u < 0, np.clip((u + 13) / 13, 0, 1) ** 1.6, np.clip(1 - u / 3.0, 0, 1)); add = np.maximum(add, 1.25 * big * prof * np.clip((4.6 - np.abs(v)) / 2.0, 0, 1))
-                kick.append({"x": round(float(c[0]), 2), "z": round(float(c[1]), 2), "yaw": round(float(np.arctan2(t[0], t[1])), 4), "h": round(1.25 * big, 2)}); side = -side; s0 += step * rng.uniform(.75, 1.25)
+                kick.append({"x": round(float(c[0]), 2), "z": round(float(c[1]), 2), "yaw": round(float(np.arctan2(t[0], t[1])), 4), "h": round(1.25 * big, 2)}); side = -side; count += 1; s0 += step * rng.uniform(.75, 1.25)
             else: s0 += 12
+# --- ondulations : trois vagues d'un demi-mètre en travers de la piste, entre les tremplins
+waves = []
+for name in ("Belvédère", "Cachette", "Mont-Blanc"):
+    for p in feat["pistes"]:
+        if p["area"] or p["name"] != name: continue
+        q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
+        if len(q) < 2: continue
+        if height(*q[0]) < height(*q[-1]): q = q[::-1]
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); s0 = 190.0
+        while s0 < L[-1] - 110:
+            at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)])
+            a, mid_, b = at(s0), at(s0 + 28), at(s0 + 56); t = (b - a) / max(1e-6, np.linalg.norm(b - a)); w = np.array([-t[1], t[0]]); drop = (height(*a) - height(*b)) / 56
+            if 0.10 < drop < 0.35 and abs(np.dot(mid_ - a, w)) < 3 and all(np.hypot(mid_[0] - k["x"], mid_[1] - k["z"]) > 50 for k in kick) and all(np.hypot(*(mid_ - o)) > 150 for o in waves):
+                u = (GX - a[0]) * t[0] + (GZ - a[1]) * t[1]; v = (GX - a[0]) * w[0] + (GZ - a[1]) * w[1]
+                add = np.maximum(add, 0.24 * (1 - np.cos(u / 18.6667 * 2 * np.pi)) * ((u > 0) & (u < 56)) * np.clip((15 - np.abs(v)) / 4, 0, 1)); waves.append(mid_); s0 += 330
+            else: s0 += 15
+print(len(waves), "séries d'ondulations")
 json.dump(kick, open(os.path.join(d, "kickers.json"), "w")); print(len(kick), "tremplins")
-c, tint = facets(h, 2.0, 8.5, 4.2, 0.7, 2.6)
+# corniches : ruptures nettes de 1 à 2 m qui courent en travers des pentes, par endroits
+gz, gx = np.gradient(gaussian_filter(h, 3), 2.0); sl = np.hypot(gx, gz); no = lambda s: (lambda a: a / a.std())(gaussian_filter(rng.standard_normal((N, N)), s))
+ph = ((h + no(22) * 4.5) / 19.0) % 1.0; patch = np.clip(no(28) - 0.25, 0, 1) * np.clip((sl - 0.18) / 0.1, 0, 1) * np.clip((0.75 - sl) / 0.15, 0, 1)
+ledge = 1.9 * np.where(ph > 0.10, (1 - ph) / 0.90, ph / 0.10) * patch
+c, tint = facets(h, 2.0, 5.0, 3.6, 0.6, 2.6, 0.30); c = c + ledge
 soft = np.maximum(R, (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord sur ~8 m
 w = np.clip(gaussian_filter(maximum_filter(soft, 3), 1.8) * 1.5, 0, 1); w = w * w * (3 - 2 * w)
 (c * (1 - w) + h * w + add).astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
