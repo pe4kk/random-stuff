@@ -95,14 +95,29 @@ func _ready() -> void:
 		var sim := float(args.get("sim", "0"))
 		var tsim := 0.0
 		var since := 0.0
+		var next_log := 0.0
+		var log := args.has("log")
+		var crashes := 0
+		var off := 0.0
+		if sim > 0.0: _build_route(String(args.get("route", "Belvédère,Cachette")).split(","))
 		while tsim < sim:
-			skier.step(STEP, {"steer": sin(tsim * 0.9) * 0.6, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})
+			skier.step(STEP, _pilot())
+			for ev in skier.events:
+				if ev == "crash": crashes += 1; print("CHUTE t=%.1f %s" % [tsim, skier.crash_msg])
+			skier.events.clear()
+			if skier.on_piste < 0.3: off += STEP
 			tsim += STEP
 			since += STEP
+			if log and tsim >= next_log:
+				next_log += 10.0
+				var ps := _piste_at(skier.pos.x, skier.pos.z)
+				print("t=%3d s  %3d km/h  alt %d  %s  (étape %d/%d)" % [roundi(tsim), roundi(skier.speed() * 3.6), roundi(skier.pos.y), str(ps[2]) if ps.size() > 0 else "-", _route_i, _route.size()])
 			if since > 0.05:
 				since = 0.0
 				_update_body(0.05)
 				_update_snow_fx()
+			if _route.size() > 0 and _route_i >= _route.size() - 1 and _route[-1].distance_to(Vector2(skier.pos.x, skier.pos.z)) < 15.0: break
+		if log: print("FIN t=%.1f s, alt %d, chutes %d, hors-piste %.1f s" % [tsim, roundi(skier.pos.y), crashes, off])
 		if args.has("cammode"): cam_mode = int(args["cammode"])
 		_update_body(1.0)
 		_update_camera(1.0, true)
@@ -237,17 +252,92 @@ func _find_spawn() -> void:
 	var f := features
 	for l in f["lifts"]:
 		var pts: Array = l["pts"]
-		lifts.append({"name": l["name"], "top": Vector2(pts[-1][0], pts[-1][1]), "bottom": Vector2(pts[0][0], pts[0][1])})
-	var best: Array = []
-	for p in f["pistes"]:
-		if p["name"] == "Mont-Blanc" and p["pts"].size() > best.size(): best = p["pts"]
-	var a: Array = best[0]
-	var k := 1
-	while k < best.size() - 1 and Vector2(best[k][0] - a[0], best[k][1] - a[1]).length() < 25.0: k += 1
-	var p0: Array = best[k]
-	var p1: Array = best[k + 1]
-	spawn = Vector3(p0[0], 0, p0[1])
-	spawn_yaw = atan2(p1[0] - p0[0], p1[1] - p0[1])
+		var a := Vector2(pts[0][0], pts[0][1])
+		var b := Vector2(pts[-1][0], pts[-1][1])
+		# OSM ne garantit pas le sens : le sommet est l'extrémité la plus haute
+		if _ground(a.x, a.y) > _ground(b.x, b.y):
+			var t := a; a = b; b = t
+		if core.inside(b.x, b.y, 60.0): lifts.append({"name": l["name"], "top": b, "bottom": a})
+	# départ : sommet du télésiège Mont-Blanc, sur Belvédère (vers Cachette) ; la piste Mont-Blanc part juste en dessous
+	for l in lifts:
+		if l.name == "Mont-Blanc":
+			var st := _start_near(l.top, "Belvédère")
+			spawn = st[0]
+			spawn_yaw = st[1]
+
+## point de départ sur la piste la plus proche d'un sommet, tourné vers l'aval : [position, cap]
+func _start_near(top: Vector2, prefer := "") -> Array:
+	var best := []
+	var bd := 140.0
+	for p in features["pistes"]:
+		if p.get("area", false): continue
+		var pts: Array = p["pts"]
+		for k in pts.size():
+			var d := Vector2(pts[k][0], pts[k][1]).distance_to(top)
+			if d > 140.0: continue
+			if p["name"] == prefer: d -= 1000.0      # la piste demandée passe avant les autres
+			if d < bd: bd = d; best = [pts, k]
+	if best.is_empty():
+		var n := core.normal(top.x, top.y, 6.0)
+		var dn := Vector2(n.x, n.z).normalized()
+		return [Vector3(top.x + dn.x * 22.0, 0, top.y + dn.y * 22.0), atan2(dn.x, dn.y)]
+	var line: Array = best[0]
+	var i: int = best[1]
+	var here := Vector2(line[i][0], line[i][1])
+	# sens de la descente : le voisin le plus bas
+	var j := mini(i + 1, line.size() - 1)
+	var q := maxi(i - 1, 0)
+	if j == i or (q != i and core.height(line[q][0], line[q][1]) < core.height(line[j][0], line[j][1])): j = q
+	var to := Vector2(line[j][0], line[j][1])
+	return [Vector3(here.x, 0, here.y), atan2(to.x - here.x, to.y - here.y)]
+
+# --------------------------------------------------------------- pilote automatique (tests)
+## --route=Belvédère,Cachette : suit ces pistes depuis le départ ; sert aux captures et au testeur
+var _route := PackedVector2Array()
+var _route_i := 0
+
+func _build_route(names: PackedStringArray) -> void:
+	var cur := Vector2(spawn.x, spawn.z)
+	for ni in names.size():
+		var used := {}
+		while true:
+			# tronçon de cette piste qui passe au plus près de la position courante
+			var bw := -1
+			var bk := 0
+			var bd := 120.0 if _route.is_empty() else 60.0
+			for w in features["pistes"].size():
+				var p: Dictionary = features["pistes"][w]
+				if used.has(w) or p.get("area", false) or p["name"] != names[ni]: continue
+				for k in p["pts"].size() - 1:
+					var d := Vector2(p["pts"][k][0], p["pts"][k][1]).distance_to(cur)
+					if d < bd: bd = d; bw = w; bk = k
+			if bw < 0: break
+			used[bw] = true
+			var pts: Array = features["pistes"][bw]["pts"]
+			var switched := false
+			for k in range(bk, pts.size()):
+				cur = Vector2(pts[k][0], pts[k][1])
+				_route.append(cur)
+				if ni + 1 < names.size() and _starts_here(names[ni + 1], cur):
+					switched = true; break
+			if switched: break
+
+func _starts_here(piste: String, at: Vector2) -> bool:
+	for p in features["pistes"]:
+		if p["name"] == piste and not p.get("area", false) and Vector2(p["pts"][0][0], p["pts"][0][1]).distance_to(at) < 20.0: return true
+	return false
+
+func _pilot() -> Dictionary:
+	if _route.is_empty():
+		return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false}
+	var here := Vector2(skier.pos.x, skier.pos.z)
+	var sp := skier.speed()
+	while _route_i < _route.size() - 1 and _route[_route_i].distance_to(here) < 9.0 + sp * 0.7: _route_i += 1
+	var to := _route[_route_i] - here
+	var e := wrapf(atan2(to.x, to.y) - skier.yaw, -PI, PI)
+	var vmax := float(args.get("vmax", "60")) / 3.6
+	return {"steer": clampf(-e * 2.5, -1.0, 1.0), "tuck": 1.0 if absf(e) < 0.2 and sp < vmax * 0.8 else 0.0,
+		"brake": 1.0 if sp > vmax or (absf(e) > 0.7 and sp > 8.0) else 0.0, "push": 1.0 if sp < 5.0 else 0.0, "jump": false}
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
@@ -429,7 +519,7 @@ func _build_ui() -> void:
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 12)
 	pause_panel.add_child(vb)
 	var title := _label(30); title.text = "Pause"; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(title)
-	for item in [["Reprendre", func(): _toggle_pause(false)], ["Recommencer en haut du Mont-Blanc", func(): _toggle_pause(false); _restart()],
+	for item in [["Reprendre", func(): _toggle_pause(false)], ["Recommencer en haut du télésiège", func(): _toggle_pause(false); _restart()],
 			["Plan des pistes (M)", func(): _toggle_pause(false); _toggle_map(true)], ["Caméra suivante (C)", func(): cam_mode = (cam_mode + 1) % 3],
 			["Quitter le jeu", func(): get_tree().quit()]]:
 		var bt := Button.new(); bt.text = item[0]; bt.add_theme_font_size_override("font_size", 20); bt.custom_minimum_size = Vector2(320, 46)
@@ -456,18 +546,12 @@ func _message(t: String, dur: float) -> void:
 func _restart() -> void:
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	tracks.reset()
-	_message("Piste Mont-Blanc · Arc 1600 — bonne descente !", 2.5)
+	_message("Sommet du Mont-Blanc : suis Belvédère vers Cachette, ou plonge dans la Mont-Blanc", 5.0)
 
 func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
-	var bottom: Vector2 = lifts[i].bottom
-	# on part un peu en aval de la gare d'arrivée, face à la pente
-	var n := core.normal(top.x, top.y, 6.0)
-	var down := Vector2(n.x, n.z)
-	if down.length() < 0.05: down = (top - bottom)
-	down = down.normalized()
-	var p := top + down * 22.0
-	skier.place(p.x, p.y, atan2(down.x, down.y))
+	var st := _start_near(top, str(lifts[i].name))
+	skier.place(st[0].x, st[0].z, st[1])
 	tracks.reset()
 	_toggle_map(false)
 	_message("Sommet : " + str(lifts[i].name), 2.0)
