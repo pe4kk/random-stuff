@@ -6,7 +6,8 @@ from scipy.spatial import Delaunay
 from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter, minimum_filter, map_coordinates
 from PIL import Image, ImageDraw
 d = sys.argv[-1]; rng = np.random.default_rng(11)
-def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0):
+CLIFF = []
+def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0, keep_tris=False):
     """points : semis irrégulier + points de crête/creux (forte courbure) ; jag = relief ajouté aux parois raides (m)"""
     n = h.shape[0]; gz, gx = np.gradient(h, cell); slope = 1 - 1 / np.sqrt(1 + gx ** 2 + gz ** 2)
     def semis(step):
@@ -25,6 +26,7 @@ def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0):
         Z, X = np.mgrid[j0:min(n, j0 + 256), 0:n]; P = np.stack([X.ravel(), Z.ravel()], 1).astype(float); t = T.find_simplex(P)
         tr = T.transform[t]; b = np.einsum('nij,nj->ni', tr[:, :2], P - tr[:, 2]); v = y[T.simplices[t]]
         r = (b[:, 0] * v[:, 0] + b[:, 1] * v[:, 1] + (1 - b.sum(1)) * v[:, 2]).reshape(X.shape); out[j0:j0 + 256] = np.where(t.reshape(X.shape) < 0, h[j0:j0 + 256], r); tint[j0:j0 + 256] = col[t].reshape(X.shape)
+    if keep_tris: CLIFF.extend([x[T.simplices], z[T.simplices]])
     print(len(T.simplices), "facettes, écart moyen %.2f m, max %.1f m" % (np.abs(out - h).mean(), np.abs(out - h).max())); return out, tint
 load = lambda f, n: np.fromfile(os.path.join(d, f), np.float32).reshape(n, n).astype(np.float64)
 h = load("core_h.f32", 2048); m = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).astype(float) / 255
@@ -80,9 +82,22 @@ json.dump(kick, open(os.path.join(d, "kickers.json"), "w")); print(len(kick), "t
 gz, gx = np.gradient(gaussian_filter(h, 3), 2.0); sl = np.hypot(gx, gz); no = lambda s: (lambda a: a / a.std())(gaussian_filter(rng.standard_normal((N, N)), s))
 ph = ((h + no(22) * 4.5) / 19.0) % 1.0; patch = np.clip(no(28) - 0.25, 0, 1) * np.clip((sl - 0.18) / 0.1, 0, 1) * np.clip((0.75 - sl) / 0.15, 0, 1)
 ledge = 1.9 * np.where(ph > 0.10, (1 - ph) / 0.90, ph / 0.10) * patch
-c, tint = facets(h, 2.0, 5.0, 3.6, 0.6, 2.6, 0.30); c = c + ledge
+c, tint = facets(h, 2.0, 5.0, 3.6, 0.6, 2.6, 0.30, True); c = c + ledge
 soft = np.maximum(R, (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord sur ~8 m
 w = np.clip(gaussian_filter(maximum_filter(soft, 3), 1.8) * 1.5, 0, 1); w = w * w * (3 - 2 * w)
-(c * (1 - w) + h * w + add).astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
+low = c * (1 - w) + h * w + add; low.astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
+# parois : les triangles raides sont exportés tels quels (arêtes nettes), par blocs de 256 m
+tx, tz = CLIFF; ty = map_coordinates(low, [tz, tx], order=1); V = np.stack([(tx + .5) * 2 - 2048, ty, (tz + .5) * 2 - 2048], -1)
+nr = np.cross(V[:, 2] - V[:, 0], V[:, 1] - V[:, 0]); L = np.linalg.norm(nr, axis=1); nr /= np.maximum(L, 1e-6)[:, None]; nr *= np.sign(nr[:, 1])[:, None]
+cx, cz = tx.mean(1).astype(int).clip(0, N - 1), tz.mean(1).astype(int).clip(0, N - 1)
+ok = (1 - nr[:, 1] > 0.315) & (L > 1.0) & (maximum_filter(R, 5)[cz, cx] < .05) & (m[cz, cx, 3] < .3); V, nr = V[ok] + nr[ok][:, None] * 0.22, nr[ok]
+fl = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])[:, 1] > 0; V[fl] = V[fl][:, [0, 2, 1]]        # face avant de Godot : sens horaire
+key = np.floor((V[:, 0, 0] + 2048) / 256).astype(int) + 16 * np.floor((V[:, 0, 2] + 2048) / 256).astype(int); od = np.argsort(key, kind="stable"); ks, st = np.unique(key[od], return_index=True); st = list(st) + [len(od)]
+with open(os.path.join(d, "cliffs.bin"), "wb") as f:
+    f.write(np.array([len(ks)], "<i4").tobytes())
+    for i, k in enumerate(ks):
+        o = od[st[i]:st[i + 1]]; c0 = np.array([(k % 16) * 256 - 1920, 0, (k // 16) * 256 - 1920], float); c0[1] = V[o][..., 1].mean()
+        f.write(np.array([len(o) * 3], "<i4").tobytes()); f.write(c0.astype("<f4").tobytes()); f.write((V[o] - c0).astype("<f4").reshape(-1, 3).tobytes()); f.write(np.repeat(nr[o], 3, 0).astype("<f4").tobytes())
+print(ok.sum(), "faces de falaise")
 h = load("mid_h.f32", 1024); c, tint = facets(h, 16.0, 7.0, 4.0, 5.0, 9.0); c.astype(np.float32).tofile(os.path.join(d, "mid_low.f32")); Image.fromarray(tint).save(os.path.join(d, "mid_tint.png"))
 h = load("far_h.f32", 2048); c, tint = facets(h, 40.0, 8.0, 5.0, 12.0, 14.0); c.astype(np.float32).tofile(os.path.join(d, "far_low.f32"))

@@ -17,7 +17,7 @@ void fragment() {
 		float az = max(fwidth(UV.y), 1e-4);
 		float zip = 1.0 - smoothstep(0.0045 - az, 0.0045 + az, UV.y);
 		c = mix(c, vec3(0.012), zip);
-		rough = mix(0.48, 0.3, zip);
+		rough = 0.85;
 	} else if (part == 1) {
 		c = mix(main_color, accent, k);
 	} else {
@@ -26,6 +26,5 @@ void fragment() {
 	}
 	ALBEDO = c * mix(0.55, 1.0, COLOR.r) * (FRONT_FACING ? 1.0 : 0.35);
 	ROUGHNESS = rough;
-	SPECULAR = 0.4;
-	RIM = 0.15; RIM_TINT = 0.6;      // léger duvet de lumière sur le tissu
+	SPECULAR = 0.15;
 }

@@ -22,8 +22,8 @@ uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une tei
 uniform sampler2D mid_tint : filter_nearest, repeat_disable;
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
-uniform vec3 rock_dark : source_color = vec3(0.36, 0.335, 0.36);
-uniform vec3 rock_light : source_color = vec3(0.56, 0.515, 0.51);
+uniform vec3 rock_dark : source_color = vec3(0.36, 0.355, 0.385);
+uniform vec3 rock_light : source_color = vec3(0.475, 0.455, 0.465);
 
 instance uniform vec4 level_info;    // x = taille de maille, y = demi-étendue
 instance uniform vec4 inner_info;    // centre et demi-étendue de l'anneau plus fin
@@ -81,6 +81,9 @@ void fragment() {
 	// --- neige : une nuance par facette
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * id);
 	alb *= mix(0.885 + 0.125 * id, 1.0, piste);
+	// la pente se lit : versants tournés vers le soleil plus clairs, et grands pans de neige plus ou moins tassée
+	alb *= mix(0.90, 1.03, smoothstep(-0.25, 0.35, dot(n.xz, normalize(g_sun.xz))));
+	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, vnoise(p.xz / vec2(55.0, 140.0)));
 	float rough = 0.72;
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
@@ -93,7 +96,7 @@ void fragment() {
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw));
 		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(1.0, 4.0, fw));
-		alb *= mix(1.0, 0.985 - 0.022 * band - 0.045 * seam + 0.022 * cord, piste);
+		alb *= mix(1.0, 0.985 - 0.045 * band - 0.045 * seam + 0.022 * cord, piste);
 		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.07 * piste);
 	} else {
 		// neige travaillée hors piste : petites vagues de vent, de près seulement
@@ -109,7 +112,7 @@ void fragment() {
 		if (gl > 0.02) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * side * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)));
 	}
 	// --- roche : facettes raides, strates horizontales
-	float lim = in_core ? 0.30 : 0.235;
+	float lim = in_core ? 0.325 : 0.235;
 	float rock = step(lim, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
 	vec3 rc = mix(rock_dark, rock_light, id);
 	float strata = fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3);
@@ -119,10 +122,10 @@ void fragment() {
 	// --- forêts lointaines et fond de vallée
 	float forest = in_core ? m.g * smoothstep(2900.0, 3300.0, dist) : texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
 	if (forest > 0.02) {
-		vec2 tg = p.xz / (in_core ? 9.0 : 30.0); vec2 ti = floor(tg); float th = hash12(ti);
-		float dots = 1.0 - smoothstep(0.40, 0.46, length(fract(tg) - 0.35 - 0.3 * vec2(th, hash12(ti + 3.1))));
-		float cover = mix(dots, 0.62, smoothstep(3500.0, 8000.0, dist)) * step(th * 0.8, forest) ;
-		alb = mix(alb, mix(vec3(0.045, 0.115, 0.105), vec3(0.09, 0.18, 0.15), th), cover * (1.0 - rock));
+		// masses pleines à lisière déchiquetée, percées de clairières
+		float e = vnoise(p.xz / 38.0) * 0.6 + vnoise(p.xz / 11.0) * 0.4;
+		float cover = smoothstep(0.42, 0.50, forest + (e - 0.5) * 0.55) * (1.0 - smoothstep(0.70, 0.74, vnoise(p.xz / 160.0)));
+		alb = mix(alb, mix(vec3(0.045, 0.085, 0.095), vec3(0.075, 0.125, 0.125), step(0.5, vnoise(p.xz / 90.0))) * (0.85 + 0.3 * id), cover * (1.0 - rock));
 	}
 	float line = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
 	float ground = in_core ? 0.0 : 1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0);

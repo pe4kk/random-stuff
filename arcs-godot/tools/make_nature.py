@@ -46,7 +46,7 @@ def conifer(name, seed, tiers, sides, width, green, snow=0.62, bare=0.10, shape=
             if not simple: T.append((under, b, a, tuple(x * .38 for x in green)))
     build(name, T)
 G1, G2, G3 = (0.045, 0.135, 0.105), (0.06, 0.155, 0.09), (0.035, 0.105, 0.10)
-conifer("Sapin0", 3, 6, 6, 0.40, G1, .50); conifer("Sapin1", 8, 7, 5, 0.34, G3, .42, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
+conifer("Sapin0", 3, 7, 6, 0.40, G1, .50); conifer("Sapin1", 8, 8, 5, 0.34, G3, .42, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
 conifer("Loin0", 3, 3, 3, 0.40, G1, .50, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .42, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
 
 def shard(r, c, w, h, lean, tip=0.16, n=5):
@@ -61,14 +61,23 @@ def shard(r, c, w, h, lean, tip=0.16, n=5):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(6), verts=bm.verts, edges=bm.edges); out = []
     for f in bm.faces:
-        k = tint((0.235, 0.205, 0.215), r, .20); v = [x.co.copy() for x in f.verts]
+        k = tint((0.165, 0.158, 0.175), r, .28); v = [x.co.copy() for x in f.verts]
         for i in range(1, len(v) - 1): out.append((v[0], v[i], v[i + 1], k))
     bm.free(); return out
 r = random.Random(12)
-build("Roche0", shard(r, (0, 0, 0), (.75, .6), 1.15, (.25, .05, 0)) + shard(r, (.65, .15, -.1), (.5, .45), .7, (.3, .1, 0)))
-build("Roche1", shard(r, (0, 0, 0), (.6, .5), 1.7, (.18, 0, 0), .1) + shard(r, (-.6, .1, 0), (.5, .4), 1.05, (.12, .05, 0)) + shard(r, (.55, -.2, -.1), (.45, .4), .8, (.3, 0, 0)))
-build("Roche2", shard(r, (0, 0, 0), (1.05, .55), .75, (.35, .1, 0), .3, 6) + shard(r, (-.7, .3, 0), (.45, .45), .95, (.2, 0, 0)))
-build("Roche3", shard(r, (0, 0, 0), (.8, .5), 1.25, (.22, .05, 0), .2) + shard(r, (.75, 0, 0), (.5, .45), 1.55, (.25, 0, 0), .08) + shard(r, (-.75, -.1, -.1), (.55, .5), .65, (.2, .1, 0)) + shard(r, (.2, -.6, -.15), (.4, .35), .5, (.3, 0, 0)))
+def drift(q, sx=1.0, n=9):
+    """talus de neige soufflée au pied : le rocher sort de la neige au lieu d'être posé dessus"""
+    o = []; R = []; I = []
+    for i in range(n):
+        a = 6.283 * i / n; k = r.uniform(.88, 1.15) * (1.35 if math.cos(a - .8) > .4 else 1.0)
+        R.append(Vector((q * 1.35 * k * sx * math.cos(a), q * 1.35 * k * math.sin(a), -.16))); I.append(Vector((q * .62 * sx * math.cos(a), q * .62 * math.sin(a), .30 + r.uniform(-.05, .07))))
+    for i in range(n):
+        b = (i + 1) % n; o += [(R[i], R[b], I[b], tint(SNOW, r, .02)), (R[i], I[b], I[i], tint(SNOW, r, .02))]
+    return o
+build("Roche0", shard(r, (0, 0, 0), (.75, .6), 1.15, (.25, .05, 0)) + shard(r, (.65, .15, -.1), (.5, .45), .7, (.3, .1, 0)) + drift(.95, 1.25))
+build("Roche1", shard(r, (0, 0, 0), (.6, .5), 1.7, (.18, 0, 0), .1) + shard(r, (-.6, .1, 0), (.5, .4), 1.05, (.12, .05, 0)) + shard(r, (.55, -.2, -.1), (.45, .4), .8, (.3, 0, 0)) + drift(.95, 1.2))
+build("Roche2", shard(r, (0, 0, 0), (1.05, .55), .75, (.35, .1, 0), .3, 6) + shard(r, (-.7, .3, 0), (.45, .45), .95, (.2, 0, 0)) + drift(1.0, 1.25))
+build("Roche3", shard(r, (0, 0, 0), (.8, .5), 1.25, (.22, .05, 0), .2) + shard(r, (.75, 0, 0), (.5, .45), 1.55, (.25, 0, 0), .08) + shard(r, (-.75, -.1, -.1), (.55, .5), .65, (.2, .1, 0)) + shard(r, (.2, -.6, -.15), (.4, .35), .5, (.3, 0, 0)) + drift(1.05, 1.3))
 # très loin : trois pans
 def far_tree(name, g, w, k):
     r = random.Random(1); T = []; top = Vector((0, 0, 1))

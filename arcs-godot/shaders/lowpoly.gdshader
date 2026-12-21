@@ -5,13 +5,17 @@ global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying flat vec4 v_air;
 varying flat float v_sunlit;
+uniform float cliff = 0.0;               // 1 pour les parois (maillage unique, teinte tirée de l'orientation de la face)
+varying flat float v_id;
 uniform float snow_on_top = 0.0;        // 1 pour les rochers
 varying vec3 v_tint;
 void vertex() { v_tint = INSTANCE_CUSTOM.rgb;
-	vec3 o = MODEL_MATRIX[3].xyz;       // une seule évaluation par exemplaire suffit
+	if (cliff > 0.5) { v_tint = vec3(1.0); v_id = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3))); }
+	vec3 o = cliff > 0.5 ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : MODEL_MATRIX[3].xyz;       // une seule évaluation par exemplaire suffit
 	v_air = air(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (o.xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); }
 void fragment() {
 	vec3 c = COLOR.rgb;
+	if (cliff > 0.5) c = mix(vec3(0.105, 0.102, 0.122), vec3(0.205, 0.192, 0.20), v_id);
 	float white = step(0.5, min(c.r, min(c.g, c.b)));
 	c *= mix(v_tint, vec3(1.0), white);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;

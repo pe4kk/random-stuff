@@ -14,6 +14,7 @@ const GCELL := 8.0
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
+	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
 	count = raw.size() / 3
 	xs.resize(count); zs.resize(count); hs.resize(count); rs.resize(count)
 	for i in count:

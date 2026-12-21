@@ -53,7 +53,7 @@ func _draw() -> void:
 		center = center.clamp(-lim, lim)
 	var r := Rect2(Vector2.ZERO, size)
 	if mini:
-		draw_circle(size / 2.0, size.x / 2.0, Color(1, 1, 1, 0.9))
+		draw_circle(size / 2.0, size.x / 2.0, Color(0.045, 0.085, 0.14, 0.9))
 	else:
 		draw_rect(r, Color(0.08, 0.1, 0.14, 0.92))
 	# portion de la carte visible
@@ -73,8 +73,8 @@ func _draw() -> void:
 			var dst := Rect2(rad - hw, y0, 2.0 * hw, y1 - y0)
 			var s0 := screen_to_world(dst.position)
 			var s1 := screen_to_world(dst.end)
-			draw_texture_rect_region(tex, dst, Rect2((s0 + Vector2(half, half)) * px, (s1 - s0) * px))
-		draw_arc(size / 2.0, rad, 0, TAU, 64, Color(1, 1, 1, 0.95), 3.0)
+			draw_texture_rect_region(tex, dst, Rect2((s0 + Vector2(half, half)) * px, (s1 - s0) * px), Color(0.86, 0.89, 0.96))
+		draw_arc(size / 2.0, rad - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
 	else:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
 		var w0 := world_to_screen(Vector2(-half, -half)); var w1 := world_to_screen(Vector2(half, half))

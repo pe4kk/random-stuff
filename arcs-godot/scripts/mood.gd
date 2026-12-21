@@ -3,21 +3,21 @@ class_name Mood
 const NAMES := ["Grand bleu", "Heure dorée", "Crépuscule"]
 ## az = d'où vient le soleil, el = sa hauteur (les ombres des montagnes sont précalculées : tools/bake_sun.py)
 const M := [
-	{"az": 230.0, "el": 28.0, "sun": Color(1.0, 0.93, 0.82), "power": 3.0, "amb": Color(0.52, 0.66, 0.98), "amb_e": 0.78, "expo": 0.74,
+	{"az": 230.0, "el": 28.0, "sun": Color(1.0, 0.93, 0.82), "power": 3.5, "amb": Color(0.48, 0.68, 1.0), "amb_e": 0.86, "expo": 0.74,
 	"zenith": Color(0.10, 0.31, 0.68), "middle": Color(0.36, 0.62, 0.88), "streak": Color(0.96, 0.97, 1.0), "streaks": 0.55,
 	"haze": Color(0.53, 0.68, 0.90), "dens": 0.000085, "far": Color(0.76, 0.86, 0.95), "halo": 0.45, "glow": Color(1.0, 0.94, 0.82),
-	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.70, 0.79, 0.93), "snow_sun": Color(0.95, 0.945, 0.94), "snow_cool": Color(0.87, 0.90, 0.955),
+	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.70, 0.79, 0.93), "snow_sun": Color(0.93, 0.935, 0.945), "snow_cool": Color(0.84, 0.90, 0.98),
 	"lo": Color(0.02, 0.03, 0.06), "hi": Color(1.0, 0.995, 0.975), "sat": 1.12},
-	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.86, 0.71), "power": 3.9, "amb": Color(0.42, 0.57, 1.0), "amb_e": 0.86, "expo": 0.76,
-	"zenith": Color(0.13, 0.30, 0.64), "middle": Color(0.50, 0.63, 0.84), "streak": Color(1.0, 0.93, 0.88), "streaks": 0.75,
+	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.88, 0.74), "power": 3.6, "amb": Color(0.46, 0.63, 0.98), "amb_e": 0.86, "expo": 0.76,
+	"zenith": Color(0.13, 0.30, 0.64), "middle": Color(0.50, 0.63, 0.84), "streak": Color(1.0, 0.88, 0.78), "streaks": 0.75,
 	"haze": Color(0.56, 0.60, 0.83), "dens": 0.00010, "far": Color(0.95, 0.79, 0.76), "halo": 0.75, "glow": Color(1.0, 0.77, 0.60),
-	"cloud": Color(1.0, 0.90, 0.80), "cloud_low": Color(0.66, 0.66, 0.86), "snow_sun": Color(0.95, 0.945, 0.94), "snow_cool": Color(0.84, 0.885, 0.965),
+	"cloud": Color(1.0, 0.95, 0.90), "cloud_low": Color(0.78, 0.78, 0.90), "snow_sun": Color(0.935, 0.92, 0.90), "snow_cool": Color(0.84, 0.885, 0.965),
 	"lo": Color(0.025, 0.025, 0.065), "hi": Color(1.0, 0.985, 0.95), "sat": 1.12},
-	{"az": 262.0, "el": 8.0, "sun": Color(1.0, 0.74, 0.62), "power": 5.0, "amb": Color(0.34, 0.45, 1.0), "amb_e": 1.0, "expo": 0.70,
+	{"az": 262.0, "el": 8.0, "sun": Color(1.0, 0.77, 0.66), "power": 5.0, "amb": Color(0.44, 0.58, 0.95), "amb_e": 1.1, "expo": 0.70,
 	"zenith": Color(0.10, 0.16, 0.44), "middle": Color(0.42, 0.40, 0.70), "streak": Color(1.0, 0.56, 0.46), "streaks": 0.9,
 	"haze": Color(0.44, 0.42, 0.72), "dens": 0.00012, "far": Color(0.90, 0.60, 0.62), "halo": 0.85, "glow": Color(1.0, 0.62, 0.42),
-	"cloud": Color(0.98, 0.70, 0.66), "cloud_low": Color(0.50, 0.46, 0.76), "snow_sun": Color(0.94, 0.92, 0.92), "snow_cool": Color(0.82, 0.86, 0.97),
-	"lo": Color(0.03, 0.02, 0.08), "hi": Color(1.0, 0.97, 0.94), "sat": 1.10}]
+	"cloud": Color(1.0, 0.78, 0.74), "cloud_low": Color(0.62, 0.56, 0.80), "snow_sun": Color(0.92, 0.935, 0.95), "snow_cool": Color(0.82, 0.89, 0.96),
+	"lo": Color(0.03, 0.02, 0.08), "hi": Color(1.0, 0.97, 0.94), "sat": 1.03}]
 const CLOUD_TOP := 1180.0
 
 static func sun_dir(i: int) -> Vector3:

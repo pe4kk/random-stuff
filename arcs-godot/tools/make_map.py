@@ -41,16 +41,23 @@ for p in f['pistes']:
     d.line([P(q) for q in p['pts']], fill=c, width=5, joint='curve')
 for li in f['lifts']:
     d.line([P(q) for q in li['pts']], fill=(20, 20, 20), width=3)
-try: font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
+try: font = ImageFont.truetype(os.path.join(os.path.dirname(D), 'fonts', 'BarlowCondensed-Bold.ttf'), 30)
 except Exception: font = ImageFont.load_default()
-seen = set()
+seen = set(); taken = []
+def write(x, y, t, col):
+    """un nom n'est écrit que s'il ne chevauche pas un nom plus important"""
+    r = d.textbbox((x, y), t, font=font, stroke_width=3)
+    if any(r[0] < q[2] + 6 and r[2] > q[0] - 6 and r[1] < q[3] + 4 and r[3] > q[1] - 4 for q in taken): return
+    taken.append(r); d.text((x, y), t, font=font, fill=col, stroke_width=3, stroke_fill=(255, 255, 255))
+for pl in f.get('places', []):
+    if pl['name'].startswith('Arc '): x, y = P(pl['p']); write(x, y, pl['name'], (30, 30, 30))
 for p in sorted(f['pistes'], key=lambda p: -len(p['pts'])):
     if p.get('area') or not p['name'] or p['name'] in seen or len(p['pts']) < 4: continue
     seen.add(p['name'])
     x, y = P(p['pts'][len(p['pts']) // 2])
-    d.text((x + 8, y - 12), p['name'], font=font, fill=COL.get(p['diff'], (60, 60, 60)), stroke_width=3, stroke_fill=(255, 255, 255))
+    write(x + 8, y - 16, p['name'], COL.get(p['diff'], (60, 60, 60)))
 for pl in f.get('places', []):
     x, y = P(pl['p'])
-    if 0 < x < S and 0 < y < S: d.text((x, y), pl['name'], font=font, fill=(30, 30, 30), stroke_width=3, stroke_fill=(255, 255, 255))
+    if 0 < x < S and 0 < y < S: write(x, y, pl['name'], (30, 30, 30))
 im.save(os.path.join(D, 'map.png'))
 print('ok')

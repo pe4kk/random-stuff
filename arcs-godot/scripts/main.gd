@@ -11,7 +11,7 @@ var forest: Forest
 var skier: Skier
 var body: SkierBody
 var crouch := 0.2
-var hud: Label
+var hud: PanelContainer
 var hud_speed: Label
 var hud_piste: Label
 var hud_msg: Label
@@ -258,6 +258,8 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 600.0
 	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_split_1 = 0.035; sun.directional_shadow_split_2 = 0.12; sun.directional_shadow_split_3 = 0.40
+	sun.shadow_blur = 0.6; sun.shadow_normal_bias = 1.0; sun.shadow_bias = 0.03; sun.light_angular_distance = 0.0      # ombres nettes, collées aux skis
 	add_child(sun)
 
 ## sapins et rochers à facettes (models/nature.glb)
@@ -275,7 +277,20 @@ func _nature() -> void:
 	forest.build(tree_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n]))
 	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3"].map(func(n): return kit[n]))
 	add_child(rocks)
+	_cliffs(rock_mat)
 	skier.rocks = rocks
+
+## parois rocheuses : triangles francs (data/cliffs.bin), par blocs de 256 m
+func _cliffs(rock_mat: ShaderMaterial) -> void:
+	var m := rock_mat.duplicate() as ShaderMaterial; m.set_shader_parameter("cliff", 1.0); m.set_shader_parameter("snow_on_top", 0.0)
+	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
+	for i in f.get_32():
+		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0
+		add_child(mi)
 
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
@@ -559,6 +574,12 @@ func _update_body(dt: float) -> void:
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
+	if menu.page == "home" or (menu.page == "options" and menu._from == "home"):      # affiche : skieur de trois quarts, soleil et vallée derrière lui
+		var a := deg_to_rad(Mood.M[int(args.get("mood", menu.opts.mood))].az + 34.0); var to := Vector3(sin(a), 0, -cos(a)); var rt := Vector3(-to.z, 0, to.x)
+		skier.yaw = atan2(-to.x, -to.z) - 0.75; v_yaw = skier.yaw
+		camera.fov = 46.0; camera.position = p - to * 4.4 - rt * 1.15 + Vector3(0, 0.95, 0)
+		camera.position.y = maxf(camera.position.y, core.height(camera.position.x, camera.position.z) + 0.5)
+		camera.look_at(camera.position + to * 10.0 + Vector3(0, 1.0, 0)); _cam_off = camera.position - p; return
 	var head := Vector3(sin(v_yaw), 0, cos(v_yaw))
 	var sp := skier.speed()
 	var want := head
@@ -628,12 +649,10 @@ func _make_spray() -> GPUParticles3D:
 	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(0.55, 0.75)); c.add_point(Vector2(1, 0))      # les éclats rétrécissent : rien de flou ni de transparent
 	var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
 	p.process_material = m
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.045, -0.03, 0), Vector3(0.01, 0.055, 0), Vector3(0.05, -0.035, 0)])
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.022, -0.05, 0), Vector3(0.006, 0.085, 0), Vector3(0.026, -0.035, 0)]); arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := StandardMaterial3D.new(); sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.billboard_keep_scale = true
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = Color(1.5, 1.55, 1.62)
-	sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; sm.distance_fade_min_distance = 1.1; sm.distance_fade_max_distance = 1.8
-	q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -728,8 +747,9 @@ func _build_ui() -> void:
 	hud_info = _label(32, Color(1, 1, 1, 0.92)); hud_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_info, Control.PRESET_TOP_RIGHT, Vector2(-62, 128))
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
 	# rappel des commandes, seulement au début
-	hud = _label(28, Color(1, 1, 1, 0.95)); hud.text = "←→ tourner     ↑ schuss     ↓ freiner     Espace saut     C caméra     Échap menu"
-	_place(hud, Control.PRESET_CENTER_BOTTOM, Vector2(0, -44))
+	hud = _panel(Color(GameMenu.INK, 0.60), 22, 12)
+	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→  tourner\n↑  schuss\n↓  freiner\nEspace  sauter\nC  caméra\nÉchap  menu"; hud.add_child(hl)
+	_place(hud, Control.PRESET_CENTER_LEFT, Vector2(36, 0))
 	var maptex: Texture2D = load("res://data/map.png")
 	mini_map = MapView.new(maptex, lifts, true)
 	mini_map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mini_map.offset_left = 36; mini_map.offset_right = 276; mini_map.offset_top = -276; mini_map.offset_bottom = -36

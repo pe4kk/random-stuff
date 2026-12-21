@@ -43,7 +43,7 @@ class M:
         me.color_attributes.active_color = ca
         o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); print(name, len(F))
 
-JACK = [(.60, .05, .05), (.03, .22, .55), (.80, .48, .03), (.05, .38, .22), (.42, .08, .40), (.03, .42, .50), (.75, .75, .72), (.85, .22, .06)]
+JACK = [(.40, .09, .03), (.025, .08, .24), (.60, .30, .035), (.03, .19, .16), (.19, .05, .15), (.05, .22, .34), (.66, .60, .49), (.22, .24, .27)]        # palette du monde ; le rouge vif est réservé au joueur
 def seated(m, x, k, r):
     """skieur assis sur un siège (câble à l'origine)"""
     j = JACK[k % 8]; p = DARK if r.random() < .6 else tuple(c * .5 for c in JACK[(k + 3) % 8]); h = JACK[(k * 5 + 2) % 8] if r.random() < .5 else WHITE

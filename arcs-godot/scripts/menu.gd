@@ -9,7 +9,7 @@ var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": tr
 var page := ""
 var bold: Font
 var _box: VBoxContainer
-var _shade: ColorRect
+var _shade: TextureRect
 var _from := "home"
 var _opened := 0
 const OPTS := "user://options.json"
@@ -24,8 +24,9 @@ func _init(font: Font, font_bold: Font) -> void:
 		th.set_stylebox(st[0], "Button", sb)
 	th.set_color("font_color", "Button", Color.WHITE); th.set_color("font_hover_color", "Button", Color.WHITE); th.set_color("font_focus_color", "Button", Color.WHITE)
 	theme = th
-	_shade = ColorRect.new(); _shade.set_anchors_preset(Control.PRESET_LEFT_WIDE); _shade.offset_right = 700
-	_shade.color = Color(INK, 0.80); add_child(_shade)
+	_shade = TextureRect.new(); _shade.set_anchors_preset(Control.PRESET_FULL_RECT); _shade.anchor_right = 0.55; _shade.stretch_mode = TextureRect.STRETCH_SCALE; _shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.45, 1.0]); g.colors = PackedColorArray([Color(INK, 0.90), Color(INK, 0.74), Color(INK, 0.0)])
+	var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 256; gt.height = 4; _shade.texture = gt; add_child(_shade)
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_LEFT_WIDE); _box.offset_left = 90; _box.offset_right = 610; _box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_box.add_theme_constant_override("separation", 14); add_child(_box)
 	if FileAccess.file_exists(OPTS):
@@ -55,7 +56,7 @@ func open(p: String, data := {}) -> void:
 	match p:
 		"home":
 			_from = p
-			label("LES ARCS", 104, Color.WHITE, bold); label("Arc 1600 · un après-midi d'hiver", 30, Color(1, 1, 1, 0.75))
+			_crest(); var tl := label("LES ARCS", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("Arc 1600 · " + ["plein soleil", "fin d'après-midi", "dernière descente"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
 			_gap(26)
 			first = button("Descente libre", "free"); button("Slalom chronométré · Cachette", "slalom"); button("Choisir un sommet sur le plan", "map"); button("Réglages", "options"); button("Quitter", "quit")
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)
@@ -93,6 +94,13 @@ func open(p: String, data := {}) -> void:
 			if data.missed > Slalom.MAX_MISSED: label("Pas de médaille au-delà de %d portes manquées" % Slalom.MAX_MISSED, 26, Color(1, 1, 1, 0.65))
 			_gap(18); first = button("Recommencer", "restart"); button("Continuer à skier", "leave"); button("Descente libre", "free"); button("Écran d'accueil", "home")
 	if first: first.grab_focus.call_deferred()
+
+## la crête des Arcs, au trait, au-dessus du titre
+func _crest() -> void:
+	var c := Control.new(); c.custom_minimum_size = Vector2(520, 84); _box.add_child(c)
+	c.draw.connect(func():
+		c.draw_polyline(PackedVector2Array([Vector2(4, 80), Vector2(70, 40), Vector2(104, 56), Vector2(176, 6), Vector2(214, 42), Vector2(244, 28), Vector2(330, 80)]), Color.WHITE, 7.0, true)
+		c.draw_polyline(PackedVector2Array([Vector2(150, 80), Vector2(196, 58), Vector2(172, 44), Vector2(186, 24)]), ACCENT, 7.0, true))
 
 func _gap(h: int) -> void:
 	var c := Control.new(); c.custom_minimum_size.y = h; _box.add_child(c)

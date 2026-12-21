@@ -35,6 +35,13 @@ func _at(path: Dictionary, s: float) -> Array:
 	return [a.lerp(b, clampf((s - path.cum[i]) / maxf(0.01, path.cum[i + 1] - path.cum[i]), 0.0, 1.0)), (b - a).normalized()]
 
 func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
+	var idx := who.find(w)
+	if idx % 3 != 0 and _rng.randf() < 0.8:      # petits groupes : deux amis suivent le premier
+		var l: Dictionary = who[idx - idx % 3]
+		if l.path >= 0:
+			var gs: float = l.s + _rng.randf_range(5.0, 11.0) * (1.0 if idx % 3 == 1 else -1.0)
+			if gs > 5.0 and gs < paths[l.path].len - 40.0 and _at(paths[l.path], gs)[0].distance_to(Vector2(me.x, me.z)) > (25.0 if first else 100.0):
+				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp; w.wl = l.wl; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.fall = 0.0; w.n.visible = true; return
 	var ahead := not _mine.is_empty() and _rng.randf() < 0.6
 	for tries in 12:
 		var k := _rng.randi() % paths.size()

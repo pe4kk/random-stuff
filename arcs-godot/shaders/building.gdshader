@@ -2,6 +2,7 @@
 shader_type spatial;
 #include "res://shaders/air.gdshaderinc"
 varying vec4 v_air;
+global uniform vec3 g_mood;
 void vertex() { v_air = air((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void fragment() {
@@ -21,9 +22,11 @@ void fragment() {
 	vec3 glass = mix(vec3(0.05, 0.085, 0.13), vec3(0.16, 0.24, 0.33), h);
 	vec3 avg = mix(c, vec3(0.10, 0.13, 0.17), 0.30 * ok);
 	vec3 lit = vec3(0.95, 0.62, 0.28);
-	glass = mix(glass, lit * 0.5, step(0.93, h));
+	float on = step(mix(0.93, 0.62, g_mood.z), h); glass = mix(glass, lit * 0.5, on);
+	EMISSION = lit * on * win * fade * (0.12 + 0.9 * g_mood.z);
 	vec3 det = mix(mix(c, c * 0.62, slab), glass, win);
 	det = mix(det, mix(vec3(0.30, 0.16, 0.08), c * 0.8, 0.35) * (0.86 + 0.14 * step(0.5, fract(UV.x * 4.0))), balc);
-	ALBEDO = mix(avg, det, fade);
+	float eave = 1.0 - 0.42 * step(UV2.y - 2.1, UV.y) * fade;                         // ombre sous l'avant-toit
+	ALBEDO = mix(avg, det, fade) * eave;
 	ROUGHNESS = mix(0.85, 0.12, win * fade); SPECULAR = 0.5; FOG = v_air;
 }

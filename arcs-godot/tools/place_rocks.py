@@ -1,6 +1,6 @@
 """Place les rochers à facettes là où le relief IGN est vraiment rocheux (pentes raides), hors des pistes, bâtiments et arbres.
 Usage : python place_rocks.py data/   -> data/rocks.f32 : x, z, rayon, cap, inclinaison, type"""
-import numpy as np, sys, os, json
+import numpy as np, sys, os, json, math
 from PIL import Image
 d = sys.argv[-1]; N = 2048
 h = np.fromfile(os.path.join(d, "core_low.f32"), np.float32).reshape(N, N); m = np.asarray(Image.open(os.path.join(d, "core_mask_low.png")).convert("RGBA")).astype(float) / 255
@@ -50,4 +50,30 @@ for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
             out.append(np.array([[*(c + w * sd * o + t * u), r, rng.uniform(0, 6.28), rng.uniform(-.1, .1), rng.integers(0, 4)] for sd in (-1, 1) for o, r, u in ((10.6, 3.5, 0), (15.5, 4.4, rng.uniform(-3, 3)), (12.5, 1.8, rng.uniform(4, 6)))])); narrow += 1; s += 300
         else: s += 12
 print(narrow, "passages étroits")
+# un rocher ne pousse jamais seul : deux moyens et quatre petits, penchés dans le même sens
+def free(x, z): j, i = int((z + 2048) / 2), int((x + 2048) / 2); return 8 < j < N - 9 and 8 < i < N - 9 and m[j - 4:j + 5, i - 4:i + 5, 0].max() < .06 and m[j - 3:j + 4, i - 3:i + 4, 3].max() < .06
+iso = out[2]; fam = []
+for x, z, r, a, t, _ in iso:
+    for k in range(6):
+        q = r * (rng.uniform(.45, .65) if k < 2 else rng.uniform(.16, .30)); b = rng.uniform(0, 6.28); e = r * (rng.uniform(1.0, 1.5) if k < 2 else rng.uniform(1.3, 2.6)); u, v = x + math.cos(b) * e, z + math.sin(b) * e
+        if free(u, v): fam.append([u, v, q, a + rng.uniform(-.3, .3), t, rng.integers(0, 4)])
+out.append(np.array(fam)); print(len(fam), "compagnons")
 np.concatenate(out).astype(np.float32).tofile(os.path.join(d, "rocks.f32"))
+# bosquets d'altitude, côté soleil couchant : leurs ombres rayent les longues pentes nues
+T = np.fromfile(os.path.join(d, "trees.f32"), np.float32).reshape(-1, 3); F = json.load(open(os.path.join(d, "features.json"))); trees = []; spots = []
+lifts = np.vstack([np.array([np.linspace(l["pts"][i], l["pts"][i + 1], 40) for i in range(len(l["pts"]) - 1)]).reshape(-1, 2) for l in F["lifts"]])
+for p in F["pistes"]:
+    if p["area"] or p["name"] not in ("Belvédère", "Cachette", "Mont-Blanc"): continue
+    q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
+    if len(q) < 2: continue
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)])
+    for s in np.arange(60, L[-1] - 40, 20):
+        t = at(s + 5) - at(s - 5); t /= max(1e-6, np.linalg.norm(t)); w = np.array([-t[1], t[0]]); w *= np.sign(w @ np.array([-.94, .34])); c = at(s) + w * 33
+        y = h[int((c[1] + 2048) / 2), int((c[0] + 2048) / 2)]
+        if abs(w @ np.array([-.94, .34])) < .45 or y > 2290 or np.hypot(*(T[:, :2] - c).T).min() < 14 or any(np.hypot(*(c - o)) < 130 for o in spots) or np.hypot(*(lifts - c).T).min() < 26: continue
+        g = []
+        for k in range(rng.integers(5, 10)):
+            v = c + w * rng.uniform(-5, 14) + t * rng.normal(0, 8)
+            if free(*v) and all(np.hypot(v[0] - e[0], v[1] - e[1]) > 2.6 for e in g): g.append([*v, rng.uniform(6, 15)])
+        if len(g) > 3: trees += g; spots.append(c)
+np.array(trees, np.float32).tofile(os.path.join(d, "groves.f32")); print(len(spots), "bosquets,", len(trees), "sapins")

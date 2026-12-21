@@ -276,6 +276,15 @@ func _buildings(list: Array, chunk: float, solid: bool) -> void:
 		if _area(rp) < 0.0: rp.reverse()
 		var R: SurfaceTool = roofs[key]
 		var parts := [rp]
+		for ci in clampi(int(absf(area) / 260.0), 1, 3):        # cheminées coiffées de neige
+			var cp := c + Vector2(-axis.y, axis.x) * (ci - 0.5) * minf(9.0, ext * 0.5) + axis * minf(1.6, ext * 0.25)
+			if not Geometry2D.is_point_in_polygon(cp, poly): continue
+			var cy: float = rz.call(cp) + 0.4; var hw := 0.55
+			var cc := [Vector2(-hw, -hw), Vector2(hw, -hw), Vector2(hw, hw), Vector2(-hw, hw)]
+			for q4 in 4:
+				var ca: Vector2 = cp + cc[q4]; var cb: Vector2 = cp + cc[(q4 + 1) % 4]; var nn: Vector2 = (cc[q4] + cc[(q4 + 1) % 4]).normalized()
+				_quad(R, [Vector3(ca.x, cy, ca.y) - o, Vector3(cb.x, cy, cb.y) - o, Vector3(cb.x, cy + 1.7, cb.y) - o, Vector3(ca.x, cy + 1.7, ca.y) - o], Vector3(nn.x, 0, nn.y), [], Color(0.20, 0.15, 0.13))
+			_quad(R, cc.map(func(q5): return Vector3(cp.x + q5.x * 1.25, cy + 1.95, cp.y + q5.y * 1.25) - o), Vector3.UP, [], Color(0.90, 0.93, 0.98))
 		if gable:
 			var far := 400.0; var t2 := Vector2(-axis.y, axis.x)
 			var h1 := PackedVector2Array([c - t2 * far, c + t2 * far, c + t2 * far + axis * far, c - t2 * far + axis * far])
@@ -456,8 +465,8 @@ func _paint() -> void:
 					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.07, q.y))
 				_quad(st, v, Vector3.UP, [], col)
 		strip.call(Vector2(-3.6, -0.75), Vector2(3.6, -0.75), 0.6, Color(1.0, 0.30, 0.01))
-		for s in [-4.2, -7.4, -10.6]:
-			strip.call(Vector2(-1.9, s - 1.3), Vector2(0.0, s), 0.55, Color(0.02, 0.16, 0.72)); strip.call(Vector2(0.0, s), Vector2(1.9, s - 1.3), 0.55, Color(0.02, 0.16, 0.72))
+		for s in [-3.4, -6.6, -9.8]:
+			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.8, Color(0.05, 0.27, 0.80)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.8, Color(0.05, 0.27, 0.80))
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
