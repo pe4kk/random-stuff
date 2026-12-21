@@ -1,8 +1,15 @@
 // Végétation et rochers à facettes : couleur par sommet, une teinte par exemplaire ; la neige se pose sur les faces tournées vers le ciel.
 shader_type spatial;
+#include "res://shaders/air.gdshaderinc"
+global uniform vec3 g_mood;
+uniform sampler2D sun_core : filter_linear, repeat_disable;
+varying flat vec4 v_air;
+varying flat float v_sunlit;
 uniform float snow_on_top = 0.0;        // 1 pour les rochers
 varying vec3 v_tint;
-void vertex() { v_tint = INSTANCE_CUSTOM.rgb; }
+void vertex() { v_tint = INSTANCE_CUSTOM.rgb;
+	vec3 o = MODEL_MATRIX[3].xyz;       // une seule évaluation par exemplaire suffit
+	v_air = air(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (o.xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); }
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float white = step(0.5, min(c.r, min(c.g, c.b)));
@@ -11,5 +18,8 @@ void fragment() {
 	float s = snow_on_top * smoothstep(0.60, 0.66, up);
 	ALBEDO = mix(c, vec3(0.88, 0.91, 0.96), s);
 	ROUGHNESS = 0.9;
-	SPECULAR = 0.15;
+	SPECULAR = 0.0; FOG = v_air;
+}
+void light() {
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_sunlit * max(dot(NORMAL, LIGHT), 0.0) / PI;
 }

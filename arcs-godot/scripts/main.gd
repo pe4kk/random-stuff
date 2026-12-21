@@ -54,7 +54,7 @@ var spawn_yaw := 0.0
 const STEP := 1.0 / 120.0
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var station: Station
 var crowd: Crowd
 var slalom: Slalom
@@ -73,7 +73,6 @@ var look_off := Vector2.ZERO        # regard libre (clic droit ou stick droit)
 var rocks: Rocks
 var args := {}
 var frames := 0
-const SUN_DIR := Vector3(-0.68, 0.47, 0.57)   # après-midi, soleil au sud-ouest, 28° au-dessus de l'horizon : les pistes sont au soleil
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -87,7 +86,7 @@ func _ready() -> void:
 		"core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
 		"groom": _groom_texture(),
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
-		"sun_dir": SUN_DIR,
+		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
 	terrain = Terrain.new(core, mid, far, tex)
 	add_child(terrain)
@@ -108,7 +107,7 @@ func _ready() -> void:
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
 	add_child(body)
-	tracks = Tracks.new(SUN_DIR)
+	tracks = Tracks.new(Mood.sun_dir(1))
 	add_child(tracks)
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
@@ -219,17 +218,7 @@ func _groom_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(1024, 1024, false, Image.FORMAT_RGF, b))
 
 func _environment() -> void:
-	# ciel d'altitude par beau temps froid : bleu profond au zénith, horizon pâle et laiteux
-	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.17, 0.43, 0.76)
-	sky_mat.sky_horizon_color = Color(0.72, 0.85, 0.93)
-	sky_mat.sky_curve = 0.15
-	sky_mat.sky_energy_multiplier = 1.25
-	sky_mat.ground_bottom_color = Color(0.36, 0.38, 0.42)
-	sky_mat.ground_horizon_color = Color(0.66, 0.74, 0.84)
-	sky_mat.ground_curve = 0.05
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.06
+	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env = Environment.new()
@@ -259,9 +248,6 @@ func _environment() -> void:
 	env.fog_aerial_perspective = 0.85
 	env.fog_sky_affect = 0.0
 	env.fog_light_color = Color(0.70, 0.83, 0.95)
-	env.fog_sun_scatter = 0.12
-	env.fog_height = 1250.0
-	env.fog_height_density = 0.0012
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -273,7 +259,6 @@ func _environment() -> void:
 	sun.directional_shadow_max_distance = 600.0
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
-	sun.look_at_from_position(Vector3.ZERO, -SUN_DIR, Vector3.UP)
 
 ## sapins et rochers à facettes (models/nature.glb)
 var _saplings := []
@@ -284,6 +269,7 @@ func _nature() -> void:
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g.free()
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
+	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
 	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
 	_tree_mat = tree_mat; _saplings = [kit["Loin0"], kit["Loin1"], kit["Loin2"]]
 	forest.build(tree_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n]))
@@ -293,6 +279,7 @@ func _nature() -> void:
 
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material)
 	var q := int(menu.opts.quality)
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 2 else Viewport.SCALING_3D_MODE_BILINEAR

@@ -3,6 +3,12 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://shaders/air.gdshaderinc"
+global uniform vec3 g_mood;
+uniform sampler2D sun_core : filter_linear, repeat_disable;    // ombres des montagnes, une ambiance par canal
+uniform sampler2D sun_mid : filter_linear, repeat_disable;
+uniform sampler2D sun_far : filter_linear, repeat_disable;
+
 uniform sampler2D core_h : filter_linear, repeat_disable;   // 2048², ±2048 m
 uniform sampler2D mid_h : filter_linear, repeat_disable;    // 1024², ±8192 m
 uniform sampler2D far_h : filter_linear, repeat_disable;    // 2048², ±40960 m
@@ -14,7 +20,6 @@ uniform sampler2D mid_forest : filter_linear_mipmap, repeat_disable;
 uniform sampler2D groom : filter_linear, repeat_disable;              // R distance signée à l'axe de piste, G validité
 uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une teinte par facette
 uniform sampler2D mid_tint : filter_nearest, repeat_disable;
-uniform vec3 sun_dir = vec3(0.5, 0.4, 0.6);
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
 uniform vec3 rock_dark : source_color = vec3(0.36, 0.335, 0.36);
@@ -23,6 +28,8 @@ uniform vec3 rock_light : source_color = vec3(0.56, 0.515, 0.51);
 instance uniform vec4 level_info;    // x = taille de maille, y = demi-étendue
 instance uniform vec4 inner_info;    // centre et demi-étendue de l'anneau plus fin
 varying vec3 v_world;
+varying float v_sunlit;
+varying float v_soft;     // 1 = neige : lumière douce qui traverse un peu
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) {
@@ -124,6 +131,10 @@ void fragment() {
 	ALBEDO = alb;
 	ROUGHNESS = mix(rough, 0.95, max(rock, ground));
 	SPECULAR = 0.3;
+	// ombre portée des montagnes
+	vec3 vis = in_core ? texture(sun_core, (p.xz + core_half) / (2.0 * core_half)).rgb : (in_mid ? texture(sun_mid, (p.xz + mid_half) / (2.0 * mid_half)).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb);
+	v_sunlit = smoothstep(0.15, 0.85, dot(vis, g_mood)); v_soft = (1.0 - rock) * (1.0 - ground);
+	FOG = air(p, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	// scintillement discret au soleil, de près
 	if (dist < 22.0 && rock < 0.5) {
@@ -133,4 +144,16 @@ void fragment() {
 		float sp = step(0.990, tw) * (1.0 - smoothstep(0.03, 0.13, length(fract(gp) - 0.5))) * (1.0 - smoothstep(5.0, 20.0, dist));
 		SPECULAR = mix(0.3, 1.0, sp); ALBEDO = mix(alb, vec3(1.0), sp * 0.8);        // éteint tout seul à l'ombre
 	}
+}
+
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	// la neige diffuse la lumière dans sa masse : le passage à l'ombre est un peu plus doux et plus chaud
+	float w = 0.10 * v_soft;
+	float k = max(0.0, (nl + w) / (1.0 + w));
+	vec3 warm = mix(vec3(1.0), vec3(1.10, 0.97, 0.86), v_soft * (1.0 - smoothstep(0.0, 0.45, nl)));
+	vec3 l = LIGHT_COLOR * ATTENUATION * v_sunlit;
+	DIFFUSE_LIGHT += l * k * warm / PI;
+	float nh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0);
+	SPECULAR_LIGHT += l * k * (pow(nh, 24.0) * 0.10 * v_soft + pow(nh, 200.0) * SPECULAR_AMOUNT * step(0.9, SPECULAR_AMOUNT));
 }

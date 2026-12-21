@@ -5,7 +5,7 @@ extends Control
 signal action(id: String)
 const ACCENT := Color(1.0, 0.48, 0.12)
 const INK := Color(0.045, 0.085, 0.14)
-var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true}
+var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1}
 var page := ""
 var bold: Font
 var _box: VBoxContainer
@@ -69,7 +69,7 @@ func open(p: String, data := {}) -> void:
 			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nR recommencer   T revenir sur la piste\nM plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
 		"options":
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
-			first = _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
+			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_cycle("Secousses de caméra", ["Non", "Oui"], "shake")
 			_gap(12); button("Retour", "back")
 		"run":
@@ -103,6 +103,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		match key:
 			"fps": return int(opts.fps)
 			"shake": return int(opts.shake)
+			"mood": return int(opts.mood)
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 		return int(opts.quality)
@@ -113,6 +114,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		match key:
 			"fps": opts.fps = i == 1
 			"shake": opts.shake = i == 1
+			"mood": opts.mood = i
 			"volume": opts.volume = i / 5.0
 			"sens": opts.sens = [0.75, 1.0, 1.3][i]
 			_: opts.quality = i

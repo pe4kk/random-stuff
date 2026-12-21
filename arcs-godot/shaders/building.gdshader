@@ -1,5 +1,8 @@
 // Façades : UV = mètres le long du mur et en hauteur, UV2 = (tirage du bâtiment, hauteur du mur).
 shader_type spatial;
+#include "res://shaders/air.gdshaderinc"
+varying vec4 v_air;
+void vertex() { v_air = air((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void fragment() {
 	vec3 c = COLOR.rgb;
@@ -22,5 +25,5 @@ void fragment() {
 	vec3 det = mix(mix(c, c * 0.62, slab), glass, win);
 	det = mix(det, mix(vec3(0.30, 0.16, 0.08), c * 0.8, 0.35) * (0.86 + 0.14 * step(0.5, fract(UV.x * 4.0))), balc);
 	ALBEDO = mix(avg, det, fade);
-	ROUGHNESS = mix(0.85, 0.12, win * fade); SPECULAR = 0.5;
+	ROUGHNESS = mix(0.85, 0.12, win * fade); SPECULAR = 0.5; FOG = v_air;
 }
