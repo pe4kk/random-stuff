@@ -64,3 +64,18 @@ n = int(SR * 0.6)
 save('land.wav', band(rng.standard_normal(n), 60, 500) * env(n, 0.005, 0.12) + band(rng.standard_normal(n), 800, 5000) * env(n, 0.003, 0.18) * 0.6, 0.85)
 n = int(SR * 1.4)
 save('crash.wav', band(rng.standard_normal(n), 50, 2500) * env(n, 0.01, 0.35) * (1 + 0.6 * np.sin(np.arange(n) / SR * 2 * np.pi * 7)), 0.9)
+
+# ------- jeu : bips, portes, médaille, saut, remontées, sapin frôlé
+def tone(freqs, dur, dec, att=0.004, harm=(1, .35, .12)):
+    n = int(SR * dur); t = np.arange(n) / SR
+    return sum(sum(a * np.sin(2 * np.pi * f * (k + 1) * t) for k, a in enumerate(harm)) for f in freqs) * env(n, att, dec)
+save('beep.wav', tone([740], .22, .06), .5); save('go.wav', tone([1108, 1480], .6, .18), .6)
+save('gate.wav', tone([1320, 1980], .28, .07), .4); save('miss.wav', tone([196, 233], .45, .14, harm=(1, .6, .4, .3)), .55)
+m = np.zeros(int(SR * 1.9))
+for i, f in enumerate((659, 831, 988, 1319)):
+    x = tone([f], 1.2, .38); a = int(SR * .13 * i); m[a:a + len(x)] += x[:len(m) - a]
+save('medal.wav', m, .6)
+n = int(SR * .5); save('jump.wav', band(rng.standard_normal(n), 300, 2600) * env(n, .03, .11) + band(pink(n), 60, 260) * env(n, .005, .06) * 1.5, .6)
+n = int(SR * .55); t = np.arange(n) / SR; save('whoosh.wav', band(pink(n), 250, 2400) * np.exp(-((t - .2) / .09) ** 2), .8)
+N = SR * 4; t = np.arange(N + SR) / SR; mot = sum(np.sin(2 * np.pi * f * t + p) * a for f, p, a in ((50, 0, 1), (100, 1, .6), (149.5, 2, .3), (212, .4, .15)))
+clk = band((np.mod(t, .52) < .002).astype(float), 400, 3000) * 6; save('lift.wav', loop(mot * .5 + band(pink(N + SR), 80, 700) * .5 + clk), .6)

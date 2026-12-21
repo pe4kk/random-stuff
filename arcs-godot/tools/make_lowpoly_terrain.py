@@ -1,10 +1,10 @@
 """Taille le relief réel en facettes nettes (triangulation irrégulière), en gardant les pistes, routes et bâtiments lisses.
 Usage : python make_lowpoly_terrain.py data/  -> core_low.f32, mid_low.f32, far_low.f32, core_tint.png, mid_tint.png (une teinte par facette)
 Le jeu ET la physique lisent ces mêmes fichiers : ce qu'on voit est ce qu'on skie."""
-import numpy as np, sys, os
+import numpy as np, sys, os, json
 from scipy.spatial import Delaunay
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, map_coordinates
-from PIL import Image
+from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter, minimum_filter, map_coordinates
+from PIL import Image, ImageDraw
 d = sys.argv[-1]; rng = np.random.default_rng(11)
 def facets(h, cell, coarse, fine, k_ridge, jag):
     """points : semis irrégulier + points de crête/creux (forte courbure) ; jag = relief ajouté aux parois raides (m)"""
@@ -28,9 +28,40 @@ def facets(h, cell, coarse, fine, k_ridge, jag):
     print(len(T.simplices), "facettes, écart moyen %.2f m, max %.1f m" % (np.abs(out - h).mean(), np.abs(out - h).max())); return out, tint
 load = lambda f, n: np.fromfile(os.path.join(d, f), np.float32).reshape(n, n).astype(np.float64)
 h = load("core_h.f32", 2048); m = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).astype(float) / 255
+feat = json.load(open(os.path.join(d, "features.json"))); N = 2048
+# --- piste damée : ruban de ~40 m autour de l'axe (les surfaces OSM faisaient des boulevards de 100 m), bord un peu irrégulier
+im = Image.new("L", (N, N), 0); dr = ImageDraw.Draw(im)
+for p in feat["pistes"]:
+    if not p["area"]: dr.line([((x + 2048) / 2, (z + 2048) / 2) for x, z in p["pts"]], fill=255, width=1)
+axis = distance_transform_edt(np.asarray(im) < 128) * 2.0
+wob = gaussian_filter(rng.standard_normal((N, N)), 9); wob = wob / wob.std() * 1.6
+keep = np.clip((20.0 + wob - axis) / 4.0 + 0.5, 0, 1); keep[(m[..., 1] < 0.05) & (m[..., 3] > 0.05)] = 1
+R = np.minimum(m[..., 0], keep)
+out = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).copy(); out[..., 0] = (R * 255).astype(np.uint8); Image.fromarray(out).save(os.path.join(d, "core_mask_low.png"))
+# --- tremplins sur le côté de la piste : élan de 13 m, lèvre franche
+def height(x, z): return map_coordinates(h, [[(z + 2048) / 2 - .5], [(x + 2048) / 2 - .5]], order=1)[0]
+kick = []; GX, GZ = np.meshgrid((np.arange(N) + .5) * 2 - 2048, (np.arange(N) + .5) * 2 - 2048); add = np.zeros((N, N))
+for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 210, 15.5), ("Mont-Blanc", 170, 9.0), ("Arpette", 200, 9.0), ("Clair Blanc", 200, 9.0), ("Vallée de l'Arc 1", 220, 9.0)):
+    side = 1
+    for p in feat["pistes"]:
+        if p["area"] or p["name"] != name: continue
+        q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
+        if len(q) < 2: continue
+        if height(*q[0]) < height(*q[-1]): q = q[::-1]
+        L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); s0 = 70.0
+        while s0 < L[-1] - 60:
+            a = np.array([np.interp(s0, L, q[:, k]) for k in (0, 1)]); b = np.array([np.interp(s0 + 14, L, q[:, k]) for k in (0, 1)]); t = (b - a) / max(1e-6, np.linalg.norm(b - a)); w = np.array([-t[1], t[0]])
+            c = a + w * off * side; drop = (height(*(c - t * 10)) - height(*(c + t * 16))) / 26
+            ok = 0.10 < drop < 0.45 and all((axis if False else R)[int((z + 2048) / 2), int((x + 2048) / 2)] > .8 for x, z in (c - t * 14, c, c + t * 10)) and all(np.hypot(c[0] - k["x"], c[1] - k["z"]) > 60 for k in kick)
+            if ok:
+                big = 1.0 + 0.5 * rng.random(); u = (GX - c[0]) * t[0] + (GZ - c[1]) * t[1]; v = (GX - c[0]) * w[0] + (GZ - c[1]) * w[1]
+                prof = np.where(u < 0, np.clip((u + 13) / 13, 0, 1) ** 1.6, np.clip(1 - u / 3.0, 0, 1)); add = np.maximum(add, 1.25 * big * prof * np.clip((4.6 - np.abs(v)) / 2.0, 0, 1))
+                kick.append({"x": round(float(c[0]), 2), "z": round(float(c[1]), 2), "yaw": round(float(np.arctan2(t[0], t[1])), 4), "h": round(1.25 * big, 2)}); side = -side; s0 += step * rng.uniform(.75, 1.25)
+            else: s0 += 12
+json.dump(kick, open(os.path.join(d, "kickers.json"), "w")); print(len(kick), "tremplins")
 c, tint = facets(h, 2.0, 8.5, 4.2, 0.7, 2.6)
-soft = np.maximum(m[..., 0], (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord sur ~10 m
-w = np.clip(gaussian_filter(maximum_filter(soft, 5), 2.2) * 1.5, 0, 1); w = w * w * (3 - 2 * w)
-(c * (1 - w) + h * w).astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
+soft = np.maximum(R, (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord sur ~8 m
+w = np.clip(gaussian_filter(maximum_filter(soft, 3), 1.8) * 1.5, 0, 1); w = w * w * (3 - 2 * w)
+(c * (1 - w) + h * w + add).astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
 h = load("mid_h.f32", 1024); c, tint = facets(h, 16.0, 7.0, 4.0, 5.0, 9.0); c.astype(np.float32).tofile(os.path.join(d, "mid_low.f32")); Image.fromarray(tint).save(os.path.join(d, "mid_tint.png"))
 h = load("far_h.f32", 2048); c, tint = facets(h, 40.0, 8.0, 5.0, 12.0, 14.0); c.astype(np.float32).tofile(os.path.join(d, "far_low.f32"))

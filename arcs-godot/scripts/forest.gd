@@ -57,7 +57,7 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 		var nc := int(2.0 * half / csz)
 		var buckets := {}
 		for i in count:
-			var key := Vector3i(clampi(floori((xs[i] + half) / csz), 0, nc - 1), clampi(floori((zs[i] + half) / csz), 0, nc - 1), species[i])
+			var key := Vector3i(clampi(floori((xs[i] + half) / csz), 0, nc - 1), clampi(floori((zs[i] + half) / csz), 0, nc - 1), species[i] if lod < 2 else 0)
 			if not buckets.has(key): buckets[key] = PackedInt32Array()
 			buckets[key].append(i)
 		for key in buckets:
@@ -72,7 +72,7 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 			for k in ids.size():
 				var id := ids[k]
 				var h := hs[id]
-				var w := h * (0.62 if key.z == 2 else 0.5) * (1.0 + float((id * 7919) % 100) / 100.0 * 0.35)
+				var w := h * (0.62 if species[id] == 2 else 0.5) * (1.0 + float((id * 7919) % 100) / 100.0 * 0.35)
 				var b := Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
 				var p := Vector3(xs[id], ys[id] - 0.4, zs[id]) - center
 				mm.set_instance_transform(k, Transform3D(b, p))
@@ -84,8 +84,5 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 			mmi.position = center
 			mmi.visibility_range_begin = ranges[lod][0]
 			mmi.visibility_range_end = ranges[lod][1]
-			mmi.visibility_range_begin_margin = 25.0 if lod > 0 else 0.0
-			mmi.visibility_range_end_margin = 25.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ranges[lod][0] < 500.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mmi)

@@ -19,6 +19,22 @@ var _drag_from := Vector2.ZERO
 var _drag_center := Vector2.ZERO
 var _moved := false
 var font: Font
+var sel := -1                    # sommet choisi au clavier ou à la manette
+
+## sommet suivant dans une direction de l'écran
+func move_sel(dir: Vector2) -> void:
+	var from: Vector2 = lifts[sel].top if sel >= 0 else center
+	var best := INF; var pick := sel
+	for i in lifts.size():
+		if i == sel: continue
+		var d: Vector2 = lifts[i].top - from
+		var along := d.dot(dir)
+		if along < 5.0: continue
+		var score := along + 2.2 * absf(d.cross(dir))
+		if score < best: best = score; pick = i
+	sel = pick
+	if sel >= 0: center = center.lerp(lifts[sel].top, 0.6)
+	queue_redraw()
 
 func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	tex = t
@@ -56,14 +72,27 @@ func _draw() -> void:
 			draw_texture_rect_region(tex, dst, Rect2((s0 + Vector2(half, half)) * px, (s1 - s0) * px))
 		draw_arc(size / 2.0, rad, 0, TAU, 64, Color(1, 1, 1, 0.95), 3.0)
 	else:
-		draw_texture_rect_region(tex, r, src)
+		draw_rect(r, Color(0.80, 0.86, 0.92))
+		var w0 := world_to_screen(Vector2(-half, -half)); var w1 := world_to_screen(Vector2(half, half))
+		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
+		var busy: Array[Rect2] = []
 		for i in lifts.size():
 			var l: Dictionary = lifts[i]
 			var p := world_to_screen(l.top)
-			draw_circle(p, 9.0, Color(1, 1, 1))
-			draw_arc(p, 9.0, 0, TAU, 24, Color(0.1, 0.1, 0.1), 2.5)
-			draw_string(font, p + Vector2(13, 6), l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.05))
-		draw_string(font, Vector2(24, 40), "Plan des pistes · Arc 1600   —   clic sur un sommet ○ pour s'y téléporter · molette : zoom · M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1))
+			var on := i == sel
+			draw_circle(p, 15.0 if on else 11.0, Color(1.0, 0.48, 0.12) if on else Color(1, 1, 1))
+			draw_arc(p, 15.0 if on else 11.0, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0)
+			var fs := 30 if on else 25
+			var tw := font.get_string_size(l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			for o in [Vector2(20, 9), Vector2(-20 - tw, 9), Vector2(-tw / 2.0, -20), Vector2(-tw / 2.0, 40)]:
+				var box := Rect2(p + o - Vector2(4, fs), Vector2(tw + 8, fs + 8))
+				if not on and busy.any(func(q): return q.intersects(box)): continue        # nom masqué plutôt que superposé
+				busy.append(box)
+				draw_string_outline(font, p + o, l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 9, Color(1, 1, 1, 0.95))
+				draw_string(font, p + o, l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.09, 0.15))
+				break
+		draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14, 0.92))
+		draw_string(font, Vector2(36, 49), "Plan des pistes    clic (ou flèches puis Entrée) : partir d'un sommet    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
 	# joueur : flèche orientée
 	var pp := world_to_screen(Vector2(player.x, player.z))
 	var f := Vector2(sin(player_yaw), cos(player_yaw))
@@ -88,7 +117,7 @@ func _gui_input(e: InputEvent) -> void:
 				_drag = false
 				if not _moved:
 					for i in lifts.size():
-						if world_to_screen(lifts[i].top).distance_to(mb.position) < 16.0:
+						if world_to_screen(lifts[i].top).distance_to(mb.position) < 22.0:
 							teleport.emit(i); return
 	elif e is InputEventMouseMotion and _drag:
 		var mm := e as InputEventMouseMotion

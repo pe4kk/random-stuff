@@ -23,7 +23,8 @@ Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
 | Schuss / pousser sur les bâtons | ↑ (ou Z) | gâchette droite |
 | Freiner (chasse-neige) | ↓ (ou S) | gâchette gauche ou B |
 | Sauter (maintenir puis relâcher) | Espace | A |
-| Recommencer | R | X |
+| Recommencer au dernier sommet | R | X |
+| Revenir sur la piste | T | LB |
 | Caméra (proche, large, première personne) | C | Y |
 | Regarder autour | clic droit maintenu | stick droit |
 | Zoom | molette | |

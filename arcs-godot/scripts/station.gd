@@ -14,6 +14,9 @@ var font: Font
 var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, box}
 var _polys := {}                 # case de 24 m -> emprises de bâtiments
 var pylons := {}                 # case de 16 m -> [Vector2]
+var gares: Array[Vector2] = []
+var edges: Array = []            # points au bord des pistes (jeunes sapins)
+var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var _t := 0.0
 var _frame := 0
 
@@ -116,6 +119,7 @@ func _lift(l: Dictionary) -> void:
 	ci.material_override = cmat; ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ci.visibility_range_end = 1800.0; root.add_child(ci)
 	# gares
 	var tint := Color.from_hsv(fmod(absf(String(l["name"]).hash()) * 0.000137, 1.0) * 0.12 + 0.54, 0.55, 0.30)
+	if not drag: gares.append(a); gares.append(b)
 	for e in 2:
 		var k := knots[0] if e == 0 else knots[-1]
 		var o := knots[1] if e == 0 else knots[-2]
@@ -149,16 +153,19 @@ func _lift(l: Dictionary) -> void:
 		mi.visibility_range_end = 0.0
 	var box := AABB(path[0], Vector3.ZERO)
 	for q in path: box = box.expand(q)
-	lines.append({"path": path, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "box": box, "half": cum[up.size() - 1], "t": -1.0})
+	lines.append({"path": path, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "half": cum[up.size() - 1], "t": -1.0})
 
 func update(dt: float, cam: Vector3) -> void:
 	_t += dt; _frame += 1
 	var li := 0
+	lift_near = 1e9
 	for l in lines:
 		li += 1
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
 		var dc := near.distance_to(cam)
 		var vis := dc < 1300.0
+		if dc < 90.0:
+			for q in l.knots: lift_near = minf(lift_near, cam.distance_to(q))
 		if not vis:
 			for m in l.mms: m.visible_instance_count = 0
 		# au loin, on ne déplace les sièges qu'une image sur trois
@@ -211,6 +218,13 @@ func _buildings(list: Array, chunk: float, solid: bool) -> void:
 			var gy := _ground(q.x, q.y); lo = minf(lo, gy); hi = maxf(hi, gy)
 		if absf(area) < 14.0: continue
 		if not solid and hf.inside(c.x, c.y, 0.0): continue
+		var on_gare := false             # bâtiment relevé par OSM à l'emplacement d'une gare : la gare modélisée le remplace
+		for q in gares:
+			if q.distance_to(c) > 60.0: continue
+			var dq := 0.0 if Geometry2D.is_point_in_polygon(q, poly) else INF
+			for i in poly.size(): dq = minf(dq, Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()]).distance_to(q))
+			if dq < (12.0 if absf(area) < 900.0 else 3.0): on_gare = true
+		if on_gare: continue
 		var h: float = clampf(float(b.get("h", 7.0)), 3.0, 45.0)
 		var top := maxf(lo + h, hi + 2.4)
 		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
@@ -252,8 +266,8 @@ func _buildings(list: Array, chunk: float, solid: bool) -> void:
 				var A: Vector2 = cuts[j]; var B: Vector2 = cuts[j + 1]; var L := A.distance_to(B)
 				var ya: float = rz.call(A); var yb: float = rz.call(B)
 				var v := [Vector3(A.x, lo - 1.0, A.y) - o, Vector3(B.x, lo - 1.0, B.y) - o, Vector3(B.x, yb, B.y) - o, Vector3(A.x, ya, A.y) - o]
-				var uv := [Vector2(run, -1.0 - hi + lo), Vector2(run + L, -1.0 - hi + lo), Vector2(run + L, yb - hi), Vector2(run, ya - hi)]
-				_quad(W, v, Vector3(n2.x, 0, n2.y), uv, col, Vector2(seed, top - hi + 1.0))
+				var uv := [Vector2(run, -1.0), Vector2(run + L, -1.0), Vector2(run + L, yb - lo), Vector2(run, ya - lo)]
+				_quad(W, v, Vector3(n2.x, 0, n2.y), uv, col, Vector2(seed, top - lo + 1.0))
 				run += L
 		# toit : dalle de neige débordante
 		var ov := Geometry2D.offset_polygon(poly, 0.9, Geometry2D.JOIN_MITER)
@@ -344,11 +358,29 @@ func hit(p: Vector2, r: float) -> Array:
 func _marks(pistes: Array) -> void:
 	var used := {}
 	var sets := {}
+	var segs := {}                    # axes de toutes les pistes : aucun jalon au milieu d'un croisement
+	for w in pistes.size():
+		if pistes[w].get("area", false): continue
+		var a: Array = pistes[w]["pts"]
+		for i in a.size() - 1:
+			var s0 := Vector2(a[i][0], a[i][1]); var s1 := Vector2(a[i + 1][0], a[i + 1][1])
+			for u in ceili(s0.distance_to(s1) / 16.0) + 1:
+				var c0 := s0.move_toward(s1, u * 16.0)
+				var kk := Vector2i(floori(c0.x / 32.0), floori(c0.y / 32.0))
+				if not segs.has(kk): segs[kk] = []
+				segs[kk].append([s0, s1])
+	var crossing := func(q: Vector2) -> bool:
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				for e in segs.get(Vector2i(floori(q.x / 32.0) + i, floori(q.y / 32.0) + j), []):
+					if Geometry2D.get_closest_point_to_segment(q, e[0], e[1]).distance_to(q) < 14.0: return true
+		return false
 	var put := func(nm: String, t: Transform3D, col: Color) -> void:
 		var k := [nm, Vector2i(floori(t.origin.x / 384.0), floori(t.origin.z / 384.0))]
 		if not sets.has(k): sets[k] = []
 		sets[k].append([t, col])
 	var signed := {}
+	var col0 := Color(1.0, 0.42, 0.02)
 	for p in pistes:
 		if p.get("area", false): continue
 		var pts: Array[Vector2] = []
@@ -372,20 +404,21 @@ func _marks(pistes: Array) -> void:
 					var w: Vector2 = Vector2(-d.y, d.x) * side            # +1 : droite en descendant
 					var e := 3.0
 					while e < 42.0 and mask.piste(c.x + w.x * e, c.y + w.y * e) > 0.45: e += 1.0
-					if e >= 42.0: continue
+					e = minf(e, 22.0)
 					var q: Vector2 = c + w * (e + 0.6)
+					edges.append([q, w])
 					var g := Vector2i(floori(q.x / 11.0), floori(q.y / 11.0))
-					if used.has(g) or mask.building(q.x, q.y) > 0.2: continue
+					if used.has(g) or mask.building(q.x, q.y) > 0.2 or crossing.call(q): continue
 					used[g] = true
 					var pos := Vector3(q.x, _ground(q.x, q.y), q.y)
-					if side > 0.0 and count % 5 == 1 and String(p["name"]) != "":
+					if side > 0.0 and count % 7 == 1 and String(p["name"]) != "":
 						var yaw := atan2(-d.x, -d.y)                       # face au skieur qui descend
 						put.call("Disque", Transform3D(Basis(Vector3.UP, yaw), pos), col)
 						var f := Vector3(sin(yaw), 0, cos(yaw))
 						_text(str(1 + int((total - next) / 175.0)), pos + Vector3(0, 2.2, 0) + f * 0.06, yaw, 0.0068, 110.0, Color.WHITE)
 						_text(String(p["name"]), pos + Vector3(0, 1.93, 0) + f * 0.06, yaw, 0.0021, 45.0, Color.WHITE)
 					else: put.call("JalonD" if side > 0.0 else "JalonG", Transform3D(Basis(Vector3.UP, randf() * TAU), pos), col)
-				next += 34.0; count += 1
+				next += 24.0; count += 1
 			s += L
 		# flèche de direction au départ de chaque piste nommée
 		if String(p["name"]) != "" and total > 120.0 and not signed.has(p["name"]):
@@ -398,6 +431,32 @@ func _marks(pistes: Array) -> void:
 			var pos := Vector3(q.x, _ground(q.x, q.y), q.y)
 			var face := atan2(-d.x, -d.y)
 			put.call("Poteau", Transform3D(Basis(), pos), col)
-			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0)), col)
-			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.05, face, 0.0036, 130.0, Color.WHITE)
+			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.11), col)
+			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.17, face, 0.0036, 130.0, Color.WHITE)
+	# tremplins : deux fanions à la lèvre, deux au début de l'élan
+	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
+		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
+		for e in [[-0.3, 4.6], [-0.3, -4.6], [-12.0, 4.6], [-12.0, -4.6]]:
+			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1]
+			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
 	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)
+
+## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
+func saplings(meshes: Array, m: Material) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 11
+	for i in 3: kit["Jeune%d" % i] = meshes[i]
+	var sets := {}
+	for e in edges:
+		var n := rng.randi_range(0, 3)
+		for j in n:
+			var w: Vector2 = e[1]
+			var q: Vector2 = e[0] + w * rng.randf_range(1.2, 6.0) + Vector2(-w.y, w.x) * rng.randf_range(-10.0, 10.0)
+			if mask.piste(q.x, q.y) > 0.05 or mask.building(q.x, q.y) > 0.1: continue
+			var y := _ground(q.x, q.y)
+			if y > 2330.0 or rng.randf() < (y - 1950.0) / 480.0 or hf.normal(q.x, q.y).y < 0.8: continue
+			var h := rng.randf_range(0.7, 2.3)
+			var k := ["Jeune%d" % rng.randi_range(0, 2), Vector2i(floori(q.x / 256.0), floori(q.y / 256.0))]
+			if not sets.has(k): sets[k] = []
+			var v := rng.randf_range(0.9, 1.2)
+			sets[k].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.62, h, h * 0.62)), Vector3(q.x, y - 0.15, q.y)), Color(v, v, v)])
+	for k in sets: _many(k[0], sets[k], 260.0, self, false).material_override = m

@@ -73,7 +73,7 @@ void fragment() {
 
 	// --- neige : une nuance par facette
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * id);
-	alb *= mix(0.965 + 0.05 * id, 1.0, piste);
+	alb *= mix(0.885 + 0.125 * id, 1.0, piste);
 	float rough = 0.72;
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
@@ -92,6 +92,14 @@ void fragment() {
 		// neige travaillée hors piste : petites vagues de vent, de près seulement
 		float k = 1.0 - smoothstep(10.0, 60.0, dist);
 		if (k > 0.0) { float w0 = vnoise(p.xz * vec2(0.9, 2.3)), w1 = vnoise(p.xz * vec2(0.9, 2.3) + vec2(0.35, 0.0)); nw = normalize(n + vec3((w0 - w1) * 0.35 * k, 0.0, 0.0)); }
+	}
+	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
+	if (in_core && m.r > 0.02 && m.r < 0.98 && dist < 400.0) {
+		float ts = 2.0 * core_half;
+		vec2 gr = vec2(texture(core_mask, (p.xz + vec2(1.2, 0.0) + core_half) / ts).r - texture(core_mask, (p.xz - vec2(1.2, 0.0) + core_half) / ts).r, texture(core_mask, (p.xz + vec2(0.0, 1.2) + core_half) / ts).r - texture(core_mask, (p.xz - vec2(0.0, 1.2) + core_half) / ts).r);
+		float side = smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -1.0 : 1.0);
+		float gl = length(gr);
+		if (gl > 0.02) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * side * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)));
 	}
 	// --- roche : facettes raides, strates horizontales
 	float lim = in_core ? 0.30 : 0.235;

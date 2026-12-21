@@ -40,16 +40,18 @@ func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07))
 		if t != Transform3D(): break
 	m2s = t.affine_inverse()
 	var mat_for := {}
-	for nm in ["Veste", "Pantalon", "Gants"]:
+	for nm in ["Veste", "Manches", "Pantalon", "Gants"]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/ski_wear.gdshader")
-		m.set_shader_parameter("part", ["Veste", "Pantalon", "Gants"].find(nm))
-		m.set_shader_parameter("main_color", jacket if nm == "Veste" else pants)
-		m.set_shader_parameter("accent", Color(0.05, 0.06, 0.08) if nm == "Veste" else Color(0.5, 0.52, 0.55))
+		m.set_shader_parameter("part", {"Veste": 0, "Manches": 0, "Pantalon": 1, "Gants": 2}[nm])
+		m.set_shader_parameter("main_color", jacket if nm in ["Veste", "Manches"] else pants)
+		m.set_shader_parameter("accent", Color(0.05, 0.06, 0.08) if nm in ["Veste", "Manches"] else Color(0.5, 0.52, 0.55))
 		mat_for[nm] = m
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).begins_with("Human_") or String(mi.name).begins_with("Human."): mi.visible = false; continue      # yeux, cils et sourcils : derrière le masque
 		meshes.append(mi)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var big := ["Veste", "Manches", "Pantalon", "Casque"].any(func(q): return String(mi.name).begins_with(q))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
 	cloth = mat_for["Veste"]
@@ -139,6 +141,23 @@ func _aim(n: String, child: String, target: Vector3, rest_pole: Vector3, pole: V
 static func _rx(a: float) -> Basis: return Basis(Vector3.RIGHT, a)
 static func _rz(a: float) -> Basis: return Basis(Vector3.BACK, a)
 
+func _knee(hip: Vector3, st: Transform3D, ankle_y: float, lt: float, ls: float, side: float) -> Vector3:
+	var dv := st * Vector3(0, ankle_y, -0.045) - hip
+	var dist := minf(dv.length(), (lt + ls) * 0.999)
+	dv = dv.normalized()
+	var kp := st.basis * Vector3.BACK + Vector3(side, 0, 0)
+	kp = (kp - dv * kp.dot(dv)).normalized()
+	var along := lt * clampf((lt * lt + dist * dist - ls * ls) / (2.0 * lt * dist), -1.0, 1.0)
+	return hip + dv * along + kp * sqrt(maxf(0.0, lt * lt - along * along))
+
+func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> float:
+	var hr := _gpose("thigh_r").origin; var hl := _gpose("thigh_l").origin
+	var w := 0.0
+	for i in 7:
+		if _knee(hl, ski_t[1], ankle_y, lt, ls, -lean * 0.5 + w).x - _knee(hr, ski_t[0], ankle_y, lt, ls, -lean * 0.5 - w).x > 0.19: break
+		w += 0.09
+	return w
+
 ## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, crash 0/1
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
 func set_first_person(on: bool) -> void:
@@ -157,6 +176,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
 	var ankle_y: float = dims.ankle + 0.075
+	lean = clampf(lean, -0.78, 0.78)
 	var lean_t := Transform3D(_rz(lean), Vector3.ZERO)
 	var hips_pos := Vector3(-lean * 0.12, ankle_y + (lt + ls) * cos(a) * 0.97, -sin(a) * 0.17)
 	var hips_t := lean_t * Transform3D(_rx(a * 0.35), hips_pos)
@@ -173,8 +193,9 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var ski_t: Array[Transform3D] = []
 	for s in 2:
 		var sx := (0.13 + brake * 0.07) * (-1.0 if s == 0 else 1.0)
+		var inner := maxf(0.0, -lean if s == 0 else lean)        # ski intérieur : un peu avancé, jambe moins repliée
 		# chaque ski pivote sur sa propre carre, au niveau de la neige
-		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, 0))
+		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, inner * 0.16))
 		ski_t.append(tr)
 		skis[s].transform = tr
 	var swing := sin(t * 5.0) * push
@@ -185,7 +206,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	for s in 2:
 		var sg := -1.0 if s == 0 else 1.0
 		var pl := sin(minf(1.0, plant) * PI) if plant_side == int(sg) else 0.0
-		var ux := -0.55 - tuck * 0.85 + swing * 0.9 - pl * 0.55
+		var ux := -0.72 - tuck * 0.85 + swing * 0.9 - pl * 0.55
 		var uz := sg * (0.3 - tuck * 0.18) + (sg * sin(t * 11.0 + s) * 1.2 * crash)
 		var sh: Vector3 = dims.shoulder
 		var up_t := torso_t * Transform3D(_rx(ux) * _rz(uz), Vector3(sg * sh.x, sh.y, sh.z))
@@ -217,7 +238,8 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var side: Callable = L if s == 1 else R          # bras 1 = gauche (+X)
 		_aim(side.call("upperarm"), side.call("lowerarm"), elbow[s], Vector3.FORWARD, (upper_b[s] as Basis) * Vector3.FORWARD)
 		_aim(side.call("lowerarm"), side.call("hand"), wrist[s], Vector3.BACK, (lower_b[s] as Basis) * Vector3.BACK)
-	# jambes : IK à deux os vers la chaussure
+	# jambes : IK à deux os vers la chaussure ; les genoux gardent 19 cm d'écart
+	var splay := _splay(ski_t, lean, ankle_y, lt, ls)
 	for s in 2:
 		var side: Callable = L if s == 1 else R
 		var st: Transform3D = ski_t[s]
@@ -228,7 +250,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var dv := ankle - hip
 		var dist := minf(dv.length(), (lt + ls) * 0.999)
 		dv = dv.normalized()
-		var kp := fwd + Vector3(1, 0, 0) * (-lean * 0.5)
+		var kp := fwd + Vector3(1, 0, 0) * (-lean * 0.5 + (splay if s == 1 else -splay))
 		kp = (kp - dv * kp.dot(dv)).normalized()
 		var ca := (lt * lt + dist * dist - ls * ls) / (2.0 * lt * dist)
 		var along := lt * clampf(ca, -1.0, 1.0)

@@ -2,10 +2,13 @@
 class_name Crowd
 extends Node3D
 
-const COUNT := 26
+const COUNT := 34
 var hf: HeightField
 var paths: Array = []           # {pts, cum, len}
 var who: Array = []
+var quiet := false              # pendant le slalom : personne sur Cachette
+var _mine := []                 # [tronçon, distance] du joueur
+var _mine_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -> void:
@@ -19,7 +22,7 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 		if hf.height(pts[0].x, pts[0].y) < hf.height(pts[-1].x, pts[-1].y): pts.reverse()
 		var cum := PackedFloat32Array([0.0])
 		for i in range(1, pts.size()): cum.append(cum[i - 1] + pts[i].distance_to(pts[i - 1]))
-		if cum[-1] > 200.0: paths.append({"pts": pts, "cum": cum, "len": cum[-1]})
+		if cum[-1] > 200.0: paths.append({"pts": pts, "cum": cum, "len": cum[-1], "name": String(p["name"])})
 	for i in COUNT:
 		var mi := MeshInstance3D.new()
 		mi.mesh = station.kit["Skieur%d" % (i % 4)]; mi.material_override = station.mat; mi.visibility_range_end = 900.0
@@ -32,19 +35,36 @@ func _at(path: Dictionary, s: float) -> Array:
 	return [a.lerp(b, clampf((s - path.cum[i]) / maxf(0.01, path.cum[i + 1] - path.cum[i]), 0.0, 1.0)), (b - a).normalized()]
 
 func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
+	var ahead := not _mine.is_empty() and _rng.randf() < 0.6
 	for tries in 12:
 		var k := _rng.randi() % paths.size()
 		var s: float = _rng.randf() * (paths[k].len - 60.0)
+		if ahead and tries < 6:                  # devant, sur la même piste : on les rattrape
+			k = _mine[0]; s = _mine[1] + _rng.randf_range(45.0 if first else 110.0, 260.0)
+			if s > paths[k].len - 40.0: continue
+		if quiet and paths[k].name == "Cachette": continue
 		var q: Vector2 = _at(paths[k], s)[0]
 		var d := q.distance_to(Vector2(me.x, me.z))
-		if d > (40.0 if first else 150.0) and d < 650.0:
+		if d > (40.0 if first else 105.0) and d < 450.0:
 			w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.fall = 0.0
 			w.n.visible = true; return
 	w.path = -1; w.n.visible = false
 
+## tronçon de piste où se trouve le joueur (recalculé deux fois par seconde)
+func _locate(me: Vector3) -> void:
+	_mine = []; var bd := 35.0; var q := Vector2(me.x, me.z)
+	for k in paths.size():
+		var pts: PackedVector2Array = paths[k].pts
+		for i in pts.size() - 1:
+			var c := Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
+			var d := c.distance_to(q)
+			if d < bd: bd = d; _mine = [k, paths[k].cum[i] + c.distance_to(pts[i])]
+
 func update(dt: float, me: Vector3) -> void:
+	_mine_t -= dt
+	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
 	for w in who:
-		if w.path < 0 or w.pos.distance_to(me) > 800.0: _respawn(w, me, w.pos == Vector3.ZERO)
+		if w.path < 0 or w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette"): _respawn(w, me, w.pos == Vector3.ZERO)
 		if w.path < 0: continue
 		if w.fall > 0.0:
 			w.fall -= dt
@@ -74,6 +94,7 @@ func update(dt: float, me: Vector3) -> void:
 
 ## choc avec le joueur : l'autre tombe aussi ; renvoie la vitesse du choc
 func bump(p: Vector3, v: Vector3) -> float:
+	if quiet: return 0.0
 	for w in who:
 		if w.path < 0 or w.fall > 0.0: continue
 		if absf(w.pos.x - p.x) < 0.75 and absf(w.pos.z - p.z) < 0.75 and absf(w.pos.y - p.y) < 1.5:

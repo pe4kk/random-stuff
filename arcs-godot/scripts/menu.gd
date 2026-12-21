@@ -63,11 +63,18 @@ func open(p: String, data := {}) -> void:
 			button("Refaire le slalom" if data.get("slalom", false) else "Recommencer la descente", "restart")
 			button("Descente libre" if data.get("slalom", false) else "Slalom chronométré · Cachette", "free" if data.get("slalom", false) else "slalom")
 			button("Plan des pistes", "map"); button("Réglages", "options"); button("Écran d'accueil", "home")
-			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nR recommencer   M plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
+			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nR recommencer   T revenir sur la piste\nM plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
 		"options":
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
 			first = _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_gap(12); button("Retour", "back")
+		"run":
+			_from = "pause"
+			label("En bas !", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
+			label("Vitesse maximale   %d km/h\nDistance   %.1f km      Dénivelé   %d m\nSauts   %d      Plus long   %d m" % [data.vmax, data.dist / 1000.0, data.drop, data.jumps, data.best_jump], 32, Color(1, 1, 1, 0.92))
+			if data.falls > 0: label("Chutes   %d" % data.falls, 28, Color(1, 1, 1, 0.7))
+			else: label("Aucune chute", 28, ACCENT)
+			_gap(18); first = button("Remonter au même sommet", "restart"); button("Choisir un autre sommet", "map"); button("Slalom chronométré · Cachette", "slalom"); button("Continuer à skier", "resume")
 		"result":
 			label("Arrivée", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
 			var medal: String = data.medal
@@ -75,6 +82,7 @@ func open(p: String, data := {}) -> void:
 			if data.record: label("Nouveau record !" + ("" if data.old <= 0.0 else "  (%.2f s de mieux)" % (data.old - data.time)), 32, ACCENT)
 			else: label("Record : %s  (+%.2f s)" % [fmt(data.best), data.time - data.best], 30, Color(1, 1, 1, 0.8))
 			label("Portes manquées : %d" % data.missed if data.missed > 0 else "Aucune porte manquée", 28, Color(1, 1, 1, 0.8))
+			if data.missed > Slalom.MAX_MISSED: label("Pas de médaille au-delà de %d portes manquées" % Slalom.MAX_MISSED, 26, Color(1, 1, 1, 0.65))
 			_gap(18); first = button("Recommencer", "restart"); button("Descente libre", "free"); button("Écran d'accueil", "home")
 	if first: first.grab_focus.call_deferred()
 

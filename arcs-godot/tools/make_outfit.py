@@ -31,6 +31,7 @@ SANGLE = material("sangle", (0.04, 0.042, 0.05), 0.85)
 ROUGE = material("rouge", (0.62, 0.03, 0.04), 0.35, 0.0, 0.4)
 PLAST = material("plastique", (0.035, 0.038, 0.045), 0.32, 0.0, 0.3)
 GRIS = material("gris", (0.32, 0.33, 0.35), 0.4)
+MAT_V = material("mat_v", (1, 1, 1), 0.45); METAL_V = material("metal_v", (1, 1, 1), 0.3, 0.9)
 METAL = material("metal", (0.72, 0.73, 0.75), 0.28, 0.95)
 
 def make(name, verts, faces, mats, midx=None, uvs=None):
@@ -74,6 +75,24 @@ def shade(ob, deg=35):
     else: bpy.ops.object.shade_smooth_by_angle(angle=math.radians(deg))
     return ob
 
+def flat(ob):
+    """facettes franches, comme le reste du monde"""
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.shade_flat(); return ob
+
+def bake_materials(ob):
+    """couleurs des matières reportées sur les sommets : une seule matière mate et une métallique (moins d'appels de dessin)"""
+    me = ob.data; cols = []; slot = []
+    for m in me.materials:
+        p = m.node_tree.nodes["Principled BSDF"]; keep = m.name in ("ski_dessus", "ecran"); cols.append((1, 1, 1, 1) if keep else tuple(p.inputs["Base Color"].default_value))
+        slot.append(m if keep else (METAL_V if p.inputs["Metallic"].default_value > .5 else MAT_V))
+    ca = me.color_attributes.new("Col", 'FLOAT_COLOR', 'CORNER'); names = []; new = []
+    for f in me.polygons:
+        k = slot[f.material_index]
+        if k.name not in names: names.append(k.name)
+        new.append(names.index(k.name))
+        for l in f.loop_indices: ca.data[l].color = cols[f.material_index]
+    me.materials.clear(); [me.materials.append(bpy.data.materials[n]) for n in names]; me.polygons.foreach_set("material_index", new); me.color_attributes.active_color = ca
+
 def join(name, obs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
@@ -90,7 +109,7 @@ def box(name, c, s, mat, bev=0.004, rot=(0, 0, 0), taper=None):
         v.co = Vector((v.co.x * s[0] * k, v.co.y * s[1] * k, v.co.z * s[2]))
     o.location = c; o.rotation_euler = rot
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    apply_mod(o, 'BEVEL', width=bev, segments=3)
+    apply_mod(o, 'BEVEL', width=bev, segments=1)
     return shade(o, 50)
 
 def coords(ob):
@@ -203,7 +222,7 @@ def finish_cloth(ob, uv0, uv1, cav):
         l.data.foreach_set("uv", A[L].ravel())
     ca = ob.data.color_attributes.new("creux", 'FLOAT_COLOR', 'POINT')
     ca.data.foreach_set("color", np.stack([cav, cav, cav, np.ones_like(cav)], 1).ravel()); ob.data.color_attributes.active_color = ca
-    ob.data.materials.append(bpy.data.materials.new(ob.name + "_mat")); shade(ob, 180)
+    ob.data.materials.append(bpy.data.materials.new(ob.name + "_mat")); flat(ob)
 
 def nz(P, s, seed=0.0): return np.array([noise.noise(Vector((p[0] * s[0] + seed, p[1] * s[1], p[2] * s[2]))) for p in P])
 
@@ -231,14 +250,14 @@ off = np.where(P[:, 2] > 1.55, 0.026 - 0.010 * smooth(1.55, 1.61, P[:, 2]), off)
 off = np.where(abs(P[:, 0]) > 0.4, 0.024 - 0.010 * smooth(AL - 0.09, AL - 0.01, ac), off)
 P = relax(v, P + N * off[:, None], 5); set_coords(v, P)
 smooth_weights(v, 3)
-apply_mod(v, 'SUBSURF', levels=2, render_levels=2)
+apply_mod(v, 'SUBSURF', levels=1, render_levels=1)
 P = coords(v); N = normals(v); ac, AL = arm_coord(P)
 # couture d'emmanchure : plan incliné à la tête de l'humérus
 ax = np.abs(P[:, 0]); d_arm = (ax - 0.205) * 0.88 + (1.47 - P[:, 2]) * 0.18
 d_arm = np.where(P[:, 2] < 1.20, np.where(ax > 0.30, 0.1, -0.1), d_arm)
 sleeve = d_arm > 0
 hz = P[:, 2] + 0.012 * nz(P, (5, 5, 1)) * 0.3
-ph = np.where(sleeve, ac / 0.062, (hz - HEM - 0.045) / 0.068)
+ph = np.where(sleeve, ac / 0.080, (hz - HEM - 0.045) / 0.088)
 q = np.abs(np.sin(np.pi * ph)) ** 0.55
 yoke_z = 1.425 + 0.02 * (ax / 0.2) ** 2
 d_yoke = np.where(sleeve, 0.055 - ac, P[:, 2] - yoke_z)
@@ -250,12 +269,17 @@ band = np.where(sleeve, AL - 0.012 - 0.028 - ac, P[:, 2] - HEM - 0.035)     # > 
 collar = P[:, 2] > 1.565
 q = np.where(band < 0, 0.25, q); q = np.where(collar & ~sleeve, 0.55 * smooth(0.006, 0.02, d_zip), q)
 wr = nz(P, (22, 22, 9)) * 0.5 + nz(P, (45, 45, 20), 7.0) * 0.25           # petits plis du tissu
-P = P + N * (0.012 * q - 0.005 + 0.0028 * wr * (band > 0))[:, None]
+P = P + N * (0.017 * q - 0.007 + 0.004 * wr * (band > 0))[:, None]
 P = P - N * (0.006 * smooth(0.012, -0.004, band))[:, None]
 set_coords(v, P)
 uv0 = np.stack([np.maximum(d_yoke, -band), 1 - d_zip], 1)
 uv1 = np.stack([np.where(sleeve, np.arctan2(P[:, 1], P[:, 2]) * 0.1, P[:, 0] + P[:, 1]), np.where(sleeve, ac, P[:, 2])], 1)
 finish_cloth(v, uv0, uv1, 0.45 + 0.55 * smooth(0, 0.7, q))
+
+bpy.ops.object.select_all(action='DESELECT'); v.select_set(True); bpy.context.view_layer.objects.active = v
+for f in v.data.polygons: f.select = bool(min(d_arm[i] for i in f.vertices) > 0.02)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
+next(o for o in bpy.context.selected_objects if o != v).name = "Manches"
 
 def cut_pants(bm):
     bisect(bm, (0, 0, 1.0), (0, 0, 1)); bisect(bm, (0, 0, 0.135), (0, 0, -1))
@@ -272,13 +296,13 @@ def widen(P, rmin):
         P = np.where((sel & (P[:, 2] < 0.6))[:, None], P + d / np.maximum(r, 1e-6)[:, None] * (want - r)[:, None], P)
     return P
 P = widen(P, 0.092); P = relax(p, P, 3); set_coords(p, P); smooth_weights(p, 2)
-apply_mod(p, 'SUBSURF', levels=2, render_levels=2)
+apply_mod(p, 'SUBSURF', levels=1, render_levels=1)
 P = coords(p); N = normals(p); ax = np.abs(P[:, 0])
 knee = smooth(0.16, 0.0, np.abs(P[:, 2] - 0.55)); low = smooth(0.42, 0.2, P[:, 2]); hip = smooth(0.78, 0.9, P[:, 2])
 f = nz(P, (7, 7, 26)) * (0.35 + 0.9 * knee + 0.8 * low + 0.5 * hip) + nz(P, (14, 14, 40), 3.0) * 0.35
 lc = 0.115 + (0.206 - 0.115) * np.clip((1.014 - P[:, 2]) / 0.94, 0, 1)      # axe de la jambe
 d_side = np.where(ax > lc, np.abs(P[:, 1] + 0.012), 0.5)                    # bande latérale
-P = P + N * (0.0048 * f - 0.0035 * smooth(0.004, 0.0, np.abs(d_side - 0.016)))[:, None]; set_coords(p, P)
+P = P + N * (0.0085 * f - 0.0035 * smooth(0.004, 0.0, np.abs(d_side - 0.016)))[:, None]; set_coords(p, P)
 finish_cloth(p, np.stack([0.016 - d_side, 1 - P[:, 2]], 1), np.stack([P[:, 0] + P[:, 1], P[:, 2]], 1), 0.72 + 0.28 * smooth(-0.5, 0.4, f))
 
 g_parts = []
@@ -288,7 +312,6 @@ for s, sg in (("l", 1), ("r", -1)):
     P = coords(gl); P = relax(gl, P, 3); set_coords(gl, P); N = normals(gl)
     t = (P - WR[s]) @ FA[s]
     P = P + N * (0.007 + 0.022 * smooth(0.0, -0.045, t))[:, None]; set_coords(gl, relax(gl, P, 1)); smooth_weights(gl, 1)
-    apply_mod(gl, 'SUBSURF', levels=1, render_levels=1)
     P = coords(gl); N = normals(gl); t = (P - WR[s]) @ FA[s]
     cuff = np.minimum(np.abs(t + 0.012), 0.02)                              # serrage au poignet
     P = P - N * (0.005 * smooth(0.010, 0.0, np.abs(t + 0.008)))[:, None]; set_coords(gl, P)
@@ -315,7 +338,7 @@ def buff(u, w):
     fold = 0.0022 * math.sin(w * 26 + 1.6 * math.sin(a * 2)) * (1 - w * 0.6)
     r = Rm[j, i] + 0.009 - 0.020 * float(smooth(0.30, 0.05, w)) + fold - (0.004 if j == NZ else 0)
     return (r * math.sin(a), cy(z) - r * math.cos(a), z)
-b = grid("Cagoule", buff, NA, NZ, SANGLE, closed=True); apply_mod(b, 'SUBSURF', levels=1, render_levels=1); shade(b, 180)
+b = grid("Cagoule", buff, NA, NZ, SANGLE, closed=True); shade(b, 180)
 weights_from(b, human)
 
 # ================================================================== casque et masque (repère du corps, liés à la tête)
@@ -335,20 +358,20 @@ def dome(u, w, e=0.0):
     if w == 0: q = np.array([0, C[1], zt + e])
     else: q[2] += e * math.cos(th)
     return q
-h = grid("Coque", dome, 112, 40, [COQUE, NOIR], closed=True)
+h = grid("Coque", dome, 56, 18, [COQUE, NOIR], closed=True)
 bm = bmesh.new(); bm.from_mesh(h.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(h.data); bm.free()
 apply_mod(h, 'SOLIDIFY', thickness=0.013, offset=-1, material_offset_rim=1, material_offset=1, use_even_offset=False)
 # aérations : fentes découpées dans la coque
 cutters = []
 for sx in (-1, 1):
     for x, y, L, tilt in ((0.024, -0.115, 0.050, 0.02), (0.056, -0.085, 0.062, 0.10), (0.024, -0.035, 0.050, 0.0), (0.060, -0.005, 0.055, -0.08), (0.028, 0.040, 0.045, -0.04)):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12); c = bpy.context.object
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8); c = bpy.context.object
         for vv in c.data.vertices: vv.co = Vector((vv.co.x * 0.0072, vv.co.y * L / 2, vv.co.z * 0.10))
         c.location = (sx * x, y, C[2] + RZ * 0.93); c.rotation_euler = (0, 0, sx * tilt); cutters.append(c)
 cut = join("coupe", cutters); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); cut.data.materials.clear(); cut.data.materials.append(NOIR)
 apply_mod(h, 'BOOLEAN', object=cut, operation='DIFFERENCE', solver='EXACT'); bpy.data.objects.remove(cut)
 shade(h, 32)
-inner = grid("Calotte", lambda u, w: dome(u, w, -0.020), 48, 16, MOUSSE, closed=True); shade(inner, 180)
+inner = grid("Calotte", lambda u, w: dome(u, w, -0.020), 32, 10, MOUSSE, closed=True); shade(inner, 180)
 # liseré du bord et bande décorative
 def tube(name, path, r, mat, n=8, closed=True):
     Pt = np.array(path); m = len(Pt)
@@ -361,7 +384,7 @@ def tube(name, path, r, mat, n=8, closed=True):
     if not closed: F += [tuple(range(n)), tuple((m - 1) * n + k for k in range(n))[::-1]]
     o = make(name, V, F, mat); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
     return shade(o, 180)
-trim = tube("Lisere", [dome(i / 112, 1.0, -0.005) for i in range(112)], (0.0085, 0.0055), NOIR)
+trim = tube("Lisere", [dome(i / 56, 1.0, -0.005) for i in range(56)], (0.0085, 0.0055), NOIR)
 stripes = [grid("Bande", lambda u, w, sx=sx: shell(sx * (0.62 + 2.1 * u), 1.812 + 0.012 * math.sin(u * pi) + (w - 0.5) * 0.010 * math.sin(pi * min(1, u * 1.15 + 0.02)) , 0.0008), 40, 1, ROUGE) for sx in (-1, 1)]
 [shade(s, 180) for s in stripes]
 casque = join("Casque", [h, inner, trim] + stripes)
@@ -376,19 +399,20 @@ def outline(t, k=1.0):
     a = GA * k * math.copysign(abs(c) ** n, c); z = GH * k * math.copysign(abs(s) ** n, s)
     if s < 0: z += 0.020 * k * math.exp(-(a / 0.17) ** 2) * abs(s) ** n      # passage du nez
     return a, GZ + z * (1 - 0.12 * abs(a) / GA)
-def ring(prof, name, mat, n=96):
-    return grid(name, lambda u, w: gsurf(*outline(2 * pi * u, prof(w)[0]), prof(w)[1]), n, 14, mat, closed=True)
+def ring(prof, name, mat, n=56):
+    return grid(name, lambda u, w: gsurf(*outline(2 * pi * u, prof(w)[0]), prof(w)[1]), n, 8, mat, closed=True)
 frame = ring(lambda w: (0.955 + 0.075 * math.cos(2 * pi * w) * -1 + 0.02, 0.004 + 0.008 * math.sin(2 * pi * w)), "Cadre", PLAST); shade(frame, 180)
-foam = grid("Mousse", lambda u, w: gsurf(*outline(2 * pi * u, 1.0 - 0.03 * w), 0.002 - 0.030 * w), 96, 3, MOUSSE, closed=True); shade(foam, 180)
+foam = grid("Mousse", lambda u, w: gsurf(*outline(2 * pi * u, 1.0 - 0.03 * w), 0.002 - 0.030 * w), 56, 2, MOUSSE, closed=True); shade(foam, 180)
 def lens(u, w):
     k = w * 0.95; a, z = outline(2 * pi * u, max(k, 1e-4)); return gsurf(a, z, 0.006 + 0.007 * (1 - k ** 2.4))
-ecran = grid("Verre", lens, 96, 14, ECRAN, closed=True); shade(ecran, 180)
+ecran = grid("Verre", lens, 56, 8, ECRAN, closed=True); shade(ecran, 180)
 def strap(u, w):
     a = 0.93 + u * (2 * pi - 1.86); d = min(a, 2 * pi - a); k = float(smooth(0.98, 1.32, d)); z = GZ + 0.012 * float(smooth(1.2, 3.0, d)) + (w - 0.5) * 0.036
     p0, p1 = gsurf(a, z, 0.002), shell(a, z, 0.0035); return p0 * (1 - k) + p1 * k
-sangle = grid("Sangle", strap, 90, 4, SANGLE); apply_mod(sangle, 'SOLIDIFY', thickness=0.0025, offset=1); shade(sangle, 40)
+sangle = grid("Sangle", strap, 48, 2, SANGLE); apply_mod(sangle, 'SOLIDIFY', thickness=0.0025, offset=1); shade(sangle, 40)
 masque = join("Masque", [frame, foam, ecran, sangle])
-for o in (casque, masque): attach(o, "head")
+for o in (casque, masque): bake_materials(o); attach(o, "head")
+bake_materials(b)
 attach(b)
 
 # visage : tête et cou seulement ; cheveux sous le casque
@@ -429,7 +453,7 @@ srgb = np.where(im[..., :3] < 0.0031308, im[..., :3] * 12.92, 1.055 * np.power(n
 img.pixels.foreach_set(im.astype(np.float32).ravel()); img.pack()
 DESSUS = material("ski_dessus", (1, 1, 1), 0.22, 0.0, 0.7, img)
 SEMELLE = material("semelle", (0.02, 0.02, 0.024), 0.4)
-L = 1.72; NS = 80
+L = 1.72; NS = 44
 V, F, M, UV = [], [], [], []
 for j in range(NS + 1):
     k = j / NS; y = 0.80 - L * k                                             # talon (+Y) vers spatule (-Y)
@@ -473,33 +497,35 @@ def tige(u, w, e=0.0):
     rx = interp(w, [0, .25, .6, 1], [.049, .051, .057, .064]) + e; ry = interp(w, [0, .25, .6, 1], [.072, .066, .069, .076]) + e
     return np.array([rx * s, 0.012 - ry * c, z])
 for s, sg in (("l", 1), ("r", -1)):
-    sh = grid("bas", bas, 40, 36, PLAST, closed=True, cap=True); apply_mod(sh, 'SUBSURF', levels=1, render_levels=1); shade(sh, 180)
+    sh = grid("bas", bas, 24, 26, PLAST, closed=True, cap=True); shade(sh, 32)
     ps = [sh, box("sem1", (0, 0.105, 0.046), (0.062, 0.085, 0.020), NOIR, 0.004), box("sem2", (0, -0.125, 0.046), (0.070, 0.105, 0.020), NOIR, 0.004)]
     # nervure latérale et boucles du cou-de-pied
     for kk, hgt in ((0.52, 0.018), (0.72, 0.018)):
-        st = grid("sg", lambda u, w: bas(0.02 + 0.46 * u, kk + (w - 0.5) * hgt / 0.325, 0.004), 28, 3, GRIS); apply_mod(st, 'SOLIDIFY', thickness=0.004, offset=0); shade(st, 45); ps.append(st)
+        st = grid("sg", lambda u, w: bas(0.02 + 0.46 * u, kk + (w - 0.5) * hgt / 0.325, 0.004), 14, 1, GRIS); apply_mod(st, 'SOLIDIFY', thickness=0.004, offset=0); shade(st, 45); ps.append(st)
         q = bas(0.06 if sg > 0 else 0.44, kk, 0.010); ps.append(box("bc", q, (0.008, 0.024, 0.036), METAL, 0.003, (0, -sg * 0.45, 0)))
     gear.append(join("Chaussure_" + s, ps))
-    cu = grid("tige", tige, 48, 18, PLAST, closed=True); apply_mod(cu, 'SOLIDIFY', thickness=0.005, offset=1); shade(cu, 45)
-    li = grid("chausson", lambda u, w: tige(u, 0.80 + 0.32 * w, -0.004 - 0.006 * w), 40, 6, MOUSSE, closed=True); apply_mod(li, 'SOLIDIFY', thickness=0.010, offset=-1); shade(li, 60)
+    cu = grid("tige", tige, 24, 8, PLAST, closed=True); apply_mod(cu, 'SOLIDIFY', thickness=0.005, offset=1); shade(cu, 45)
+    li = grid("chausson", lambda u, w: tige(u, 0.80 + 0.32 * w, -0.004 - 0.006 * w), 24, 3, MOUSSE, closed=True); apply_mod(li, 'SOLIDIFY', thickness=0.010, offset=-1); shade(li, 60)
     ps = [cu, li]
     for ww, m, hh in ((0.30, GRIS, 0.09), (0.58, GRIS, 0.09), (0.86, SANGLE, 0.17)):
         lo, hi = (-0.27, 0.27) if m is GRIS else (-0.5, 0.5)
-        st = grid("sg", lambda u, w: tige(lo + (hi - lo) * u, ww + (w - 0.5) * hh, 0.0065), 40, 3, m); apply_mod(st, 'SOLIDIFY', thickness=0.004, offset=0); shade(st, 45); ps.append(st)
+        st = grid("sg", lambda u, w: tige(lo + (hi - lo) * u, ww + (w - 0.5) * hh, 0.0065), 20, 1, m); apply_mod(st, 'SOLIDIFY', thickness=0.004, offset=0); shade(st, 45); ps.append(st)
         if m is GRIS: ps.append(box("bc", tige(sg * 0.19, ww, 0.013), (0.009, 0.036, 0.018), METAL, 0.003, (0, 0, sg * 0.35)))
     ps.append(tube("piv", [tige(sg * 0.25, 0.2, e) for e in (0.0, 0.004, 0.008)], 0.011, METAL, 16, False)); ps.append(tube("piv", [tige(-sg * 0.25, 0.2, e) for e in (0.0, 0.004, 0.008)], 0.011, METAL, 16, False))
     gear.append(join("Tige_" + s, ps))
 # --- bâton : origine au creux de la main, pointe vers le bas
-def lathe(name, prof, mat, n=20, flat=1.0):
-    z, r = zip(*prof); o = grid(name, lambda u, w: (interp(w * (len(z) - 1), range(len(z)), r) * math.cos(2 * pi * u) * flat, interp(w * (len(z) - 1), range(len(z)), r) * math.sin(2 * pi * u), interp(w * (len(z) - 1), range(len(z)), z)), n, (len(z) - 1) * 4, mat, closed=True, cap=True)
+def lathe(name, prof, mat, n=10, flat=1.0):
+    z, r = zip(*prof); o = grid(name, lambda u, w: (interp(w * (len(z) - 1), range(len(z)), r) * math.cos(2 * pi * u) * flat, interp(w * (len(z) - 1), range(len(z)), r) * math.sin(2 * pi * u), interp(w * (len(z) - 1), range(len(z)), z)), n, (len(z) - 1) * 2, mat, closed=True, cap=True)
     return shade(o, 50)
 ps = [lathe("tube", [(-0.07, .0085), (-0.5, .008), (-1.08, .0055), (-1.17, .005)], ROUGE), lathe("tube2", [(-0.40, .0093), (-0.66, .0086)], COQUE),
-      lathe("poignee", [(-0.085, .011), (-0.075, .0155), (-0.05, .0145), (-0.03, .017), (-0.01, .0148), (0.01, .017), (0.03, .015), (0.05, .0175), (0.068, .022), (0.080, .020), (0.086, .008)], NOIR, 24, 0.85),
+      lathe("poignee", [(-0.085, .011), (-0.075, .0155), (-0.05, .0145), (-0.03, .017), (-0.01, .0148), (0.01, .017), (0.03, .015), (0.05, .0175), (0.068, .022), (0.080, .020), (0.086, .008)], NOIR, 12, 0.85),
       lathe("pointe", [(-1.165, .005), (-1.19, .0045), (-1.205, .0015)], METAL), lathe("moyeu", [(-1.10, .008), (-1.105, .013), (-1.125, .013), (-1.13, .008)], NOIR)]
 rond = [(0.043 * math.cos(2 * pi * i / 40) * (1 + 0.05 * math.cos(2 * pi * i / 8)), 0.043 * math.sin(2 * pi * i / 40) * (1 + 0.05 * math.cos(2 * pi * i / 8)), -1.118) for i in range(40)]
 ps.append(tube("rond", rond, (0.0045, 0.003), NOIR)); ps += [box("ray", (0.026 * math.cos(q), 0.026 * math.sin(q), -1.117), (0.034, 0.008, 0.005), NOIR, 0.0015, (0, 0, q)) for q in (0, pi / 2, pi, 3 * pi / 2)]
 loop = [(0.004 * math.sin(3 * q), 0.018 + 0.040 * (1 - math.cos(q)) * 0.5, 0.070 - 0.075 * math.sin(q * 0.5) ** 1.0 - 0.018 * math.sin(q)) for q in np.linspace(0, 2 * pi, 36)]
 ps.append(tube("dragonne", loop, (0.007, 0.0014), SANGLE, 8, False)); gear.append(join("Baton", ps))
+bpy.ops.object.select_all(action='DESELECT')
+for o in gear: bake_materials(o)
 bpy.ops.object.select_all(action='DESELECT')
 for o in gear: o.select_set(True); print("GEAR", o.name, len(o.data.vertices))
 bpy.ops.export_scene.gltf(filepath=os.path.join(outdir, "gear.glb"), export_skins=False, **GLB)

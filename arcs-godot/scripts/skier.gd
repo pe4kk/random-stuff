@@ -37,6 +37,12 @@ var _turn_sign := 0
 var _edge_loss := 0.0
 var _warned := false
 var tumble := Vector3.ZERO
+var over := 0.0               # braquage forcé trop longtemps à haute vitesse : la carre dérape
+var takeoff := Vector3.ZERO
+var spin := 0.0
+var jump_info := {}           # dernier saut : durée, longueur, rotation
+var _stuck := 0.0
+var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
 
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
 	hf = h; mask = m; forest = f
@@ -52,7 +58,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	crash_t = 0.0
 	tumble = Vector3.ZERO
 	lean = 0.0; skid = 0.0; compress = 0.0
-	_edge_loss = 0.0; _jump_held = false
+	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0
 
 func _crash(msg: String) -> void:
 	if crash_t > 0.0: return
@@ -110,18 +116,21 @@ func step(dt: float, inp: Dictionary) -> void:
 		# virage limité par l'adhérence : à grande vitesse le rayon s'élargit, pas de chute pour un coup de direction
 		if absf(vf) > 1.0:
 			# les carres doivent fournir le virage ET retenir la gravité de côté : |a_virage - g_côté| <= adhérence
-			var lim := grip * (0.95 + 0.6 * brake)
+			var lim := grip * (0.95 + 0.6 * brake) * (1.0 + 0.12 * over)
 			var g_side := -G * SLOPE_BOOST * l.y
 			yaw_rate = clampf(yaw_rate * vf, minf(g_side - lim, 0.0), maxf(g_side + lim, 0.0)) / vf
 		yaw_rate += -steer * 1.9 * maxf(0.0, 1.0 - sp / 9.0)     # pivot à basse vitesse
 		yaw_rate += -steer * brake * 1.2                          # dérapage piloté
 		yaw += yaw_rate * dt
+		# doser : un appui à fond et prolongé à plus de 55 km/h fait déraper (vitesse perdue, jamais de chute)
+		over = move_toward(over, smoothstep(0.72, 1.0, abs_s) * smoothstep(14.0, 21.0, sp), dt / (0.8 if abs_s > 0.7 else 0.3))
 		var a := (Vector3(0, -G, 0) + n * (G * n.y)) * SLOPE_BOOST
 		var a_lat := -vl * 9.0
 		var sk := 0.0
 		if absf(a_lat) > grip:
 			sk = minf(1.0, (absf(a_lat) - grip) / (grip + 1.0))
 			a_lat = signf(a_lat) * grip
+		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
 		var mu := 0.022 + 0.03 * powder + 0.15 * brake + 0.12 * sk
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
@@ -131,6 +140,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if inp.push > 0.0 and sp < 11.0:
 			# presque à l'arrêt : montée en canard, pour toujours pouvoir ressortir d'un creux
 			a += d * ((4.2 * (1.0 - sp / 11.0) + 3.0 * maxf(0.0, 1.0 - sp / 2.0)) * inp.push)
+		if over > 0.02: a -= vel * (over * 2.6 / maxf(sp, 1.0))
 		if brake > 0.05 and sp > 0.01:
 			a -= vel * (minf(brake * 5.5, sp / dt) / sp)
 		vel += a * dt
@@ -154,8 +164,8 @@ func step(dt: float, inp: Dictionary) -> void:
 		lean += (target_lean - lean) * minf(1.0, dt * 8.0)
 		pos += vel * dt
 		var ty := hf.height(pos.x, pos.z)
-		if pos.y > ty + 0.12 and sp > 5.0:
-			grounded = false; air_time = 0.0
+		if sp > 8.0 and _lifts_off(sp):
+			_take_off()
 		else:
 			pos.y = ty
 		if inp.jump and not _jump_held: _jump_held = true
@@ -163,7 +173,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if not inp.jump and _jump_held:
 			_jump_held = false
 			vel += n * (3.0 + 3.4 * compress)
-			grounded = false; air_time = 0.0
+			_take_off()
 			pos.y += 0.05
 			events.append("jump")
 			compress = 0.0
@@ -173,7 +183,10 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel.y -= G * dt
 		var cda := 0.5 - 0.25 * tuck
 		vel *= 1.0 - (0.5 * 1.2 * cda / 80.0) * sp * dt
-		yaw += -steer * 2.6 * dt
+		var tw := -steer * minf(3.6, 0.6 + 4.0 * air_time) * dt
+		if absf(steer) < 0.1 and absf(spin) < 0.6:         # mains libres : les skis reviennent dans le sens du vol
+			tw = clampf(wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI), -1.5 * dt, 1.5 * dt)
+		yaw += tw; spin += tw
 		air_time += dt
 		pos += vel * dt
 		lean *= exp(-dt * 3.0)
@@ -191,10 +204,15 @@ func step(dt: float, inp: Dictionary) -> void:
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
-			if impact > 15.0 or (hs > 9.0 and align < 0.4):
+			if impact > 15.0 or (hs > 9.0 and align < 0.35 and air_time > 0.6):
 				_crash("Réception trop violente" if impact > 15.0 else "Réception de travers")
 			else:
-				vel *= 1.0 - minf(0.25, impact * 0.015)
+				var clean := align > 0.94
+				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
+				if air_time > 0.45:
+					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean}
+					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
+					events.append("jumped")
 				if impact > 3.0: events.append("land")
 				if hs > 2.0 and align > 0.4:
 					var target := atan2(hv.x, hv.z)
@@ -206,8 +224,30 @@ func step(dt: float, inp: Dictionary) -> void:
 		var tg := atan2(vel.x, vel.z)
 		var dy := wrapf(tg - yaw, -PI, PI)
 		yaw += signf(dy) * minf(absf(dy), dt * 4.0)
+	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle
+	_free = maxf(0.0, _free - dt)
+	if inp.push > 0.0 and grounded and speed() < 0.8: _stuck += dt
+	else: _stuck = maxf(0.0, _stuck - dt * 0.5)
+	if _stuck > 1.5:
+		_stuck = 0.0; _free = 2.5
+		var dn := Vector3(normal.x, 0, normal.z)
+		if dn.length() > 0.03:
+			yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
 	_collide(false)
 	compress += (0.0 - compress) * minf(1.0, dt * 4.0)
+
+## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
+func _lifts_off(sp: float) -> bool:
+	var h0 := hf.height(pos.x, pos.z)
+	var b := 1.2 / sp
+	var vy := maxf(vel.y, (h0 - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b)
+	for u in [0.05, 0.11, 0.2]:
+		if h0 + vy * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u) + 0.55 * u: return false
+	vel.y = vy
+	return true
+
+func _take_off() -> void:
+	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 
 func _collide(crashed: bool) -> void:
 	var lim := hf.half - 40.0
@@ -215,6 +255,7 @@ func _collide(crashed: bool) -> void:
 		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
 		vel *= 0.3
 		pos.y = hf.height(pos.x, pos.z)
+	if _free > 0.0: return
 	_hit(forest, 2.0, "Sapin !", crashed)
 	if rocks != null: _hit(rocks, 6.0, "Rocher !", crashed)
 	if station != null:
@@ -246,4 +287,4 @@ func _hit(what, reach: float, msg: String, crashed: bool) -> void:
 			if vn < 0.0:
 				vel.x -= vn * dx / l * 1.3; vel.z -= vn * dz / l * 1.3
 			if not crashed and sp > 6.0 and vn < -3.0: _crash(msg)
-			vel *= 0.7
+			vel *= 0.985
