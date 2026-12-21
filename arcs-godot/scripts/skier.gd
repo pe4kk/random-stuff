@@ -10,6 +10,7 @@ const SLOPE_BOOST := 1.45     # réglage de jeu : la pente « tire » plus que d
 var hf: HeightField
 var mask: Mask
 var forest: Forest
+var rocks: Rocks            # seulement quand les rochers sont affichés
 var pos := Vector3.ZERO
 var vel := Vector3.ZERO
 var yaw := 0.0
@@ -213,13 +214,18 @@ func _collide(crashed: bool) -> void:
 		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
 		vel *= 0.3
 		pos.y = hf.height(pos.x, pos.z)
-	var near := forest.nearest(pos.x, pos.z, 2.0)
+	_hit(forest, 2.0, "Sapin !", crashed)
+	if rocks != null: _hit(rocks, 6.0, "Rocher !", crashed)
+	# bâtiments : pas de collision tant qu'ils ne sont pas affichés (murs invisibles, skieur coincé au front de neige)
+
+func _hit(what, reach: float, msg: String, crashed: bool) -> void:
+	var near: Dictionary = what.nearest(pos.x, pos.z, reach)
 	if near.i >= 0:
-		var h: float = forest.hs[near.i]
+		var h: float = what.hs[near.i]
 		var r: float = near.rad
 		if near.d < r and pos.y < hf.height(pos.x, pos.z) + h * 0.9:
-			var ox: float = forest.xs[near.i]
-			var oz: float = forest.zs[near.i]
+			var ox: float = what.xs[near.i]
+			var oz: float = what.zs[near.i]
 			var dx := pos.x - ox
 			var dz := pos.z - oz
 			var l := maxf(0.001, sqrt(dx * dx + dz * dz))
@@ -229,6 +235,5 @@ func _collide(crashed: bool) -> void:
 			var vn := (vel.x * dx + vel.z * dz) / l
 			if vn < 0.0:
 				vel.x -= vn * dx / l * 1.3; vel.z -= vn * dz / l * 1.3
-			if not crashed and sp > 6.0 and vn < -3.0: _crash("Sapin !")
+			if not crashed and sp > 6.0 and vn < -3.0: _crash(msg)
 			vel *= 0.7
-	# bâtiments : pas de collision tant qu'ils ne sont pas affichés (murs invisibles, skieur coincé au front de neige)

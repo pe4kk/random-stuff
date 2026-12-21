@@ -13,6 +13,8 @@ var hs := PackedFloat32Array()
 var rs := PackedFloat32Array()
 var count := 0
 var _grid := {}
+var _hf: HeightField
+var _sets := {}           # style -> nœud (0 : réaliste, 1 : à facettes)
 const GCELL := 8.0
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
@@ -25,7 +27,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 		var k := Vector2i(floori(xs[i] / GCELL), floori(zs[i] / GCELL))
 		if not _grid.has(k): _grid[k] = PackedInt32Array()
 		_grid[k].append(i)
-	_build(hf)
+	_hf = hf
 
 ## sapin le plus « pénétré » autour d'un point
 func nearest(x: float, z: float, r: float) -> Dictionary:
@@ -103,20 +105,27 @@ static func _card_tree(tiers: int, per_tier: int, seed: int, round_shape: bool) 
 	st.generate_tangents()
 	return st.commit()
 
-func _build(hf: HeightField) -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/tree.gdshader")
-	mat.set_shader_parameter("twig", load("res://textures/fir_twig_rgba.png"))
-	mat.set_shader_parameter("twig_nrm", load("res://textures/fir_twig_nor_1k.png"))
-	var lods := [
-		[_card_tree(13, 8, 11, false), _card_tree(14, 8, 29, false), _card_tree(10, 9, 53, true)],
-		[_card_tree(7, 5, 5, false), _card_tree(8, 5, 17, false), _card_tree(6, 5, 41, true)],
-		[_card_tree(3, 4, 7, false), _card_tree(3, 4, 13, false), _card_tree(3, 4, 9, true)],
-	]
-	# distance mesurée au centre du carré : carrés plus petits pour le niveau détaillé
-	# même découpage pour les trois niveaux (pas de doublons), seuils mesurés au centre du carré
-	var chunks := [128.0, 128.0, 128.0]
-	var ranges := [[0.0, 165.0], [165.0, 520.0], [520.0, 1700.0]]
+## 0 : rameaux photographiés, 1 : sapins à facettes
+func set_style(st: int, mat: Material, meshes: Array) -> void:
+	if not _sets.has(st):
+		var root := Node3D.new()
+		add_child(root); _sets[st] = root
+		if st == 1:
+			_build(_hf, root, mat, [meshes.slice(0, 3), meshes.slice(3, 6)], [[0.0, 260.0], [260.0, 3200.0]])
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/tree.gdshader")
+			m.set_shader_parameter("twig", load("res://textures/fir_twig_rgba.png"))
+			m.set_shader_parameter("twig_nrm", load("res://textures/fir_twig_nor_1k.png"))
+			_build(_hf, root, m, [
+				[_card_tree(13, 8, 11, false), _card_tree(14, 8, 29, false), _card_tree(10, 9, 53, true)],
+				[_card_tree(7, 5, 5, false), _card_tree(8, 5, 17, false), _card_tree(6, 5, 41, true)],
+				[_card_tree(3, 4, 7, false), _card_tree(3, 4, 13, false), _card_tree(3, 4, 9, true)],
+			], [[0.0, 165.0], [165.0, 520.0], [520.0, 1700.0]])
+	for k in _sets: _sets[k].visible = k == st
+
+## seuils des niveaux de détail mesurés au centre du carré ; même découpage pour tous (pas de doublons)
+func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: Array) -> void:
 	var half := hf.half
 	var species := PackedInt32Array(); species.resize(count)
 	var ys := PackedFloat32Array(); ys.resize(count)
@@ -124,8 +133,8 @@ func _build(hf: HeightField) -> void:
 		ys[i] = hf.height(xs[i], zs[i])
 		var pin := clampf((ys[i] - 1850.0) / 400.0, 0.0, 0.6)
 		species[i] = 2 if float((i * 2654435761) % 1000) / 1000.0 < pin else i % 2
-	for lod in 3:
-		var csz: float = chunks[lod]
+	for lod in lods.size():
+		var csz := 128.0
 		var nc := int(2.0 * half / csz)
 		var buckets := {}
 		for i in count:
@@ -159,5 +168,5 @@ func _build(hf: HeightField) -> void:
 			mmi.visibility_range_begin_margin = 25.0 if lod > 0 else 0.0
 			mmi.visibility_range_end_margin = 25.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mmi)
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ranges[lod][0] < 500.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mmi)

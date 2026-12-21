@@ -38,9 +38,16 @@ var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
 const STEP := 1.0 / 120.0
 var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var style := 1                # 0 : réaliste, 1 : à facettes (touche V)
+var _low_mat: ShaderMaterial
+var _rock_mat: ShaderMaterial
+var _nature := {}
+var rocks: Rocks
 var args := {}
 var frames := 0
-const SUN_DIR := Vector3(0.76, 0.375, 0.53)   # matin, soleil au sud-est, 22° au-dessus de l'horizon
+const SUN_DIR := Vector3(-0.68, 0.47, 0.57)   # après-midi, soleil au sud-ouest, 28° au-dessus de l'horizon : les pistes sont au soleil
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -65,6 +72,7 @@ func _ready() -> void:
 	forest = Forest.new("res://data/trees.f32", core, mask)
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
+	_set_style(int(args.get("style", "1")))
 	_find_spawn()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
@@ -122,10 +130,16 @@ func _ready() -> void:
 		_update_body(1.0)
 		_update_camera(1.0, true)
 		if args.has("side"):
-			var hd := Vector3(sin(skier.yaw), 0, cos(skier.yaw))
-			var sd := Vector3(hd.z, 0, -hd.x)
-			camera.position = skier.pos + sd * 3.2 + hd * 1.8 + Vector3(0, 1.1, 0)
-			camera.look_at(skier.pos + Vector3(0, 0.8, 0))
+			# --side=angle,distance,hauteur visée : tourne autour du skieur (0 = de face, 90 = sa gauche)
+			var o := String(args["side"]).split(",")
+			var ang := skier.yaw + deg_to_rad(float(o[0]))
+			var dist := float(o[1]) if o.size() > 1 else 3.7
+			var ty := float(o[2]) if o.size() > 2 else 0.8
+			camera.position = skier.pos + Vector3(sin(ang), 0, cos(ang)) * dist + Vector3(0, ty + dist * 0.08, 0)
+			camera.position.y = maxf(camera.position.y, _ground(camera.position.x, camera.position.z) + 0.4)
+			camera.look_at(skier.pos + Vector3(0, ty, 0))
+			if args.has("turn"):       # pose de virage imposée
+				skier.lean = float(args["turn"]); _update_body(1.0)
 	terrain.update(camera.position)
 
 func _vec(s: String) -> Vector3:
@@ -143,7 +157,7 @@ func _groom_texture() -> ImageTexture:
 
 func _environment() -> void:
 	# ciel d'altitude par beau temps froid : bleu profond au zénith, horizon pâle et laiteux
-	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat = ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.16, 0.36, 0.72)
 	sky_mat.sky_horizon_color = Color(0.66, 0.76, 0.88)
 	sky_mat.sky_curve = 0.09
@@ -155,7 +169,7 @@ func _environment() -> void:
 	sky_mat.sun_curve = 0.06
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -197,6 +211,34 @@ func _environment() -> void:
 	add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, -SUN_DIR, Vector3.UP)
 
+## bascule entre le rendu réaliste et le style à facettes
+func _set_style(st: int) -> void:
+	style = st
+	if _nature.is_empty():
+		var g: Node3D = load("res://models/nature.glb").instantiate()
+		for mi in g.find_children("*", "MeshInstance3D", true, false): _nature[String(mi.name)] = mi.mesh
+		g.free()
+		_low_mat = ShaderMaterial.new(); _low_mat.shader = load("res://shaders/lowpoly.gdshader")
+		_rock_mat = _low_mat.duplicate(); _rock_mat.set_shader_parameter("snow_on_top", 1.0)
+	forest.set_style(st, _low_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2"].map(func(n): return _nature[n]))
+	if st == 1 and rocks == null:
+		rocks = Rocks.new("res://data/rocks.f32", core, _rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3"].map(func(n): return _nature[n]))
+		add_child(rocks)
+	if rocks != null: rocks.visible = st == 1
+	skier.rocks = rocks if st == 1 else null
+	terrain.material.set_shader_parameter("style", float(st))
+	# ciel et lumière : aplat doux et ombres bleutées franches pour les facettes
+	var low := st == 1
+	sky_mat.sky_top_color = Color(0.20, 0.47, 0.78) if low else Color(0.16, 0.36, 0.72)
+	sky_mat.sky_horizon_color = Color(0.74, 0.86, 0.93) if low else Color(0.66, 0.76, 0.88)
+	sky_mat.sky_curve = 0.16 if low else 0.09
+	env.tonemap_exposure = 0.84 if low else 0.86
+	env.adjustment_saturation = 1.16 if low else 1.08
+	env.ambient_light_color = Color(0.66, 0.78, 1.0) if low else Color(0.78, 0.83, 0.92)
+	env.ambient_light_energy = 0.95 if low else 1.05
+	env.fog_light_color = Color(0.72, 0.84, 0.95) if low else Color(0.7, 0.78, 0.9)
+	sun.light_color = Color(1.0, 0.91, 0.78) if low else Color(1.0, 0.95, 0.88)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and not map_view.visible:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_zoom = clampf(cam_zoom / 1.1, 0.5, 2.5)
@@ -210,6 +252,8 @@ func _process(dt: float) -> void:
 			else: _toggle_pause(not paused)
 		if Input.is_action_just_pressed("map"): _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not paused: _restart()
+		if Input.is_action_just_pressed("style") and not paused:
+			_set_style(1 - style); _message("Style à facettes" if style == 1 else "Style réaliste", 1.5)
 		if Input.is_action_just_pressed("camera"): cam_mode = (cam_mode + 1) % 3
 		var frozen := paused or map_view.visible
 		var inp := {
@@ -244,6 +288,9 @@ func _process(dt: float) -> void:
 	if args.has("shot") and frames == int(args.get("frames", "8")):
 		get_viewport().get_texture().get_image().save_png(args["shot"])
 		print("capture : ", args["shot"])
+		if args.has("stats"):
+			print("STATS triangles %d, objets %d, image %.0f ms" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), 1000.0 / maxf(0.01, Engine.get_frames_per_second())])
 		get_tree().quit()
 
 # --------------------------------------------------------------- jeu
@@ -341,12 +388,12 @@ func _pilot() -> Dictionary:
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE], "reset": [KEY_R], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "fullscreen": [KEY_F11]}
+		"jump": [KEY_SPACE], "reset": [KEY_R], "camera": [KEY_C], "style": [KEY_V], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "fullscreen": [KEY_F11]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
 			var e := InputEventKey.new()
-			# direction : position des touches ; lettres (M, N, R, C) : ce qui est écrit dessus, AZERTY compris
+			# direction : position des touches ; lettres (M, N, R, C, V) : ce qui est écrit dessus, AZERTY compris
 			if act in ["left", "right", "tuck", "brake"]: e.physical_keycode = k
 			else: e.keycode = k
 			InputMap.action_add_event(act, e)
@@ -501,7 +548,7 @@ func _build_ui() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(root)
 	hud = _label(15)       # rappel des commandes, en bas
-	hud.text = "←→ tourner · ↑ schuss · ↓ freiner · Espace saut · R recommencer · C caméra · molette zoom · M plan · N son · Échap menu"
+	hud.text = "←→ tourner · ↑ schuss · ↓ freiner · Espace saut · R recommencer · C caméra · V style · molette zoom · M plan · N son · Échap menu"
 	hud.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hud.position = Vector2(-330, -30); root.add_child(hud)
 	hud_piste = _label(24); hud_piste.set_anchors_preset(Control.PRESET_CENTER_TOP); hud_piste.position = Vector2(-120, 18); root.add_child(hud_piste)
 	hud_speed = _label(40); hud_speed.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); hud_speed.position = Vector2(-260, -150)

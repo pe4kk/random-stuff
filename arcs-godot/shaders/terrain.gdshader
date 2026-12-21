@@ -22,6 +22,7 @@ uniform sampler2D rock_alb : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D arock_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D arock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float style = 0.0;       // 0 : photographique, 1 : facettes et aplats
 uniform vec3 sun_dir = vec3(0.5, 0.4, 0.6);
 
 // par anneau : x = taille de maille, y = demi-étendue ; inner = centre et demi-étendue de l'anneau plus fin
@@ -68,6 +69,19 @@ void vertex() {
 	v_world = vec3(w.x, h, w.z);
 }
 
+// facettes ancrées au sol : cellules irrégulières de taille c, une seule normale par cellule ; w = tirage propre à la cellule
+vec4 facet(vec2 p, float c) {
+	vec2 g = floor(p / c); float bd = 1e9; vec2 best = p; float id = 0.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 q = g + vec2(float(i), float(j));
+		vec2 o = (q + 0.15 + 0.7 * vec2(hash12(q), hash12(q + 57.3))) * c;
+		float d = dot(o - p, o - p);
+		if (d < bd) { bd = d; best = o; id = hash12(q + 11.7); }
+	}
+	float e = c * 0.42;
+	return vec4(normalize(vec3(H(best - vec2(e, 0)) - H(best + vec2(e, 0)), 2.0 * e, H(best - vec2(0, e)) - H(best + vec2(0, e)))), id);
+}
+
 vec3 unpack_n(vec4 t) { return t.xyz * 2.0 - 1.0; }
 
 void fragment() {
@@ -94,67 +108,104 @@ void fragment() {
 	float edge = smoothstep(0.1, 0.22, m.r) * (1.0 - smoothstep(0.26, 0.38, m.r));
 	float low = vnoise(p.xz / 530.0) * 0.6 + vnoise(p.xz / 190.0) * 0.4;
 
-	// --- neige : deux échelles de la photo, variation lente pour casser la répétition
-	vec2 uvA = p.xz / 3.7, uvB = p.xz / 21.0 + 0.37;
-	float fadeA = 1.0 - smoothstep(40.0, 160.0, dist);
-	// la photo ne sert qu'aux nuances : la neige reste très blanche (albédo réel ~0,9)
-	float lumA = dot(texture(snow_alb, uvA).rgb, vec3(0.333)), lumB = dot(texture(snow_alb, uvB).rgb, vec3(0.333));
-	float lum = mix(lumB, lumA, fadeA * 0.7);
-	vec3 alb = vec3(0.9, 0.92, 0.96) * (0.9 + 0.12 * clamp((lum - 0.55) * 2.0, -1.0, 1.0)) * (0.97 + 0.05 * low);
-	vec3 nA = unpack_n(texture(snow_nrm, uvA)), nB = unpack_n(texture(snow_nrm, uvB));
-	float powderK = (1.0 - piste) + edge * 0.6;
-	vec2 pert = nA.xy * fadeA * mix(0.25, 0.75, powderK) + nB.xy * (1.0 - smoothstep(200.0, 1200.0, dist)) * mix(0.25, 0.7, powderK);
-	float rough = mix(texture(snow_rgh, uvA).g * 0.5 + 0.45, 0.62, 1.0 - fadeA);
+	vec3 alb; float rough; float rockM; vec3 nw; float forest; float ground;
+	if (style > 0.5) {
+		// ---------------- style à facettes : grands aplats, neige douce, roche anguleuse
+		float cell = inCore > 0.5 ? 9.0 : (max(abs(p.x), abs(p.z)) < mid_half ? 70.0 : 260.0);
+		vec4 fc = facet(p.xz, cell);
+		float fs = 1.0 - fc.y;
+		float lo = inCore > 0.5 ? 0.33 : 0.20;
+		rockM = smoothstep(lo - 0.004, lo + 0.004, fs + 0.10 * (fc.w - 0.5)) * (1.0 - step(0.12, m.r));
+		alb = mix(vec3(0.80, 0.85, 0.93), vec3(0.87, 0.89, 0.93), low);
+		float soft = (1.0 - piste) * (1.0 - smoothstep(0.1, 0.35, m.r));
+		nw = normalize(mix(n, fc.xyz, mix(0.0, inCore > 0.5 ? 0.42 : 0.85, soft)));
+		alb *= 1.0 + (fc.w - 0.5) * 0.035 * soft;
+		// piste damée : rayures larges et discrètes, bord net
+		if (piste > 0.01) {
+			vec2 g = texture(groom, (p.xz + core_half) / (2.0 * core_half)).rg;
+			vec2 fall = normalize(n.xz + vec2(1e-4));
+			float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
+			float cw = fwidth(across * 30.0 / 6.2832);
+			float cord = smoothstep(-0.3, 0.3, cos(across * 30.0)) * (1.0 - smoothstep(0.2, 0.5, cw)) * (1.0 - smoothstep(8.0, 45.0, dist));
+			float band = step(0.5, fract(across / 9.0));
+			alb *= mix(1.0, 0.975 + 0.02 * band - 0.035 * cord, piste);
+		}
+		vec3 ra = mix(vec3(0.21, 0.175, 0.17), vec3(0.34, 0.285, 0.265), fc.w);
+		alb = mix(alb, ra, rockM); nw = normalize(mix(nw, fc.xyz, rockM));
+		rough = mix(0.75, 0.95, rockM);
+		// forêts et vallée au loin : semis de taches franches
+		forest = (inCore > 0.5 ? m.g * smoothstep(2600.0, 3100.0, dist) : forestMid);
+		float tc = inCore > 0.5 ? 9.0 : 34.0;
+		vec2 tg = p.xz / tc; float th = hash12(floor(tg)); float td = length(fract(tg) - 0.3 - 0.4 * vec2(th, hash12(floor(tg) + 3.1)));
+		float dots = 1.0 - smoothstep(0.42, 0.5, td);
+		forest = mix(forest * mix(dots, 0.75, smoothstep(5000.0, 11000.0, dist)), 0.0, rockM) * step(0.12, forest);
+		alb = mix(alb, mix(vec3(0.06, 0.12, 0.11), vec3(0.10, 0.17, 0.15), th), forest);
+		float snowline2 = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
+		ground = (1.0 - smoothstep(snowline2 - 60.0, snowline2 + 60.0, p.y + (fc.w - 0.5) * 90.0)) * (1.0 - inCore);
+		alb = mix(alb, mix(mix(vec3(0.27, 0.27, 0.19), vec3(0.36, 0.33, 0.24), fc.w), vec3(0.08, 0.13, 0.09), forest), ground);
+	} else {
+		// --- neige : deux échelles de la photo, variation lente pour casser la répétition
+		vec2 uvA = p.xz / 3.7, uvB = p.xz / 21.0 + 0.37;
+		float fadeA = 1.0 - smoothstep(40.0, 160.0, dist);
+		// la photo ne sert qu'aux nuances : la neige reste très blanche (albédo réel ~0,9)
+		float lumA = dot(texture(snow_alb, uvA).rgb, vec3(0.333)), lumB = dot(texture(snow_alb, uvB).rgb, vec3(0.333));
+		float lum = mix(lumB, lumA, fadeA * 0.7);
+		alb = vec3(0.9, 0.92, 0.96) * (0.9 + 0.12 * clamp((lum - 0.55) * 2.0, -1.0, 1.0)) * (0.97 + 0.05 * low);
+		vec3 nA = unpack_n(texture(snow_nrm, uvA)), nB = unpack_n(texture(snow_nrm, uvB));
+		float powderK = (1.0 - piste) + edge * 0.6;
+		vec2 pert = nA.xy * fadeA * mix(0.25, 0.75, powderK) + nB.xy * (1.0 - smoothstep(200.0, 1200.0, dist)) * mix(0.25, 0.7, powderK);
+		rough = mix(texture(snow_rgh, uvA).g * 0.5 + 0.45, 0.62, 1.0 - fadeA);
 
-	// --- piste damée : velours fin et bandes de dameuse parallèles à l'axe de la piste
-	if (piste > 0.01) {
-		vec2 g = texture(groom, (p.xz + core_half) / (2.0 * core_half)).rg;
-		vec2 fall = normalize(n.xz + vec2(1e-4));
-		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
-		float cw = fwidth(across * 80.0 / 6.2832);
-		float cord = cos(across * 80.0) * (1.0 - smoothstep(0.25, 0.7, cw)) * (1.0 - smoothstep(6.0, 35.0, dist));
-		float band = cos(across * 1.396 + low * 3.0) * (1.0 - smoothstep(0.3, 0.8, fwidth(across * 1.396 / 6.2832)));
-		vec2 perp = normalize(vec2(-fall.y, fall.x));
-		pert = mix(pert, pert * 0.35, piste) + perp * (cord * 0.035 + band * 0.03) * piste;
-		alb *= mix(1.0, 0.95 + 0.02 * band, piste);
-		rough = mix(rough, 0.55, piste);
+		// --- piste damée : velours fin et bandes de dameuse parallèles à l'axe de la piste
+		if (piste > 0.01) {
+			vec2 g = texture(groom, (p.xz + core_half) / (2.0 * core_half)).rg;
+			vec2 fall = normalize(n.xz + vec2(1e-4));
+			float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
+			float cw = fwidth(across * 80.0 / 6.2832);
+			float cord = cos(across * 80.0) * (1.0 - smoothstep(0.25, 0.7, cw)) * (1.0 - smoothstep(6.0, 35.0, dist));
+			float band = cos(across * 1.396 + low * 3.0) * (1.0 - smoothstep(0.3, 0.8, fwidth(across * 1.396 / 6.2832)));
+			vec2 perp = normalize(vec2(-fall.y, fall.x));
+			pert = mix(pert, pert * 0.35, piste) + perp * (cord * 0.035 + band * 0.03) * piste;
+			alb *= mix(1.0, 0.95 + 0.02 * band, piste);
+			rough = mix(rough, 0.55, piste);
+		}
+		nw = normalize(n + vec3(pert.x, 0.0, pert.y));
+
+		// --- roche : pentes raides, projection triplanaire, variation par bruit
+		float rockN = vnoise(p.xz / 37.0) * 0.6 + vnoise(p.xz / 9.0) * 0.4;
+		rockM = smoothstep(0.30, 0.44, slope + 0.16 * (rockN - 0.5)) * (1.0 - piste);
+		if (inCore < 0.5) rockM = smoothstep(0.22, 0.36, slope + 0.14 * (rockN - 0.5));
+		if (rockM > 0.01) {
+			vec3 bw = pow(abs(n), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+			float sc = 1.0 / 7.0;
+			vec3 rx = texture(rock_alb, p.zy * sc).rgb, ry = texture(rock_alb, p.xz * sc).rgb, rz = texture(rock_alb, p.xy * sc).rgb;
+			vec3 ra = rx * bw.x + ry * bw.y + rz * bw.z;
+			vec3 nx = unpack_n(texture(rock_nrm, p.zy * sc)), nz = unpack_n(texture(rock_nrm, p.xy * sc));
+			vec3 rn = normalize(n + vec3(0.0, nx.y, nx.x) * bw.x * 0.9 + vec3(nz.x, nz.y, 0.0) * bw.z * 0.9);
+			// au loin : photo aérienne de roche, à grande échelle
+			float farK = smoothstep(500.0, 2500.0, dist);
+			vec3 aa = texture(arock_alb, p.xz / 160.0).rgb;
+			ra = mix(ra, aa, farK);
+			// neige accrochée sur les replats de la paroi
+			float ledge = smoothstep(0.55, 0.75, rockN + (0.42 - slope) * 1.2);
+			ra = mix(ra * vec3(0.95, 0.93, 0.9), vec3(0.92, 0.94, 0.98), ledge * 0.8);
+			alb = mix(alb, ra, rockM);
+			nw = normalize(mix(nw, rn, rockM));
+			rough = mix(rough, 0.85, rockM);
+		}
+
+		// --- forêt lointaine (au-delà des arbres réels) et vallée sans neige
+		forest = (inCore > 0.5 ? m.g : forestMid) * smoothstep(900.0, 1300.0, dist);
+		forest *= smoothstep(0.32, 0.62, vnoise(p.xz / 11.0) * 0.5 + vnoise(p.xz / 47.0) * 0.5 + forest * 0.4);
+		vec3 forestC = mix(vec3(0.035, 0.06, 0.045), vec3(0.42, 0.46, 0.5), smoothstep(0.5, 0.8, vnoise(p.xz / 13.0)) * 0.5);
+		alb = mix(alb, forestC, forest * (1.0 - rockM));
+		float snowline = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
+		ground = (1.0 - smoothstep(snowline - 150.0, snowline + 150.0, p.y)) * (1.0 - inCore);
+		vec3 meadow = mix(vec3(0.17, 0.18, 0.13), vec3(0.26, 0.25, 0.19), low);
+		alb = mix(alb, mix(meadow, vec3(0.1, 0.12, 0.08), forest), ground);
+		// bâtiments (emprise au sol, en attendant les vrais)
+		alb = mix(alb, vec3(0.6, 0.6, 0.62), m.a * 0.4);
 	}
-	vec3 nw = normalize(n + vec3(pert.x, 0.0, pert.y));
-
-	// --- roche : pentes raides, projection triplanaire, variation par bruit
-	float rockN = vnoise(p.xz / 37.0) * 0.6 + vnoise(p.xz / 9.0) * 0.4;
-	float rockM = smoothstep(0.30, 0.44, slope + 0.16 * (rockN - 0.5)) * (1.0 - piste);
-	if (inCore < 0.5) rockM = smoothstep(0.22, 0.36, slope + 0.14 * (rockN - 0.5));
-	if (rockM > 0.01) {
-		vec3 bw = pow(abs(n), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
-		float sc = 1.0 / 7.0;
-		vec3 rx = texture(rock_alb, p.zy * sc).rgb, ry = texture(rock_alb, p.xz * sc).rgb, rz = texture(rock_alb, p.xy * sc).rgb;
-		vec3 ra = rx * bw.x + ry * bw.y + rz * bw.z;
-		vec3 nx = unpack_n(texture(rock_nrm, p.zy * sc)), nz = unpack_n(texture(rock_nrm, p.xy * sc));
-		vec3 rn = normalize(n + vec3(0.0, nx.y, nx.x) * bw.x * 0.9 + vec3(nz.x, nz.y, 0.0) * bw.z * 0.9);
-		// au loin : photo aérienne de roche, à grande échelle
-		float farK = smoothstep(500.0, 2500.0, dist);
-		vec3 aa = texture(arock_alb, p.xz / 160.0).rgb;
-		ra = mix(ra, aa, farK);
-		// neige accrochée sur les replats de la paroi
-		float ledge = smoothstep(0.55, 0.75, rockN + (0.42 - slope) * 1.2);
-		ra = mix(ra * vec3(0.95, 0.93, 0.9), vec3(0.92, 0.94, 0.98), ledge * 0.8);
-		alb = mix(alb, ra, rockM);
-		nw = normalize(mix(nw, rn, rockM));
-		rough = mix(rough, 0.85, rockM);
-	}
-
-	// --- forêt lointaine (au-delà des arbres réels) et vallée sans neige
-	float forest = (inCore > 0.5 ? m.g : forestMid) * smoothstep(900.0, 1300.0, dist);
-	forest *= smoothstep(0.32, 0.62, vnoise(p.xz / 11.0) * 0.5 + vnoise(p.xz / 47.0) * 0.5 + forest * 0.4);
-	vec3 forestC = mix(vec3(0.035, 0.06, 0.045), vec3(0.42, 0.46, 0.5), smoothstep(0.5, 0.8, vnoise(p.xz / 13.0)) * 0.5);
-	alb = mix(alb, forestC, forest * (1.0 - rockM));
-	float snowline = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
-	float ground = (1.0 - smoothstep(snowline - 150.0, snowline + 150.0, p.y)) * (1.0 - inCore);
-	vec3 meadow = mix(vec3(0.17, 0.18, 0.13), vec3(0.26, 0.25, 0.19), low);
-	alb = mix(alb, mix(meadow, vec3(0.1, 0.12, 0.08), forest), ground);
-	// bâtiments (emprise au sol, en attendant les vrais)
-	alb = mix(alb, vec3(0.6, 0.6, 0.62), m.a * 0.4);
 
 	ALBEDO = alb;
 	ROUGHNESS = mix(rough, 0.95, max(ground, forest));
