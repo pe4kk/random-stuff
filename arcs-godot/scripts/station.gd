@@ -1,0 +1,403 @@
+## La station : remontées qui tournent, bâtiments (emprises OpenStreetMap), jalons, disques et flèches de pistes.
+class_name Station
+extends Node3D
+
+const COLORS := {"novice": Color(0.02, 0.36, 0.10), "easy": Color(0.02, 0.17, 0.66), "intermediate": Color(0.66, 0.02, 0.03),
+	"advanced": Color(0.02, 0.02, 0.025), "expert": Color(0.02, 0.02, 0.025), "freeride": Color(0.85, 0.3, 0.02)}
+const SIX := ["Mont-Blanc", "Arpette", "Carreley", "Vagère", "Pré-Saint-Esprit"]
+var hf: HeightField
+var mid: HeightField
+var mask: Mask
+var kit := {}
+var mat: ShaderMaterial
+var font: Font
+var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, box}
+var _polys := {}                 # case de 24 m -> emprises de bâtiments
+var pylons := {}                 # case de 16 m -> [Vector2]
+var _t := 0.0
+var _frame := 0
+
+func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font) -> void:
+	hf = h; mid = md; mask = m; font = f
+	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/objet.gdshader")
+	var g: Node3D = load("res://models/station.glb").instantiate()
+	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
+	g.free()
+	for l in features["lifts"]: _lift(l)
+	_buildings(features["buildings"], 512.0, true)
+	_buildings(features["farBuildings"], 2048.0, false)
+	_marks(features["pistes"])
+
+func _ground(x: float, z: float) -> float:
+	return hf.height(x, z) if hf.inside(x, z, 10.0) else mid.height(x, z)
+
+## groupe d'exemplaires d'un même modèle ; items : [[Transform3D, Color], …]
+func _many(name_: String, items: Array, far: float, parent: Node3D = self, shadow := true) -> MultiMeshInstance3D:
+	var c := Vector3.ZERO
+	for it in items: c += (it[0] as Transform3D).origin / items.size()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+	mm.mesh = kit[name_]; mm.instance_count = items.size()
+	for i in items.size():
+		var t: Transform3D = items[i][0]; t.origin -= c
+		mm.set_instance_transform(i, t); mm.set_instance_custom_data(i, items[i][1])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm; mi.material_override = mat; mi.position = c; mi.visibility_range_end = far
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func _text(t: String, pos: Vector3, yaw: float, px: float, far: float, col := Color(0.08, 0.09, 0.12)) -> void:
+	var l := Label3D.new()
+	l.text = t; l.font = font; l.font_size = 64; l.pixel_size = px; l.outline_size = 0
+	l.modulate = col; l.position = pos; l.rotation.y = yaw; l.visibility_range_end = far
+	l.shaded = false; l.double_sided = false
+	add_child(l)
+
+# ------------------------------------------------------------------ remontées
+func _lift(l: Dictionary) -> void:
+	var raw: Array = l["pts"]
+	var pts: Array[Vector2] = []
+	for q in raw:
+		if hf.inside(q[0], q[1], 30.0): pts.append(Vector2(q[0], q[1]))
+	if pts.size() < 2 or pts[0].distance_to(pts[-1]) < 60.0: return
+	if _ground(pts[0].x, pts[0].y) > _ground(pts[-1].x, pts[-1].y): pts.reverse()
+	var a := pts[0]
+	var b := pts[-1]
+	var type: String = l["type"]
+	var drag := type in ["drag_lift", "t-bar", "platter"]
+	var cabin := type in ["gondola", "cable_car"]
+	var gap := 1.1 if drag else 2.9
+	var towers: Array[Vector2] = []
+	for i in range(1, pts.size() - 1):
+		if pts[i].distance_to(a) > 20.0 and pts[i].distance_to(b) > 20.0: towers.append(pts[i])
+	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 5.0), a.y)]
+	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (13.0 if cabin else 10.0)), q.y))
+	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 5.0), b.y))
+	# pylônes noyés dans une bosse : le câble garde au moins 6 m de garde au sol
+	var root := Node3D.new(); add_child(root)
+	var futs := []; var heads := []; var pads := []
+	var grey := Color(0.30, 0.33, 0.36)
+	for i in range(1, knots.size() - 1):
+		var k := knots[i]
+		var d := (knots[i + 1] - knots[i - 1]); d.y = 0; d = d.normalized()
+		var gy := _ground(k.x, k.z)
+		futs.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey])
+		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k + Vector3(0, 0.45, 0)), grey])
+		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
+		if not pylons.has(key): pylons[key] = []
+		pylons[key].append(Vector2(k.x, k.z))
+		if mask.piste(k.x, k.z) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
+	if futs.size() > 0:
+		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root)
+	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
+	# boucle du câble : montée à droite, descente à gauche, flèche entre pylônes
+	var up: Array[Vector3] = []
+	var down: Array[Vector3] = []
+	for i in knots.size() - 1:
+		var p := knots[i]
+		var q := knots[i + 1]
+		var d := (q - p); d.y = 0; var L := d.length(); d = d / L
+		var side := Vector3(-d.z, 0, d.x) * gap
+		for s in 8:
+			var u := s / 8.0
+			var c := p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * L * L * 0.00022, 0)
+			up.append(c + side); down.append(c - side)
+	var ld := (knots[-1] - knots[-2]); ld.y = 0; ld = ld.normalized()
+	up.append(knots[-1] + Vector3(-ld.z, 0, ld.x) * gap); down.append(knots[-1] - Vector3(-ld.z, 0, ld.x) * gap)
+	var path := PackedVector3Array(up)
+	down.reverse(); path.append_array(PackedVector3Array(down)); path.append(path[0])
+	var cum := PackedFloat32Array(); cum.resize(path.size())
+	for i in range(1, path.size()): cum[i] = cum[i - 1] + path[i].distance_to(path[i - 1])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = path
+	var cm := ArrayMesh.new(); cm.add_surface_from_arrays(Mesh.PRIMITIVE_LINE_STRIP, arr)
+	var ci := MeshInstance3D.new(); ci.mesh = cm
+	var cmat := StandardMaterial3D.new(); cmat.albedo_color = Color(0.06, 0.07, 0.08); cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ci.material_override = cmat; ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ci.visibility_range_end = 1800.0; root.add_child(ci)
+	# gares
+	var tint := Color.from_hsv(fmod(absf(String(l["name"]).hash()) * 0.000137, 1.0) * 0.12 + 0.54, 0.55, 0.30)
+	for e in 2:
+		var k := knots[0] if e == 0 else knots[-1]
+		var o := knots[1] if e == 0 else knots[-2]
+		var d := o - k; d.y = 0; d = d.normalized()
+		var yaw := atan2(d.x, d.z)
+		var gy := _ground(k.x, k.z)
+		if drag:
+			_many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.2, k.z) + Vector3(d.z, 0, -d.x) * 4.0), tint]], 1500.0, root)
+		else:
+			_many("Gare", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.25, k.z)), tint]], 3000.0, root)
+			_many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, _ground(k.x + d.z * 8.5, k.z - d.x * 8.5) - 0.3, k.z) + Vector3(d.z, 0, -d.x) * 8.5), tint]], 1500.0, root)
+			for f in [1.0, -1.0]:
+				_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 6.45, k.z) + d * (7.25 if f > 0 else -9.25), yaw + (0.0 if f > 0 else PI), 0.012, 350.0, Color(1, 1, 1))
+	# véhicules
+	# [au loin (simplifié, sans ombre) vide, au loin occupé, de près vide, de près occupé 1 et 2]
+	var six: bool = l["name"] in SIX
+	var names := ["Perche"] if drag else (["Cabine"] if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
+	var total := cum[-1]
+	var n := int(total / (12.0 if drag else (55.0 if cabin else 24.0)))
+	var mms: Array[MultiMesh] = []
+	var hue := fmod(absf(String(l["name"]).hash()) * 0.0000731, 1.0)
+	for nm in names:
+		var items := []
+		for i in n: items.append([Transform3D(Basis(), path[0]), Color.from_hsv(hue, 0.75, 0.38)])
+		var mi := _many(nm, items, 900.0, root, not nm.contains("_l") and not drag)
+		mi.position = Vector3.ZERO
+		mms.append(mi.multimesh)
+		var bb := AABB(path[0], Vector3.ZERO)
+		for q in path: bb = bb.expand(q)
+		mi.custom_aabb = bb.grow(5.0)
+		mi.visibility_range_end = 0.0
+	var box := AABB(path[0], Vector3.ZERO)
+	for q in path: box = box.expand(q)
+	lines.append({"path": path, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "box": box, "half": cum[up.size() - 1], "t": -1.0})
+
+func update(dt: float, cam: Vector3) -> void:
+	_t += dt; _frame += 1
+	var li := 0
+	for l in lines:
+		li += 1
+		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
+		var dc := near.distance_to(cam)
+		var vis := dc < 1300.0
+		if not vis:
+			for m in l.mms: m.visible_instance_count = 0
+		# au loin, on ne déplace les sièges qu'une image sur trois
+		if not vis or (dc > 260.0 and (_frame + li) % 3 != 0 and l.t >= 0.0): continue
+		l.t = _t
+		var path: PackedVector3Array = l.path
+		var cum: PackedFloat32Array = l.cum
+		var step: float = l.len / l.n
+		var s := fmod(_t * l.speed, l.len)
+		var k := cum.bsearch(s) - 1
+		var multi: bool = l.mms.size() > 1
+		var used := PackedInt32Array(); used.resize(l.mms.size())
+		for i in l.n:
+			while cum[k + 1] < s:
+				k += 1
+				if k >= cum.size() - 1: k = 0
+			var p := path[k].lerp(path[k + 1], (s - cum[k]) / maxf(0.001, cum[k + 1] - cum[k]))
+			var d := path[k + 1] - path[k]
+			var tr := Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), p)
+			var v := 0
+			if multi:
+				# à la montée : sièges occupés ; à la descente : sièges vides
+				var full: bool = s < l.half and i % 5 != 4
+				if p.distance_squared_to(cam) < 160.0 * 160.0: v = (3 + i % 2) if full else 2
+				else: v = 1 if full else 0
+			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
+			s += step
+			if s >= l.len: s -= l.len; k = 0
+		for q in used.size(): l.mms[q].visible_instance_count = used[q]
+
+# ------------------------------------------------------------------ bâtiments
+func _buildings(list: Array, chunk: float, solid: bool) -> void:
+	var walls := {}
+	var roofs := {}
+	var pal := [Color(0.27, 0.15, 0.085), Color(0.34, 0.20, 0.11), Color(0.62, 0.58, 0.52), Color(0.22, 0.13, 0.08), Color(0.50, 0.44, 0.38), Color(0.40, 0.25, 0.14)]
+	var idx := 0
+	for b in list:
+		idx += 1
+		var poly := PackedVector2Array()
+		for q in b["pts"]: poly.append(Vector2(q[0], q[1]))
+		if poly.size() > 1 and poly[0].distance_to(poly[-1]) < 0.05: poly.remove_at(poly.size() - 1)
+		if poly.size() < 3: continue
+		if _area(poly) < 0.0: poly.reverse()
+		var area := _area(poly)
+		var c := Vector2.ZERO
+		var lo := INF; var hi := -INF
+		for i in poly.size():
+			var q := poly[i]
+			c += q / poly.size()
+			var gy := _ground(q.x, q.y); lo = minf(lo, gy); hi = maxf(hi, gy)
+		if absf(area) < 14.0: continue
+		if not solid and hf.inside(c.x, c.y, 0.0): continue
+		var h: float = clampf(float(b.get("h", 7.0)), 3.0, 45.0)
+		var top := maxf(lo + h, hi + 2.4)
+		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
+		if not walls.has(key):
+			walls[key] = SurfaceTool.new(); walls[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+			roofs[key] = SurfaceTool.new(); roofs[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var o := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
+		# toit à une pente, dans le sens de la montagne (comme les immeubles d'Arc 1600) ; petits chalets : deux pans
+		var nrm := (hf if hf.inside(c.x, c.y, 10.0) else mid).normal(c.x, c.y, 12.0)
+		var fall := Vector2(nrm.x, nrm.z).normalized() if Vector2(nrm.x, nrm.z).length() > 0.02 else Vector2(0, 1)
+		var axis := fall
+		var best := INF
+		for i in poly.size():                       # aligné sur une façade
+			var e := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
+			if poly[(i + 1) % poly.size()].distance_to(poly[i]) < 4.0: continue
+			for w in [e, Vector2(-e.y, e.x), -e, Vector2(e.y, -e.x)]:
+				if -w.dot(fall) < best: best = -w.dot(fall); axis = w
+		var ext := 0.0
+		for q in poly: ext = maxf(ext, absf((q - c).dot(axis)))
+		var gable := absf(area) < 320.0
+		var k := minf(0.42 if gable else 0.20, (4.0 if gable else 5.5) / maxf(ext, 1.0))
+		var rz := func(q: Vector2) -> float:
+			var u := (q - c).dot(axis)
+			return top + (ext - absf(u)) * k if gable else top - u * k
+		var col: Color = pal[idx % pal.size()]
+		var seed := fmod(idx * 0.377, 1.0)
+		var W: SurfaceTool = walls[key]
+		# façades (coupées au faîte pour les pignons)
+		var run := 0.0
+		for i in poly.size():
+			var q := poly[i]
+			var r := poly[(i + 1) % poly.size()]
+			var n2 := Vector2((r - q).y, -(r - q).x).normalized()
+			var cuts := [q]
+			var uq := (q - c).dot(axis); var ur := (r - c).dot(axis)
+			if gable and uq * ur < 0.0: cuts.append(q.lerp(r, uq / (uq - ur)))
+			cuts.append(r)
+			for j in cuts.size() - 1:
+				var A: Vector2 = cuts[j]; var B: Vector2 = cuts[j + 1]; var L := A.distance_to(B)
+				var ya: float = rz.call(A); var yb: float = rz.call(B)
+				var v := [Vector3(A.x, lo - 1.0, A.y) - o, Vector3(B.x, lo - 1.0, B.y) - o, Vector3(B.x, yb, B.y) - o, Vector3(A.x, ya, A.y) - o]
+				var uv := [Vector2(run, -1.0 - hi + lo), Vector2(run + L, -1.0 - hi + lo), Vector2(run + L, yb - hi), Vector2(run, ya - hi)]
+				_quad(W, v, Vector3(n2.x, 0, n2.y), uv, col, Vector2(seed, top - hi + 1.0))
+				run += L
+		# toit : dalle de neige débordante
+		var ov := Geometry2D.offset_polygon(poly, 0.9, Geometry2D.JOIN_MITER)
+		var rp: PackedVector2Array = ov[0] if ov.size() > 0 else poly
+		if _area(rp) < 0.0: rp.reverse()
+		var R: SurfaceTool = roofs[key]
+		var parts := [rp]
+		if gable:
+			var far := 400.0; var t2 := Vector2(-axis.y, axis.x)
+			var h1 := PackedVector2Array([c - t2 * far, c + t2 * far, c + t2 * far + axis * far, c - t2 * far + axis * far])
+			var h2 := PackedVector2Array([c - t2 * far, c + t2 * far, c + t2 * far - axis * far, c - t2 * far - axis * far])
+			parts = Geometry2D.intersect_polygons(rp, h1) + Geometry2D.intersect_polygons(rp, h2)
+		var snow := Color(0.90, 0.93, 0.98)
+		for part in parts:
+			var tri := Geometry2D.triangulate_polygon(part)
+			for i in range(0, tri.size(), 3):
+				var tv := []; var bv := []
+				for j in 3:
+					var q: Vector2 = part[tri[i + j]]; var y: float = rz.call(q)
+					tv.append(Vector3(q.x, y + 0.65, q.y) - o); bv.append(Vector3(q.x, y + 0.02, q.y) - o)
+				_tri(R, tv, Vector3.UP, snow); _tri(R, bv, Vector3.DOWN, col * 0.55)
+		for i in rp.size():
+			var q := rp[i]
+			var r := rp[(i + 1) % rp.size()]
+			var n3 := Vector3((r - q).y, 0, -(r - q).x).normalized()
+			var cuts := [q]
+			var uq := (q - c).dot(axis); var ur := (r - c).dot(axis)
+			if gable and uq * ur < 0.0: cuts.append(q.lerp(r, uq / (uq - ur)))
+			cuts.append(r)
+			for j in cuts.size() - 1:
+				var A: Vector2 = cuts[j]; var B: Vector2 = cuts[j + 1]
+				var ya: float = rz.call(A); var yb: float = rz.call(B)
+				var lv := func(d0: float, d1: float) -> Array: return [Vector3(A.x, ya + d0, A.y) - o, Vector3(B.x, yb + d0, B.y) - o, Vector3(B.x, yb + d1, B.y) - o, Vector3(A.x, ya + d1, A.y) - o]
+				_quad(R, lv.call(0.02, 0.2), n3, [], col * 0.55); _quad(R, lv.call(0.2, 0.65), n3, [], snow)
+		if solid:
+			var bb := Rect2(poly[0], Vector2.ZERO)
+			for q in poly: bb = bb.expand(q)
+			for i in range(floori(bb.position.x / 24.0), floori(bb.end.x / 24.0) + 1):
+				for j in range(floori(bb.position.y / 24.0), floori(bb.end.y / 24.0) + 1):
+					var ck := Vector2i(i, j)
+					if not _polys.has(ck): _polys[ck] = []
+					_polys[ck].append(poly)
+	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader")
+	for key in walls:
+		var o := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
+		for e in [[walls[key], wm], [roofs[key], mat]]:
+			var mi := MeshInstance3D.new(); mi.mesh = e[0].commit(); mi.material_override = e[1]; mi.position = o
+			mi.visibility_range_end = 4000.0 if solid else 0.0
+			if not solid: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+
+static func _area(p: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in p.size(): a += p[i].cross(p[(i + 1) % p.size()]) * 0.5
+	return a
+
+func _tri(st: SurfaceTool, v: Array, up: Vector3, col: Color, uv := [], uv2 := Vector2.ZERO) -> void:
+	var cr: Vector3 = (v[1] - v[0]).cross(v[2] - v[0])
+	var order := [0, 1, 2] if cr.dot(up) < 0.0 else [0, 2, 1]           # face avant de Godot : sens horaire
+	var n := cr.normalized() * (1.0 if cr.dot(up) > 0.0 else -1.0)
+	for i in order:
+		st.set_color(col); st.set_normal(n); st.set_uv(uv[i] if uv.size() > 0 else Vector2.ZERO); st.set_uv2(uv2); st.add_vertex(v[i])
+
+func _quad(st: SurfaceTool, v: Array, n: Vector3, uv: Array, col: Color, uv2 := Vector2.ZERO) -> void:
+	_tri(st, [v[0], v[1], v[2]], n, col, [uv[0], uv[1], uv[2]] if uv.size() > 0 else [], uv2)
+	_tri(st, [v[0], v[2], v[3]], n, col, [uv[0], uv[2], uv[3]] if uv.size() > 0 else [], uv2)
+
+## collision : renvoie [point corrigé, normale sortante, message] ou []
+func hit(p: Vector2, r: float) -> Array:
+	for poly in _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []):
+		if not Geometry2D.is_point_in_polygon(p, poly): continue
+		var bd := INF
+		var bp := p
+		for i in poly.size():
+			var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
+			if q.distance_to(p) < bd: bd = q.distance_to(p); bp = q
+		var n: Vector2 = (bp - p).normalized() if bd > 0.001 else Vector2.RIGHT
+		return [bp + n * r, n, "Bâtiment !"]
+	var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for q in pylons.get(c + Vector2i(i, j), []):
+				var d: float = q.distance_to(p)
+				if d < 0.8 + r: return [q + (p - q).normalized() * (0.8 + r), (p - q).normalized(), "Pylône !"]
+	return []
+
+# ------------------------------------------------------------------ balisage
+func _marks(pistes: Array) -> void:
+	var used := {}
+	var sets := {}
+	var put := func(nm: String, t: Transform3D, col: Color) -> void:
+		var k := [nm, Vector2i(floori(t.origin.x / 384.0), floori(t.origin.z / 384.0))]
+		if not sets.has(k): sets[k] = []
+		sets[k].append([t, col])
+	var signed := {}
+	for p in pistes:
+		if p.get("area", false): continue
+		var pts: Array[Vector2] = []
+		for q in p["pts"]:
+			if hf.inside(q[0], q[1], 60.0): pts.append(Vector2(q[0], q[1]))
+		if pts.size() < 2: continue
+		if _ground(pts[0].x, pts[0].y) < _ground(pts[-1].x, pts[-1].y): pts.reverse()
+		var col: Color = COLORS.get(p["diff"], Color(0.02, 0.17, 0.66))
+		var total := 0.0
+		for i in pts.size() - 1: total += pts[i].distance_to(pts[i + 1])
+		var s := 0.0
+		var next := 12.0
+		var count := 0
+		for i in pts.size() - 1:
+			var L := pts[i].distance_to(pts[i + 1])
+			if L < 0.01: continue
+			var d := (pts[i + 1] - pts[i]) / L
+			while next < s + L:
+				var c := pts[i] + d * (next - s)
+				for side in [-1.0, 1.0]:
+					var w: Vector2 = Vector2(-d.y, d.x) * side            # +1 : droite en descendant
+					var e := 3.0
+					while e < 42.0 and mask.piste(c.x + w.x * e, c.y + w.y * e) > 0.45: e += 1.0
+					if e >= 42.0: continue
+					var q: Vector2 = c + w * (e + 0.6)
+					var g := Vector2i(floori(q.x / 11.0), floori(q.y / 11.0))
+					if used.has(g) or mask.building(q.x, q.y) > 0.2: continue
+					used[g] = true
+					var pos := Vector3(q.x, _ground(q.x, q.y), q.y)
+					if side > 0.0 and count % 5 == 1 and String(p["name"]) != "":
+						var yaw := atan2(-d.x, -d.y)                       # face au skieur qui descend
+						put.call("Disque", Transform3D(Basis(Vector3.UP, yaw), pos), col)
+						var f := Vector3(sin(yaw), 0, cos(yaw))
+						_text(str(1 + int((total - next) / 175.0)), pos + Vector3(0, 2.2, 0) + f * 0.06, yaw, 0.0068, 110.0, Color.WHITE)
+						_text(String(p["name"]), pos + Vector3(0, 1.93, 0) + f * 0.06, yaw, 0.0021, 45.0, Color.WHITE)
+					else: put.call("JalonD" if side > 0.0 else "JalonG", Transform3D(Basis(Vector3.UP, randf() * TAU), pos), col)
+				next += 34.0; count += 1
+			s += L
+		# flèche de direction au départ de chaque piste nommée
+		if String(p["name"]) != "" and total > 120.0 and not signed.has(p["name"]):
+			signed[p["name"]] = true
+			var j := 1
+			while j < pts.size() - 1 and pts[j].distance_to(pts[0]) < 14.0: j += 1
+			var d := (pts[j] - pts[0]).normalized()
+			var w := Vector2(-d.y, d.x)
+			var q := pts[0] + d * 9.0 + w * 7.0
+			var pos := Vector3(q.x, _ground(q.x, q.y), q.y)
+			var face := atan2(-d.x, -d.y)
+			put.call("Poteau", Transform3D(Basis(), pos), col)
+			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0)), col)
+			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.05, face, 0.0036, 130.0, Color.WHITE)
+	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)

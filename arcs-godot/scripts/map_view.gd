@@ -4,6 +4,7 @@ class_name MapView
 extends Control
 
 signal teleport(lift_index: int)
+signal closed
 
 var tex: Texture2D
 var half := 2048.0
@@ -17,14 +18,14 @@ var _drag := false
 var _drag_from := Vector2.ZERO
 var _drag_center := Vector2.ZERO
 var _moved := false
-var _font: Font
+var font: Font
 
 func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	tex = t
 	lifts = lift_list
 	mini = is_mini
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if mini else Control.MOUSE_FILTER_STOP
-	_font = ThemeDB.fallback_font
+	font = ThemeDB.fallback_font
 
 func world_to_screen(w: Vector2) -> Vector2: return size / 2.0 + (w - center) / mpp
 func screen_to_world(s: Vector2) -> Vector2: return center + (s - size / 2.0) * mpp
@@ -61,8 +62,8 @@ func _draw() -> void:
 			var p := world_to_screen(l.top)
 			draw_circle(p, 9.0, Color(1, 1, 1))
 			draw_arc(p, 9.0, 0, TAU, 24, Color(0.1, 0.1, 0.1), 2.5)
-			draw_string(_font, p + Vector2(13, 6), l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.05))
-		draw_string(_font, Vector2(24, 40), "Plan des pistes · Arc 1600   —   clic sur un sommet ○ pour s'y téléporter · molette : zoom · M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1))
+			draw_string(font, p + Vector2(13, 6), l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.05))
+		draw_string(font, Vector2(24, 40), "Plan des pistes · Arc 1600   —   clic sur un sommet ○ pour s'y téléporter · molette : zoom · M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1))
 	# joueur : flèche orientée
 	var pp := world_to_screen(Vector2(player.x, player.z))
 	var f := Vector2(sin(player_yaw), cos(player_yaw))

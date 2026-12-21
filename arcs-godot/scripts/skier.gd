@@ -10,7 +10,8 @@ const SLOPE_BOOST := 1.45     # réglage de jeu : la pente « tire » plus que d
 var hf: HeightField
 var mask: Mask
 var forest: Forest
-var rocks: Rocks            # seulement quand les rochers sont affichés
+var rocks: Rocks
+var station: Station
 var pos := Vector3.ZERO
 var vel := Vector3.ZERO
 var yaw := 0.0
@@ -216,7 +217,16 @@ func _collide(crashed: bool) -> void:
 		pos.y = hf.height(pos.x, pos.z)
 	_hit(forest, 2.0, "Sapin !", crashed)
 	if rocks != null: _hit(rocks, 6.0, "Rocher !", crashed)
-	# bâtiments : pas de collision tant qu'ils ne sont pas affichés (murs invisibles, skieur coincé au front de neige)
+	if station != null:
+		var h := station.hit(Vector2(pos.x, pos.z), 0.35)
+		if h.size() > 0:
+			var sp := speed()
+			var n: Vector2 = h[1]
+			var vn := vel.x * n.x + vel.z * n.y
+			pos.x = h[0].x; pos.z = h[0].y
+			if vn < 0.0: vel.x -= vn * n.x * 1.3; vel.z -= vn * n.y * 1.3      # on glisse le long du mur, on n'y reste jamais collé
+			if not crashed and sp > 6.0 and vn < -3.0: _crash(h[2])
+			if grounded: pos.y = hf.height(pos.x, pos.z)
 
 func _hit(what, reach: float, msg: String, crashed: bool) -> void:
 	var near: Dictionary = what.nearest(pos.x, pos.z, reach)

@@ -49,23 +49,34 @@ G1, G2, G3 = (0.045, 0.135, 0.105), (0.06, 0.155, 0.09), (0.035, 0.105, 0.10)
 conifer("Sapin0", 3, 6, 6, 0.40, G1, .50); conifer("Sapin1", 8, 7, 5, 0.34, G3, .42, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
 conifer("Loin0", 3, 3, 3, 0.40, G1, .50, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .42, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
 
-def hull(r, n, box, off=Vector((0, 0, 0)), power=5):
-    pts = []
-    for _ in range(n):
-        d = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized(); m = (abs(d.x) ** power + abs(d.y) ** power + abs(d.z) ** power) ** (1 / power); d /= m
-        pts.append(Vector((d.x * box[0], d.y * box[1], d.z * box[2])) * r.uniform(.86, 1.05) + off)
-    bm = bmesh.new(); vs = [bm.verts.new(p) for p in pts]; res = bmesh.ops.convex_hull(bm, input=vs)
+def shard(r, c, w, h, lean, tip=0.16, n=5):
+    """éclat de roche : base anguleuse, sommet pointu ou en biseau, arêtes vives"""
+    c = Vector(c); lean = Vector(lean); rot = r.uniform(0, 6.28); pts = []
+    for k, (z, q) in enumerate(((-.55, 1.0), (r.uniform(.25, .45), r.uniform(.66, .86)))):
+        for i in range(n):
+            a = rot + 2 * math.pi * (i + r.uniform(-.22, .22)) / n + k * .3; pts.append(c + Vector((w[0] * q * math.cos(a), w[1] * q * math.sin(a), h * z)) + lean * h * z)
+    a = r.uniform(0, 6.28); e = Vector((math.cos(a) * w[0], math.sin(a) * w[1], 0)) * tip * 1.6
+    pts += [c + Vector((0, 0, h)) + lean * h + e, c + Vector((0, 0, h * r.uniform(.80, .93))) + lean * h - e, c + Vector((0, 0, h * r.uniform(.7, .85))) + lean * h + Vector((e.y, -e.x, 0))]
+    bm = bmesh.new(); vs = [bm.verts.new(p) for p in pts]; bmesh.ops.convex_hull(bm, input=vs)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(9), verts=bm.verts, edges=bm.edges)      # grandes facettes planes
-    out = []
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(6), verts=bm.verts, edges=bm.edges); out = []
     for f in bm.faces:
-        k = tint((0.27, 0.225, 0.215), r, .16); v = [x.co.copy() for x in f.verts]
+        k = tint((0.235, 0.205, 0.215), r, .20); v = [x.co.copy() for x in f.verts]
         for i in range(1, len(v) - 1): out.append((v[0], v[i], v[i + 1], k))
     bm.free(); return out
-r = random.Random(5)
-build("Roche0", hull(r, 26, (1.0, .8, .75)))
-build("Roche1", hull(r, 22, (.75, .7, 1.15)) + hull(r, 16, (.6, .55, .6), Vector((.75, .2, -.35))))
-build("Roche2", hull(r, 24, (1.1, .65, .9)) + hull(r, 18, (.6, .6, 1.0), Vector((-.8, .15, .25))) + hull(r, 14, (.5, .5, .5), Vector((.5, -.6, -.4))))
-build("Roche3", hull(r, 20, (.6, .55, 1.3)) + hull(r, 18, (.55, .5, .95), Vector((.75, .1, -.2))) + hull(r, 16, (.6, .5, .7), Vector((-.8, -.1, -.35))))
+r = random.Random(12)
+build("Roche0", shard(r, (0, 0, 0), (.75, .6), 1.15, (.25, .05, 0)) + shard(r, (.65, .15, -.1), (.5, .45), .7, (.3, .1, 0)))
+build("Roche1", shard(r, (0, 0, 0), (.6, .5), 1.7, (.18, 0, 0), .1) + shard(r, (-.6, .1, 0), (.5, .4), 1.05, (.12, .05, 0)) + shard(r, (.55, -.2, -.1), (.45, .4), .8, (.3, 0, 0)))
+build("Roche2", shard(r, (0, 0, 0), (1.05, .55), .75, (.35, .1, 0), .3, 6) + shard(r, (-.7, .3, 0), (.45, .45), .95, (.2, 0, 0)))
+build("Roche3", shard(r, (0, 0, 0), (.8, .5), 1.25, (.22, .05, 0), .2) + shard(r, (.75, 0, 0), (.5, .45), 1.55, (.25, 0, 0), .08) + shard(r, (-.75, -.1, -.1), (.55, .5), .65, (.2, .1, 0)) + shard(r, (.2, -.6, -.15), (.4, .35), .5, (.3, 0, 0)))
+# très loin : trois pans
+def far_tree(name, g, w, k):
+    r = random.Random(1); T = []; top = Vector((0, 0, 1))
+    for lo, hi, q in ((.08, .62, 1.0), (.42, 1.0, .66)):
+        R = [Vector((w * q * math.cos(a), w * q * math.sin(a), lo)) for a in (0.3, 2.4, 4.5)]; ap = Vector((0, 0, hi))
+        for i in range(3):
+            a, b = R[i], R[(i + 1) % 3]; ma, mb = ap.lerp(a, k), ap.lerp(b, k); T += [(ma, a, b, tint(g, r)), (ma, b, mb, tint(g, r)), (ap, ma, mb, SNOW)]
+    build(name, T)
+far_tree("Tres0", G1, .36, .52); far_tree("Tres1", G3, .30, .45); far_tree("Tres2", G2, .38, .60)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)
