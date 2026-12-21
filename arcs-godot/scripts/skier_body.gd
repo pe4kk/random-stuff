@@ -156,7 +156,7 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 	for i in 7:
 		if _knee(hl, ski_t[1], ankle_y, lt, ls, -lean * 0.5 + w).x - _knee(hr, ski_t[0], ankle_y, lt, ls, -lean * 0.5 - w).x > 0.19: break
 		w += 0.09
-	return w
+	return minf(w, 0.3)
 
 ## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, crash 0/1
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
@@ -172,7 +172,7 @@ func eye_position() -> Vector3:
 	return global_transform * (h + Vector3(0, 0.08, 0.06))
 
 func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, crash: float, air := 0.0) -> void:
-	var a := 0.42 + crouch * 0.6 + tuck * 0.45
+	var a := (0.42 + crouch * 0.6 + tuck * 0.45) * (1.0 - 0.38 * minf(1.0, absf(lean)))      # en virage, la jambe extérieure s'allonge
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
 	var ankle_y: float = dims.ankle + 0.075
@@ -196,6 +196,9 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var inner := maxf(0.0, -lean if s == 0 else lean)        # ski intérieur : un peu avancé, jambe moins repliée
 		# chaque ski pivote sur sa propre carre, au niveau de la neige
 		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, inner * 0.16))
+		if crash > 0.0:             # chute : chaque jambe part de son côté
+			var fl := sin(t * 7.0 + s * 2.1)
+			tr = Transform3D(tr.basis * _rx(fl * 0.55) * Basis(Vector3.UP, (0.5 if s == 0 else -0.6) + fl * 0.3), tr.origin + Vector3((s * 2 - 1) * 0.12, 0.18 + 0.12 * fl, 0.15 * fl))
 		ski_t.append(tr)
 		skis[s].transform = tr
 	var swing := sin(t * 5.0) * push

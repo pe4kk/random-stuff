@@ -242,7 +242,7 @@ func _environment() -> void:
 	env.tonemap_white = 6.0
 	env.ambient_light_energy = 0.74
 	env.ambient_light_sky_contribution = 0.6
-	env.ambient_light_color = Color(0.50, 0.68, 1.0)
+	env.ambient_light_color = Color(0.58, 0.70, 0.94)
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
 	env.adjustment_contrast = 1.05
@@ -325,7 +325,8 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
 			elif menu.page == "options": _menu("back")
-			elif menu.page == "pause": _menu("resume")
+			elif menu.page in ["pause", "run"]: _menu("resume")
+			elif menu.page == "result": _menu("leave")
 			elif not menu.visible: _open_pause()
 		if Input.is_action_just_pressed("map") and not menu.visible: _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not menu.visible: _restart()
@@ -538,7 +539,7 @@ func _inputs() -> void:
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
 	var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_A; InputMap.action_add_event("jump", b)
-	for e in [["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER]]:
+	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
 func _sync_view(u: float) -> void:
@@ -565,7 +566,7 @@ func _update_body(dt: float) -> void:
 		var tb := Vector3(wrapf(skier.tumble.x, -PI, PI), 0.0, wrapf(skier.tumble.z, -PI, PI)) * g
 		b = b * Basis.from_euler(tb); p.y += 0.45 * g * sin(minf(PI, tb.length()) * 0.5)
 	body.global_transform = Transform3D(b, p)
-	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.85 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (0.75 if skier.crash_t > 0.4 else 0.0)
+	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (0.75 if skier.crash_t > 0.4 else 0.0)
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (16.0 if skier.compress < -0.15 else 8.0))
 	body.pose(crouch, -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.5 else 0.0, _air)
 
@@ -643,7 +644,7 @@ func _make_spray() -> GPUParticles3D:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.045, -0.03, 0), Vector3(0.01, 0.055, 0), Vector3(0.05, -0.035, 0)])
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var sm := StandardMaterial3D.new(); sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.billboard_keep_scale = true
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = Color(0.93, 0.965, 1.0)
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = Color(1.5, 1.55, 1.62)
 	sm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; sm.distance_fade_min_distance = 1.1; sm.distance_fade_max_distance = 1.8
 	q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -764,7 +765,8 @@ func _open_pause() -> void:
 
 func _menu(id: String) -> void:
 	match id:
-		"resume": menu.close()
+		"resume": menu.close(); skier._need_release = true
+		"leave": menu.close(); slalom.stop(); skier._need_release = true; crowd.quiet = false; arch_root.visible = true
 		"free": menu.close(); slalom.stop(); _restart()
 		"slalom": menu.close(); _start_slalom()
 		"restart": menu.close(); _restart()
@@ -798,6 +800,8 @@ func _steer_axis(dt: float) -> float:
 
 func _toggle_map(on: bool) -> void:
 	map_view.visible = on
+	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
+	skier._need_release = true
 	if on:
 		map_view.center = Vector2(skier.pos.x, skier.pos.z)
 		map_view.mpp = 2.4
@@ -847,7 +851,7 @@ func _replace_here() -> void:
 ## arches d'arrivée au pied de Cachette et de la Mont-Blanc, avant le replat
 func _finish_lines() -> void:
 	arch_root = Node3D.new(); add_child(arch_root)
-	for nm in ["Cachette", "Mont-Blanc"]:
+	for nm in ["Mont-Blanc", "Cachette", "Arolles", "Combettes", "Route des Espagnols", "Arpette", "Muguet", "Clocheret", "Gollet", "Rouelles", "Malgovert", "Comborcière"]:
 		var pts := []
 		for p in features["pistes"]:
 			if p["name"] == nm and not p.get("area", false):
@@ -860,7 +864,18 @@ func _finish_lines() -> void:
 			k -= 1
 		var at := Vector2(pts[k][0], pts[k][1])
 		var d := (at - Vector2(pts[k - 1][0], pts[k - 1][1])).normalized()
-		arches.append([at, d, nm])
+		if not core.inside(at.x, at.y, 90.0) or arches.any(func(q): return at.distance_to(q[0]) < 160.0): continue      # deux pistes qui finissent au même endroit partagent l'arche
+		var wide := 14.0                       # demi-largeur réellement damée : on valide l'arrivée sur toute la piste
+		while wide < 80.0 and maxf(mask.piste(at.x - d.y * wide, at.y + d.x * wide), mask.piste(at.x + d.y * wide, at.y - d.x * wide)) > 0.4: wide += 4.0
+		arches.append([at, d, nm, wide + 12.0])
+		if args.has("arches"): print("ARCHE ", nm, " ", at, " ", d, " ±", wide)
+		var nets := []
+		for sd in [-1.0, 1.0]:                 # filets en entonnoir vers l'arche
+			for i in 4:
+				var u: Vector2 = Vector2(-d.y, d.x) * sd * (10.5 + i * 4.9) - d * (1.5 + i * 3.4)
+				var nq: Vector2 = at + u
+				nets.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + sd * 0.607), Vector3(nq.x, core.height(nq.x, nq.y), nq.y)), Color.WHITE])
+		station._many("Filet", nets, 900.0, arch_root)
 		var yaw := atan2(-d.x, -d.y); var y := core.height(at.x, at.y)
 		station._many("Arrivee", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, y - 0.15, at.y)), Color(1.0, 0.42, 0.02)]], 2000.0, arch_root)
 		var l := Label3D.new(); l.text = "ARRIVÉE"; l.font = font_bold; l.font_size = 96; l.pixel_size = 0.0062; l.outline_size = 0; l.modulate = Color(0.05, 0.08, 0.14)
@@ -875,7 +890,7 @@ func _track_run(dt: float) -> void:
 	if not run.on or run.dist < 500.0: return
 	for a in arches:
 		var q := Vector2(skier.pos.x, skier.pos.z) - (a[0] as Vector2)
-		if absf(q.dot(Vector2(-a[1].y, a[1].x))) < 24.0 and q.dot(a[1]) > 0.0 and q.dot(a[1]) < 15.0:
+		if skier.vel.x * a[1].x + skier.vel.z * a[1].y > 0.0 and absf(q.dot(Vector2(-a[1].y, a[1].x))) < a[3] and q.dot(a[1]) > 0.0 and q.dot(a[1]) < 15.0:
 			run.on = false; audio.play("medal", 0.6)
 			var rec := _records(str(home_spot[2]) + " > " + str(a[2]), run)
 			menu.open("run", {"records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
@@ -970,7 +985,7 @@ func _update_hud(dt: float) -> void:
 	if racing:
 		hud_time.text = GameMenu.fmt(slalom.total())
 		hud_info.text = "Porte %d / %d" % [mini(slalom.next, slalom.gates.size() - 1), slalom.gates.size() - 1] + ("" if slalom.best.is_empty() else "\nRecord " + GameMenu.fmt(slalom.best.time))
-		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)); _msg_t = 0.05
+		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)) + "\n" + slalom.goals(); _msg_t = 0.05
 		elif slalom.time < 0.8: hud_msg.text = "Partez !"; _msg_t = 0.05
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0

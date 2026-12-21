@@ -10,6 +10,7 @@ class M:
     def __init__(s): s.p = []
     def bm(s, bm, col, mt=Matrix()):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:], ngon_method='EAR_CLIP')      # profils concaves (arches) : découpe exacte
         for f in bm.faces:
             v = [mt @ x.co for x in f.verts]
             for i in range(1, len(v) - 1): s.p.append((v[0], v[i], v[i + 1], col))
@@ -88,7 +89,17 @@ m.poly(prof, -7, 9, KEY); m.poly([(-4.68, 5.0), (-4.18, 6.25), (-2.45, 7.28), (2
 m.poly([(-3.2, 4.3), (-3.4, 5.0), (-2.2, 6.2), (2.2, 6.2), (3.4, 5.0), (3.2, 4.3)], -7.05, -6.0, DARK)
 for y in (-3.5, 5.5): m.box((0, y, 2), (1.1, 1.3, 4.4), STEEL, bev=.12)
 for sx in (-1, 1): m.box((sx * 4.62, 1, 4.75), (.12, 14.5, .30), WHITE)
-m.rod((0, -2.2, 3.72), (0, -2.2, 4.05), 2.9, DARK, 18); m.done("Gare")
+# grande roue visible dessous, train de pneus, vitrage latéral, quai et portillons, poste de conduite
+m.rod((0, -2.2, 3.60), (0, -2.2, 3.95), 2.9, DARK, 20); m.rod((0, -2.2, 3.45), (0, -2.2, 3.62), 2.45, STEEL, 20); m.rod((0, -2.2, 3.2), (0, -2.2, 3.5), .55, (.85, .42, .03), 10)
+for a in range(6): m.box((1.35 * math.cos(a * math.pi / 3), -2.2 + 1.35 * math.sin(a * math.pi / 3), 3.42), (1.9, .16, .08), WHITE, (0, 0, a * math.pi / 3))
+for sx in (-1, 1):
+    for k in range(9): m.rod((sx * 2.86, -5.8 + k * 1.35, 3.62), (sx * 3.10, -5.8 + k * 1.35, 3.62), .24, DARK, 8)
+    for k in range(5): m.box((sx * 4.46, -4.9 + k * 2.9, 5.35), (.10, 2.3, .62), GLASS, (0, sx * -.33, 0))
+    m.box((sx * 4.4, 1, 4.02), (.5, 15.6, .10), WHITE)
+for k in range(4):
+    x = -4.6 - k * .62; m.rod((x, -5.6, -.2), (x, -5.6, 1.15), .055, STEEL, 6); m.box((x - .28, -5.6, .85), (.46, .05, .10), (.85, .42, .03))
+for sx in (-1, 1): m.rod((sx * 7.0, -8.5, .95), (sx * 7.0, -3.0, .95), .04, STEEL, 5); [m.rod((sx * 7.0, y, -.3), (sx * 7.0, y, .95), .04, STEEL, 5) for y in (-8.5, -5.75, -3.0)]
+m.box((0, 2.2, 1.55), (2.5, 3.0, 2.9), WHITE, bev=.08); m.box((0, 2.2, 1.95), (2.54, 2.5, 1.0), GLASS); m.box((0, 2.2, 1.95), (2.0, 3.04, 1.0), GLASS); m.box((0, 2.2, .35), (2.56, 3.06, .5), KEY); m.done("Gare")
 m = M(); m.box((0, 0, 1.45), (3.0, 3.4, 3.1), WOOD, bev=.06); m.box((0, -1.72, 1.75), (2.4, .06, 1.1), GLASS); m.box((-1.52, 0, 1.75), (.06, 2.4, 1.1), GLASS); m.box((1.52, 0, 1.75), (.06, 2.4, 1.1), GLASS)
 m.box((0, -.2, 3.12), (3.8, 4.4, .22), WOOD, (.08, 0, 0)); m.box((0, -.2, 3.36), (3.9, 4.5, .30), SNOW, (.08, 0, 0), .10); m.done("Cabane")
 # balisage : jalon de 2 m, bord droit avec haut orange ; disque de piste
@@ -106,7 +117,7 @@ def arch(name, w, col):
     m = M(); pr = [(-w / 2 - .55, 0), (-w / 2 - .45, 3.0), (-w / 2 + .6, 4.35), (w / 2 - .6, 4.35), (w / 2 + .45, 3.0), (w / 2 + .55, 0), (w / 2 - .35, 0), (w / 2 - .4, 2.75), (w / 2 - .95, 3.45), (-w / 2 + .95, 3.45), (-w / 2 + .4, 2.75), (-w / 2 + .35, 0)]
     m.poly(pr, -.45, .45, col); m.box((0, -.47, 3.9), (w - 1.6, .03, .62), WHITE); m.box((0, .47, 3.9), (w - 1.6, .03, .62), WHITE); m.done(name)
 arch("Depart", 7, BLUE); arch("Arrivee", 14, RED)
-m = M(); m.box((0, 0, .75), (6, .02, 1.25), (.75, .12, .04)); m.done("Filet")
+m = M(); [m.box((0, 0, z), (6, .025, .16), (.90, .16, .03)) for z in (.30, .62, .94, 1.26)]; [m.box((x, 0, .75), (.05, .02, 1.1), (.90, .16, .03)) for x in (-2, -1, 0, 1, 2)]; [m.rod((x, 0, -.3), (x, 0, 1.5), .035, (.02, .10, .45), 5) for x in (-3, 3)]; m.done("Filet")
 # skieurs rencontrés sur les pistes (4 tenues, pose de glisse)
 def rider(name, k, seed):
     r = random.Random(seed); m = M(); j = JACK[k]; p = DARK if k % 2 else tuple(c * .45 for c in JACK[(k + 2) % 8])

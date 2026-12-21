@@ -7,7 +7,7 @@ const SAVE := "user://slalom.json"
 const PENALTY := 2.0
 const MAX_MISSED := 3                   # au-delà, pas de médaille
 const WIDTH := 4.0                      # demi-largeur d'une porte
-const MEDALS := [["OR", 90.0], ["ARGENT", 97.0], ["BRONZE", 108.0]]
+const MEDALS := [["OR", 88.0], ["ARGENT", 94.0], ["BRONZE", 105.0]]
 var gates: Array = []                   # {c, d, col}
 var save := true                        # faux pendant les essais automatiques
 var state := "off"                      # off, count, run, done
@@ -31,7 +31,7 @@ var sounds: Array[String] = []         # bruitages à jouer (lus par main.gd)
 var bad := false                       # dernier message = faute
 var _t := 0.0
 var _count_i := 0
-const GAPS := [40.0, 42.0, 36.0, 34.0, 44.0, 40.0, 32.0, 32.0, 38.0, 45.0]      # rythme : serré, puis large
+const GAPS := [40.0, 42.0, 36.0, 34.0, 44.0, 40.0, 40.0, 34.0, 38.0, 45.0]      # rythme : serré, puis large
 
 func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> void:
 	var line := PackedVector2Array()
@@ -56,7 +56,7 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 		var c: Vector2 = at.call(s)
 		var d: Vector2 = dir.call(s)
 		var side := Vector2(-d.y, d.x)
-		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(7.0, 2.5 + k * 1.5) * (0.68 if k in [8, 28] else 1.0)      # les premières portes sont faciles
+		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(7.0, 2.5 + k * 1.5) * (0.5 if k == 8 else 0.68 if k == 28 else 1.0)      # les premières portes sont faciles
 		# recalé vers l'axe si la porte sort de la piste damée
 		for n in 6:
 			if minf(st.mask.piste(c.x + side.x * 5.0, c.y + side.y * 5.0), st.mask.piste(c.x - side.x * 5.0, c.y - side.y * 5.0)) > 0.6: break
@@ -97,6 +97,21 @@ func begin() -> void:
 
 func stop() -> void:
 	state = "off"; visible = false
+
+## rappel affiché pendant le compte à rebours
+func goals() -> String:
+	var t := ""
+	for m in MEDALS: t += "%s %s     " % [str(m[0]).capitalize(), GameMenu.fmt(m[1])]
+	var ref := best if best.has("time") else guide
+	return t.strip_edges() + ("" if ref.is_empty() else "\nLe fantôme bleu fait %s%s" % [GameMenu.fmt(ref.time), " (ton record)" if best.has("time") else ""])
+
+## prochaine médaille à viser
+static func next_goal(t: float, miss: int) -> String:
+	if miss > MAX_MISSED: return ""
+	var out := ""
+	for m in MEDALS:
+		if t > m[1]: out = "%s à %.1f s" % [str(m[0]).capitalize(), t - m[1]]
+	return out
 
 func total() -> float: return time + missed * PENALTY
 
@@ -161,4 +176,5 @@ func frame(dt: float) -> void:
 	if _ghost.visible:
 		var a: Array = g[i]; var b: Array = g[i + 1]; var u := fmod(time, 0.1) / 0.1
 		_ghost.position = Vector3(a[0], a[1], a[2]).lerp(Vector3(b[0], b[1], b[2]), u)
+		_ghost.set_instance_shader_parameter("fade", smoothstep(4.0, 8.0, _ghost.position.distance_to(Vector3(_prev.x, _ghost.position.y, _prev.y))))
 		_ghost.basis = Basis(Vector3.UP, lerp_angle(a[3], b[3], u)) * Basis(Vector3.BACK, lerpf(a[4], b[4], u) * 0.6)

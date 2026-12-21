@@ -189,6 +189,10 @@ func step(dt: float, inp: Dictionary) -> void:
 			var off := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
 			if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
 			tw = clampf(off, -4.0 * dt, 4.0 * dt)
+		if air_time > 0.3 and _ground_soon(0.45):         # réception proche : on finit la rotation dans l'axe
+			var o2 := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
+			if absf(o2) > PI / 2.0: o2 = wrapf(o2 - PI, -PI, PI)
+			tw = clampf(o2, -6.0 * dt, 6.0 * dt)
 		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true
 		yaw += tw; spin += tw
 		air_time += dt
@@ -251,6 +255,9 @@ func _lifts_off(sp: float) -> bool:
 		if h0 + vy * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
 	vel.y = vy
 	return true
+
+func _ground_soon(u: float) -> bool:
+	return pos.y + vel.y * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
 	vel += n * (3.0 + 3.4 * clampf(compress, 0.0, 1.0)); pos.y += 0.05; compress = 0.0

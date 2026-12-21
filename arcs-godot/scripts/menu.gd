@@ -11,6 +11,7 @@ var bold: Font
 var _box: VBoxContainer
 var _shade: ColorRect
 var _from := "home"
+var _opened := 0
 const OPTS := "user://options.json"
 
 func _init(font: Font, font_bold: Font) -> void:
@@ -40,13 +41,15 @@ func label(t: String, size: int, col := Color.WHITE, f: Font = null) -> Label:
 
 func button(t: String, id: String) -> Button:
 	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(520, 0)
-	b.pressed.connect(func(): action.emit(id)); _box.add_child(b); return b
+	b.pressed.connect(func():
+		if page in ["run", "result"] and Time.get_ticks_msec() - _opened < 700: return      # Espace sert aussi à sauter
+		action.emit(id)); _box.add_child(b); return b
 
 func close() -> void:
 	visible = false; page = ""
 
 func open(p: String, data := {}) -> void:
-	page = p; visible = true
+	page = p; visible = true; _opened = Time.get_ticks_msec()
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button
 	match p:
@@ -85,8 +88,10 @@ func open(p: String, data := {}) -> void:
 			if data.record: label("Nouveau record !" + ("" if data.old <= 0.0 else "  (%.2f s de mieux)" % (data.old - data.time)), 32, ACCENT)
 			else: label("Record : %s  (+%.2f s)" % [fmt(data.best), data.time - data.best], 30, Color(1, 1, 1, 0.8))
 			label("Portes manquées : %d" % data.missed if data.missed > 0 else "Aucune porte manquée", 28, Color(1, 1, 1, 0.8))
+			var goal := Slalom.next_goal(data.time, data.missed)
+			if goal != "": label(goal, 30, Color(1, 1, 1, 0.9))
 			if data.missed > Slalom.MAX_MISSED: label("Pas de médaille au-delà de %d portes manquées" % Slalom.MAX_MISSED, 26, Color(1, 1, 1, 0.65))
-			_gap(18); first = button("Recommencer", "restart"); button("Descente libre", "free"); button("Écran d'accueil", "home")
+			_gap(18); first = button("Recommencer", "restart"); button("Continuer à skier", "leave"); button("Descente libre", "free"); button("Écran d'accueil", "home")
 	if first: first.grab_focus.call_deferred()
 
 func _gap(h: int) -> void:

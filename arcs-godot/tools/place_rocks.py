@@ -36,4 +36,18 @@ for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
                 c = at(s) + w * sd * (off + rng.uniform(-.6, .6)) + t * rng.uniform(-5, 5) * (off != 21.5); j, i = int((c[1] + 2048) / 2), int((c[0] + 2048) / 2)
                 if m[j, i, 0] < 0.5 and grow(m[max(0, j - 6):j + 7, max(0, i - 6):i + 7, 3], 1).max() < 0.05: pts.append([c[0], c[1], rad * rng.uniform(.85, 1.15), rng.uniform(0, 6.28), rng.uniform(-.15, .15), rng.integers(0, 4)])
         if pts: out.append(np.array(pts))
+# trois passages étroits (~16 m) sur Belvédère, loin des tremplins
+kick = json.load(open(os.path.join(d, "kickers.json"))); narrow = 0
+for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
+    if p["area"] or p["name"] != "Belvédère": continue
+    q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
+    if len(q) < 2: continue
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)]); s = 160.0
+    while s < L[-1] - 80 and narrow < 5:
+        c = at(s); t = at(s + 12) - at(s - 12); t /= max(1e-6, np.linalg.norm(t)); w = np.array([-t[1], t[0]])
+        straight = np.dot((at(s + 30) - c) / 30, t) > .97 and np.dot((c - at(s - 30)) / 30, t) > .97
+        if straight and all((np.hypot(c[0] - k["x"], c[1] - k["z"]) > 45) for k in kick):
+            out.append(np.array([[*(c + w * sd * o + t * u), r, rng.uniform(0, 6.28), rng.uniform(-.1, .1), rng.integers(0, 4)] for sd in (-1, 1) for o, r, u in ((10.6, 3.5, 0), (15.5, 4.4, rng.uniform(-3, 3)), (12.5, 1.8, rng.uniform(4, 6)))])); narrow += 1; s += 300
+        else: s += 12
+print(narrow, "passages étroits")
 np.concatenate(out).astype(np.float32).tofile(os.path.join(d, "rocks.f32"))
