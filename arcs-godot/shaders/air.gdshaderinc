@@ -18,7 +18,7 @@ vec4 air(vec3 w, vec3 cam) {
 	vec4 o = vec4(air_color(dir, d), a);
 	// mer de nuages : le rayon avance dans un vrai relief de nuages, les dos cachent les creux
 	const float R = 120.0;
-	if (dir.y < -0.002 && w.y < g_cloud.w + R && cam.y > g_cloud.w + R) {
+	if (g_cloud_low.a > 0.01 && dir.y < -0.002 && w.y < g_cloud.w + R && cam.y > g_cloud.w + R) {
 		float t0 = (cam.y - g_cloud.w - R) / -dir.y, t1 = min(d, (cam.y - g_cloud.w + R) / -dir.y);
 		if (t0 > 900.0 && t1 > t0) {
 			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0, L = 900.0, l = 330.0;

@@ -53,6 +53,14 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 					bscore = score; best = id; bd = d; brad = rs[id]
 	return {"i": best, "d": bd, "rad": brad}
 
+## sapins dont le pied est à moins de r (large) d'un point
+func around(p: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in range(floori((p.x - r) / GCELL), floori((p.x + r) / GCELL) + 1):
+		for j in range(floori((p.y - r) / GCELL), floori((p.y + r) / GCELL) + 1):
+			if _grid.has(Vector2i(i, j)): out.append_array(_grid[Vector2i(i, j)])
+	return out
+
 ## change la famille d'arbres sans rien reconstruire (neuf modèles : trois niveaux de détail x trois espèces)
 func restyle(meshes: Array) -> void:
 	for e in _mms: e[0].mesh = meshes[e[1] * 3 + e[2]]

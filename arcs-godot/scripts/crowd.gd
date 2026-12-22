@@ -12,10 +12,13 @@ var quiet := false              # pendant le slalom : personne sur Cachette
 var _mine := []                 # [tronçon, distance] du joueur
 var _mine_t := 0.0
 var _me := Vector3.ZERO
+var _turn := 0
+var _trees := PackedInt32Array()   # sapins proches de la coupe en cours
+var station_: Station
 var _rng := RandomNumberGenerator.new()
 
 func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -> void:
-	hf = h; _rng.seed = 5
+	hf = h; _rng.seed = 5; station_ = station
 	for p in features["pistes"]:
 		if p.get("area", false): continue
 		var pts := PackedVector2Array()
@@ -25,13 +28,15 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 		if hf.height(pts[0].x, pts[0].y) < hf.height(pts[-1].x, pts[-1].y): pts.reverse()
 		var cum := PackedFloat32Array([0.0])
 		for i in range(1, pts.size()): cum.append(cum[i - 1] + pts[i].distance_to(pts[i - 1]))
-		if cum[-1] > 200.0: paths.append({"pts": pts, "cum": cum, "len": cum[-1], "name": String(p["name"]), "kind": _kind(p["diff"])})
+		var box := Rect2(pts[0], Vector2.ZERO)
+		for q in pts: box = box.expand(q)
+		if cum[-1] > 200.0: paths.append({"box": box.grow(36.0), "pts": pts, "cum": cum, "len": cum[-1], "name": String(p["name"]), "kind": _kind(p["diff"])})
 	for i in COUNT:
 		var mi := MeshInstance3D.new()
 		mi.mesh = station.kit["Skieur%d" % (i % 4)]; mi.material_override = station.mat; mi.visibility_range_end = 900.0
 		add_child(mi)
 		who.append({"n": mi, "path": -1, "s": 0.0, "v": 0.0, "amp": 0.0, "wl": 1.0, "off": 0.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fall": 0.0, "yaw": 0.0,
-			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "wait": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO})
+			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "wait": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO, "acc": 0.0, "glide": Vector3.ZERO})
 
 ## largeur libre à gauche et à droite de l'axe, tous les 4 m : les autres skieurs contournent sapins, rochers, murs et pylônes
 var forest: Forest
@@ -40,7 +45,7 @@ func _free(path: Dictionary, s: float) -> Vector2:
 	var k := int(s / 4.0)
 	if not path.has("lim"): path.lim = {}
 	if not path.lim.has(k):
-		var a := _at(path, k * 4.0); var side := Vector2(-a[1].y, a[1].x); var out := Vector2.ZERO
+		var a := _at(path, k * 4.0); _trees = forest.around(a[0], 14.5) if forest != null else PackedInt32Array(); var side := Vector2(-a[1].y, a[1].x); var out := Vector2.ZERO
 		for sg in 2:
 			var d := 0.0; var dir := -1.0 if sg == 0 else 1.0
 			while d < 12.0 and _clear(a[0] + side * dir * (d + 0.5)): d += 0.5
@@ -66,8 +71,12 @@ func _tight(p: Dictionary, i: float) -> Vector2:
 
 func _clear(q: Vector2) -> bool:
 	if forest == null: return true
-	var t := forest.nearest(q.x, q.y, 3.0); var y := hf.height(q.x, q.y)
-	return not (t.i >= 0 and t.d < t.rad + 0.7) and solids.rocks.probe(Vector3(q.x, y + 0.7, q.y), 0.7) == Vector3.ZERO and solids.wall(q, 0.8, y + 0.2, y + 1.7).is_empty()
+	for id in _trees:
+		var r := forest.rs[id] + 0.7
+		if absf(forest.xs[id] - q.x) < r and Vector2(forest.xs[id] - q.x, forest.zs[id] - q.y).length() < r: return false
+	if not solids.near(q.x, q.y) and not solids.boxes.has(Solids._k(q.x, q.y)): return station_.pylon(q, 0.8).is_empty()      # ni roche, ni mur, ni cabane dans ce carré : restent les pylônes
+	var y := hf.height(q.x, q.y)
+	return solids.rocks.probe(Vector3(q.x, y + 0.7, q.y), 0.7) == Vector3.ZERO and solids.wall(q, 0.8, y + 0.2, y + 1.7).is_empty()
 
 func _at(path: Dictionary, s: float) -> Array:
 	var i := clampi(path.cum.bsearch(s) - 1, 0, path.pts.size() - 2)
@@ -110,6 +119,7 @@ func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
 func _locate(me: Vector3) -> void:
 	_mine = []; var bd := 35.0; var q := Vector2(me.x, me.z)
 	for k in paths.size():
+		if not (paths[k].box as Rect2).has_point(q): continue
 		var pts: PackedVector2Array = paths[k].pts
 		for i in pts.size() - 1:
 			var c := Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
@@ -120,26 +130,36 @@ func update(dt: float, me: Vector3) -> void:
 	_me = me
 	_mine_t -= dt
 	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
-	for w in who:
-		w.wait -= dt
-		if (w.path < 0 and w.wait <= 0.0) or w.path >= 0 and (w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette")): _respawn(w, me, w.pos == Vector3.ZERO)
-		if w.path < 0: continue
-		w.cool = maxf(0.0, w.cool - dt)
-		if w.fall > 0.0: _tumble(w, dt); continue
-		var p: Dictionary = paths[w.path]
-		w.slow = minf(1.0, w.slow + dt / 2.5); w.sway = maxf(0.0, w.sway - dt); w.shift *= exp(-dt * 0.8)
-		w.s += w.v * dt * maxf(0.12, w.slow)
-		if w.s > p.len - 5.0: w.path = -1; continue
-		var a := _line(p, w); var q: Vector2 = a[0] + w.shift; var fwd: Vector2 = a[1]; var ph: float = a[2]
-		var mv: Vector2 = q - Vector2(w.pos.x, w.pos.z); var most: float = 1.8 * w.v * dt + 0.01      # il s'écarte d'un obstacle en glissant, sans à-coup
-		if dt > 0.0 and mv.length() > most and mv.length() < 4.0: var cut := mv * (1.0 - most / mv.length()); q -= cut; w.shift -= cut
-		w.vel = Vector3(fwd.x, 0, fwd.y) * w.v * w.slow; w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y)
-		var up := hf.normal(q.x, q.y, 1.5)
-		var f := Vector3(fwd.x, 0, fwd.y); f = (f - up * f.dot(up)).normalized()
-		var want := atan2(f.x, f.z)
-		w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
-		w.lean0 = sin(ph) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
-		_stand(w, up, w.lean0, 0.02)
+	# à plus de 45 m : calcul complet 60 fois par seconde (chacun son tour), simple glissade entre deux
+	_turn += 1; var every := clampi(int(0.0167 / dt + 0.1), 1, 8) if dt > 0.0 else 1
+	for i in who.size():
+		var w: Dictionary = who[i]
+		w.wait -= dt; w.acc += dt
+		if (_turn + i) % every != 0 and w.path >= 0 and w.fall <= 0.0 and w.pos.distance_squared_to(me) > 2025.0:
+			w.n.position += w.glide * dt; continue
+		var full: float = w.acc; var was: Vector3 = w.pos; w.acc = 0.0
+		_one(w, full, me)
+		w.glide = (w.pos - was) / full if full > 0.0 and w.path >= 0 and w.pos.distance_squared_to(was) < 4.0 else Vector3.ZERO
+
+func _one(w: Dictionary, dt: float, me: Vector3) -> void:
+	if (w.path < 0 and w.wait <= 0.0) or w.path >= 0 and (w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette")): _respawn(w, me, w.pos == Vector3.ZERO)
+	if w.path < 0: return
+	w.cool = maxf(0.0, w.cool - dt)
+	if w.fall > 0.0: _tumble(w, dt); return
+	var p: Dictionary = paths[w.path]
+	w.slow = minf(1.0, w.slow + dt / 2.5); w.sway = maxf(0.0, w.sway - dt); w.shift *= exp(-dt * 0.8)
+	w.s += w.v * dt * maxf(0.12, w.slow)
+	if w.s > p.len - 5.0: w.path = -1; return
+	var a := _line(p, w); var q: Vector2 = a[0] + w.shift; var fwd: Vector2 = a[1]; var ph: float = a[2]
+	var mv: Vector2 = q - Vector2(w.pos.x, w.pos.z); var most: float = 1.8 * w.v * dt + 0.01      # il s'écarte d'un obstacle en glissant, sans à-coup
+	if dt > 0.0 and mv.length() > most and mv.length() < 4.0: var cut := mv * (1.0 - most / mv.length()); q -= cut; w.shift -= cut
+	w.vel = Vector3(fwd.x, 0, fwd.y) * w.v * w.slow; w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y)
+	var up := hf.normal(q.x, q.y, 1.5)
+	var f := Vector3(fwd.x, 0, fwd.y); f = (f - up * f.dot(up)).normalized()
+	var want := atan2(f.x, f.z)
+	w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
+	w.lean0 = sin(ph) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
+	_stand(w, up, w.lean0, 0.02)
 
 ## chute sur le côté : il bascule autour de ses skis, glisse, s'arrête, puis se relève et rejoint sa trace
 func _tumble(w: Dictionary, dt: float) -> void:

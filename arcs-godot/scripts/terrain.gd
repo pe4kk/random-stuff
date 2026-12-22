@@ -42,7 +42,7 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				blocks.append([mi, r])
-		rings.append(blocks)
+		rings.append(blocks); _tiles.append({})
 		_last.append(Vector2(INF, INF))
 
 ## bloc de mailles unitaires
@@ -68,21 +68,34 @@ func _block(r: Rect2i) -> ArrayMesh:
 	_cache[r] = m
 	return m
 
-## boîte englobante d'un bloc : altitudes sondées sur 5 × 5 points, avec une marge selon la taille du bloc
-func _bounds(r: Rect2i, s: float, c: Vector2) -> AABB:
-	var lo := INF
-	var hi := -INF
-	var size := Vector2(r.size) * s
-	for j in 5:
-		for i in 5:
-			var p := c + Vector2(r.position) * s + size * Vector2(i, j) / 4.0
-			var h: float
-			if _h[0].inside(p.x, p.y, 38.0): h = _h[0].height(p.x, p.y)
-			elif _h[1].inside(p.x, p.y, 1000.0): h = _h[1].height(p.x, p.y)
-			else: h = _h[2].height(p.x, p.y)
+## altitudes extrêmes d'un carreau d'un demi-bloc (3 × 3 sondages), gardées en mémoire : se recentrer ne resonde que les carreaux nouveaux
+var _tiles: Array[Dictionary] = []
+func _tile(l: int, k: Vector2i, t: float) -> Vector2:
+	var d: Dictionary = _tiles[l]
+	var v = d.get(k)
+	if v != null: return v
+	var lo := INF; var hi := -INF
+	for j in 3:
+		for i in 3:
+			var x := (k.x + i * 0.5) * t; var z := (k.y + j * 0.5) * t; var h: float
+			if _h[0].inside(x, z, 38.0): h = _h[0].height(x, z)
+			elif _h[1].inside(x, z, 1000.0): h = _h[1].height(x, z)
+			else: h = _h[2].height(x, z)
 			lo = minf(lo, h); hi = maxf(hi, h)
-	var pad := minf(size.x * 0.22 + 4.0, 900.0)
-	return AABB(Vector3(r.position.x * s, lo - pad - (400.0 if s > 100.0 else 0.0), r.position.y * s), Vector3(size.x, hi - lo + 2.0 * pad + (400.0 if s > 100.0 else 0.0), size.y)).grow(s * 2.0)
+	if d.size() > 4000: d.clear()
+	d[k] = Vector2(lo, hi)
+	return d[k]
+
+## boîte englobante d'un bloc, avec une marge selon sa taille
+func _bounds(l: int, r: Rect2i, s: float, c: Vector2) -> AABB:
+	var lo := INF; var hi := -INF; var t := s * Q / 2.0
+	var x0 := c.x + r.position.x * s; var z0 := c.y + r.position.y * s; var size := Vector2(r.size) * s
+	for j in range(floori(z0 / t), ceili((z0 + size.y) / t)):
+		for i in range(floori(x0 / t), ceili((x0 + size.x) / t)):
+			var v := _tile(l, Vector2i(i, j), t)
+			lo = minf(lo, v.x); hi = maxf(hi, v.y)
+	var pad := minf(size.x * 0.22 + 4.0, 900.0); var deep := 400.0 if s > 100.0 else 0.0
+	return AABB(Vector3(r.position.x * s, lo - pad - deep, r.position.y * s), Vector3(size.x, hi - lo + 2.0 * pad + deep, size.y)).grow(s * 2.0)
 
 ## recentre les anneaux sur la caméra (alignés sur la maille double de chaque niveau)
 func update(cam: Vector3) -> void:
@@ -94,14 +107,14 @@ func update(cam: Vector3) -> void:
 		var snap := 2.0 * s
 		var c := Vector2(floorf(cam.x / snap + 0.5) * snap, floorf(cam.z / snap + 0.5) * snap)
 		var e := N * s * 0.5
-		var me := c != _last[l]
+		var me := c != _last[l]; var first := _last[l].x == INF
 		if me or moved:
 			for b in rings[l]:
 				var mi: MeshInstance3D = b[0]
 				if me:
 					mi.position = Vector3(c.x, 0.0, c.y)
-					mi.custom_aabb = _bounds(b[1], s, c)
-					mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
+					mi.custom_aabb = _bounds(l, b[1], s, c)
+					if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0))
 		_last[l] = c
 		moved = me

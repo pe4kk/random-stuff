@@ -8,10 +8,10 @@ const M := [
 	"haze": Color(0.53, 0.68, 0.90), "dens": 0.000085, "far": Color(0.66, 0.83, 0.98), "halo": 0.45, "glow": Color(1.0, 0.94, 0.82),
 	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.58, 0.71, 0.92), "snow_sun": Color(0.90, 0.93, 0.965), "snow_cool": Color(0.77, 0.875, 1.0),
 	"lo": Color(0.02, 0.03, 0.06), "hi": Color(1.0, 0.995, 0.975), "sat": 1.12},
-	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.88, 0.74), "power": 3.4, "amb": Color(0.46, 0.63, 0.98), "amb_e": 0.86, "expo": 0.76,
+	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.86, 0.68), "power": 3.9, "amb": Color(0.42, 0.62, 1.0), "amb_e": 0.80, "expo": 0.76,
 	"zenith": Color(0.13, 0.30, 0.64), "middle": Color(0.50, 0.63, 0.84), "streak": Color(1.0, 0.88, 0.78), "streaks": 0.75,
-	"haze": Color(0.56, 0.60, 0.83), "dens": 0.00010, "far": Color(0.95, 0.79, 0.76), "halo": 0.75, "glow": Color(1.0, 0.77, 0.60),
-	"cloud": Color(1.0, 0.95, 0.90), "cloud_low": Color(0.63, 0.65, 0.85), "snow_sun": Color(0.935, 0.92, 0.90), "snow_cool": Color(0.84, 0.885, 0.965),
+	"haze": Color(0.44, 0.55, 0.82), "dens": 0.00011, "far": Color(0.93, 0.76, 0.72), "halo": 0.75, "glow": Color(1.0, 0.77, 0.60),
+	"cloud": Color(1.0, 0.93, 0.88), "cloud_low": Color(0.55, 0.62, 0.86), "snow_sun": Color(0.955, 0.95, 0.94), "snow_cool": Color(0.86, 0.90, 0.965),
 	"lo": Color(0.025, 0.025, 0.065), "hi": Color(1.0, 0.985, 0.95), "sat": 1.12},
 	{"az": 262.0, "el": 8.0, "sun": Color(1.0, 0.77, 0.66), "power": 5.0, "amb": Color(0.44, 0.58, 0.95), "amb_e": 1.1, "expo": 0.70,
 	"zenith": Color(0.10, 0.16, 0.44), "middle": Color(0.42, 0.40, 0.70), "streak": Color(1.0, 0.56, 0.46), "streaks": 0.9,
@@ -34,7 +34,7 @@ static func apply(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	rs.global_shader_parameter_set("g_sun", d)
 	rs.global_shader_parameter_set("g_haze", _v(m.haze, m.dens)); rs.global_shader_parameter_set("g_far", _v(m.far, m.halo))
 	rs.global_shader_parameter_set("g_glow", _v3(m.glow))
-	rs.global_shader_parameter_set("g_cloud", _v(m.cloud, CLOUD_TOP)); rs.global_shader_parameter_set("g_cloud_low", _v(m.cloud_low, 0.96))
+	rs.global_shader_parameter_set("g_cloud", _v(m.cloud, CLOUD_TOP)); rs.global_shader_parameter_set("g_cloud_low", _v(m.cloud_low, 0.0))
 	rs.global_shader_parameter_set("g_mood", Vector3(i == 0, i == 1, i == 2))
 	sky.set_shader_parameter("zenith", _v3(m.zenith)); sky.set_shader_parameter("middle", _v3(m.middle)); sky.set_shader_parameter("streak", _v3(m.streak)); sky.set_shader_parameter("streaks", m.streaks)
 	sun.light_color = m.sun; sun.light_energy = m.power; sun.look_at_from_position(Vector3.ZERO, -d, Vector3.UP)

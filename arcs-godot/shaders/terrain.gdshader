@@ -32,6 +32,7 @@ varying vec3 v_world;
 varying float v_mog;     // champ de bosses à proximité
 varying float v_sunlit;
 varying float v_sheen;   // voile brillant face au soleil
+varying float v_spark;   // éclat ponctuel (SPECULAR_AMOUNT est la force de la lampe, pas celle du matériau)
 varying float v_soft;     // 1 = neige : lumière douce qui traverse un peu
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -100,7 +101,18 @@ void fragment() {
 	}
 	float id = in_core ? texture(core_tint, (p.xz + core_half) / (2.0 * core_half)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
 	float low = vnoise(p.xz / 240.0);
-	float slope = 1.0 - n.y; if (mog > 0.0) slope = min(slope, 0.2);      // une bosse n'est pas un rocher
+	vec3 n0 = n;
+	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
+	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
+	if (fac > 0.01) {
+		vec2 wq = (vec2(vnoise(p.xz / 38.0), vnoise(p.xz / 38.0 + 9.7)) - 0.5) * 14.0; const float FS = 8.0;
+		vec2 u = (p.xz + wq) / FS, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
+		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+		vec2 q0 = v0 * FS - wq, e1 = (o - 0.2113249) * FS, e2 = vec2(0.5773503) * FS;
+		float h0 = Hc(q0); vec3 t1 = vec3(e1.x, Hc(q0 + e1) - h0, e1.y), t2 = vec3(e2.x, Hc(q0 + e2) - h0, e2.y);
+		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y); n = normalize(mix(n, nf, 0.85 * fac));
+	}
+	float slope = 1.0 - n0.y; if (mog > 0.0) slope = min(slope, 0.2);      // une bosse n'est pas un rocher
 
 	// --- neige : une nuance par facette
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * id);
@@ -118,7 +130,11 @@ void fragment() {
 		vec2 fall = normalize(n.xz + vec2(1e-4));
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
 		float fw = fwidth(across);
-		float cord = cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.035, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
+		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
+		float te = 4.0 / (2.0 * core_half); vec2 gu = (p.xz + core_half) / (2.0 * core_half);
+		vec2 gd = vec2(texture(groom, gu + vec2(te, 0.0)).r - texture(groom, gu - vec2(te, 0.0)).r, texture(groom, gu + vec2(0.0, te)).r - texture(groom, gu - vec2(0.0, te)).r) / 8.0;
+		float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.5, g.g));
+		float cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.035, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw));
 		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
@@ -127,7 +143,7 @@ void fragment() {
 	} else {
 		// neige travaillée hors piste : petites vagues de vent, de près seulement
 		float k = 1.0 - smoothstep(10.0, 60.0, dist);
-		if (k > 0.0) { float w0 = vnoise(p.xz * vec2(0.9, 2.3)), w1 = vnoise(p.xz * vec2(0.9, 2.3) + vec2(0.35, 0.0)); nw = normalize(n + vec3((w0 - w1) * 0.35 * k, 0.0, 0.0)); }
+		if (k > 0.0) { float w0 = vnoise(p.xz * vec2(0.9, 2.3)), w1 = vnoise(p.xz * vec2(0.9, 2.3) + vec2(0.35, 0.0)); nw = normalize(n + vec3((w0 - w1) * 0.16 * k, 0.0, 0.0)); }
 	}
 	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
 	if (in_core && m.r > 0.02 && m.r < 0.98 && dist < 400.0) {
@@ -145,7 +161,7 @@ void fragment() {
 	vec3 rc = mix(rock_dark, rock_light, id);
 	float strata = fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3);
 	rc *= 0.90 + 0.16 * step(0.42, strata);
-	if (near_cliff) rc = rock_dark * 0.6;
+	if (near_cliff || abs(m8 - core_half) < 60.0) rock = 0.0;
 	alb = mix(alb, rc, rock);
 	nw = mix(nw, n, rock);
 	// --- forêts lointaines et fond de vallée
@@ -165,7 +181,7 @@ void fragment() {
 
 	ALBEDO = alb;
 	ROUGHNESS = mix(rough, 0.95, max(rock, ground));
-	SPECULAR = 0.3;
+	SPECULAR = 0.06;
 	// ombre portée des montagnes
 	vec3 vis = in_core ? texture(sun_core, (p.xz + core_half) / (2.0 * core_half)).rgb : (in_mid ? texture(sun_mid, (p.xz + mid_half) / (2.0 * mid_half)).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb);
 	v_sunlit = smoothstep(0.15, 0.85, dot(vis, g_mood)); v_soft = (1.0 - rock) * (1.0 - ground);
@@ -173,13 +189,14 @@ void fragment() {
 	v_sunlit *= 1.0 - 0.62 * bshade * mk; v_sheen = v_soft * (1.0 - 0.85 * mk);      // le flanc est vraiment à l'ombre, sans voile brillant
 	FOG = air(p, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	v_spark = 0.0;
 	// scintillement discret au soleil, de près
 	if (dist < 22.0 && rock < 0.5) {
 		vec2 gp = p.xz * 7.0; vec2 cell = floor(gp); float h = hash12(cell);
 		vec3 v = normalize(CAMERA_POSITION_WORLD - p);
 		float tw = fract(h * 91.7 + dot(v, vec3(13.1, 7.7, 19.3)) * 3.0);
 		float sp = step(0.990, tw) * (1.0 - smoothstep(0.03, 0.13, length(fract(gp) - 0.5))) * (1.0 - smoothstep(5.0, 20.0, dist));
-		SPECULAR = mix(0.3, 1.0, sp); ALBEDO = mix(alb, vec3(1.0), sp * 0.8);        // éteint tout seul à l'ombre
+		SPECULAR = mix(0.06, 1.0, sp); ALBEDO = mix(alb, vec3(1.0), sp * 0.8); v_spark = sp;        // éteint tout seul à l'ombre
 	}
 }
 
@@ -192,5 +209,5 @@ void light() {
 	vec3 l = LIGHT_COLOR * ATTENUATION * v_sunlit;
 	DIFFUSE_LIGHT += l * k * warm / PI;
 	float nh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0);
-	SPECULAR_LIGHT += l * k * (pow(nh, 24.0) * (0.10 - 0.05 * g_mood.x) * v_sheen + pow(nh, 200.0) * SPECULAR_AMOUNT * step(0.9, SPECULAR_AMOUNT));
+	SPECULAR_LIGHT += l * k * (pow(nh, 24.0) * (0.06 - 0.02 * g_mood.x) * v_sheen + pow(nh, 200.0) * v_spark);
 }

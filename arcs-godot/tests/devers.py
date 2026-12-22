@@ -12,7 +12,8 @@ for p in json.load(open('data/features.json'))['pistes']:
     if len(c)<4: continue
     t=np.gradient(c,axis=0); t/=np.linalg.norm(t,axis=1)[:,None]; n=np.stack([-t[:,1],t[:,0]],1)
     f=lambda a:H(*(c+n*a).T)
-    dev=np.degrees(np.arctan((f(12)-f(-12))/24)); al=np.degrees(np.arctan(np.abs(np.gradient(f(0),10))))
+    r=5 if str(p['name'] or '').startswith(('Route','Accès','Ski tranquille','Courbaton','Tommelet','Chemin')) else 12      # chemins étroits : mesurés sur leur largeur
+    dev=np.degrees(np.arctan((f(r)-f(-r))/(2*r))); al=np.degrees(np.arctan(np.abs(np.gradient(f(0),10))))
     out=[np.degrees(np.arctan((f(sg*45)-f(sg*28))/17))*sg for sg in(-1,1)]
     P.setdefault((p['name'],p['diff']),[]).append((np.abs(dev),al,np.abs(out[0]-dev),np.abs(out[1]-dev)))
 print("piste | dévers médian, 90% | pente | écart de pente bord")

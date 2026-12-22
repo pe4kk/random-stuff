@@ -261,7 +261,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			var off := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
 			if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
 			tw = clampf(off, -4.0 * dt, 4.0 * dt)
-		if air_time > 0.3 and _ground_soon(0.45):         # réception proche : on finit la rotation dans l'axe
+		if air_time > 0.3 and (absf(steer) < 0.12 or air_time < 0.7) and _ground_soon(0.45):         # réception proche : on finit la rotation dans l'axe ; sur un vrai saut, il faut lâcher la flèche à temps
 			var o2 := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
 			if absf(o2) > PI / 2.0: o2 = wrapf(o2 - PI, -PI, PI)
 			tw = clampf(o2, -6.0 * dt, 6.0 * dt)

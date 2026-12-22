@@ -283,7 +283,7 @@ func _environment() -> void:
 	sun.directional_shadow_max_distance = 600.0
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_split_1 = 0.035; sun.directional_shadow_split_2 = 0.12; sun.directional_shadow_split_3 = 0.40
-	sun.shadow_blur = 0.6; sun.shadow_normal_bias = 1.0; sun.shadow_bias = 0.03; sun.light_angular_distance = 0.0      # ombres nettes, collées aux skis
+	sun.shadow_blur = 0.6; sun.shadow_normal_bias = 2.5; sun.shadow_bias = 0.03; sun.light_angular_distance = 0.0      # ombres nettes, collées aux skis
 	add_child(sun)
 
 ## sapins et rochers à facettes (models/nature.glb)
@@ -495,6 +495,27 @@ func _find_spawn() -> void:
 
 ## point de départ sur la piste la plus proche d'un sommet, tourné vers l'aval : [position, cap]
 func _start_near(top: Vector2, prefer := "") -> Array:
+	# point dégagé d'une piste, à l'écart de la gare et du bord, d'où ça descend vraiment
+	var bst := []; var bs := 1e9
+	for p in features["pistes"]:
+		if p.get("area", false): continue
+		var pts: Array = p["pts"]
+		for k in pts.size() - 1:
+			var a := Vector2(pts[k][0], pts[k][1]); var b := Vector2(pts[k + 1][0], pts[k + 1][1]); var ln := a.distance_to(b)
+			if ln < 0.5 or minf(a.distance_to(top), b.distance_to(top)) > 200.0 + ln: continue
+			var s := 0.0
+			while s < ln:
+				var c := a.lerp(b, s / ln); s += 5.0
+				var dt := c.distance_to(top)
+				if dt > 180.0 or not core.inside(c.x, c.y, 130.0) or mask.piste(c.x, c.y) < 0.8 or forest.nearest(c.x, c.y, 5.0).d < 4.0 or not station.hit(c, 5.0, core.height(c.x, c.y) + 1.0).is_empty(): continue
+				var d := (b - a) / ln
+				if core.height(a.x, a.y) < core.height(b.x, b.y): d = -d
+				var drop := core.height(c.x, c.y) - core.height(c.x + d.x * 30.0, c.y + d.y * 30.0)
+				var back := c - d * 7.0
+				if drop < 2.0 or not station.hit(back, 2.0, core.height(back.x, back.y) + 3.0).is_empty(): continue
+				var sc := dt - (60.0 if p["name"] == prefer else 0.0) + maxf(0.0, 35.0 - dt) * 3.0
+				if sc < bs: bs = sc; bst = [Vector3(c.x, 0, c.y), atan2(d.x, d.y)]
+	if not bst.is_empty(): return bst
 	var best := []
 	var bd := 140.0
 	for p in features["pistes"]:
@@ -925,6 +946,8 @@ var _first_run := true
 ## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
 func _steer_axis(dt: float) -> float:
 	var want := Input.get_axis("left", "right")
+	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
+	want *= lerpf(1.0, 0.7, smoothstep(11.0, 15.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
 	var sens := float(menu.opts.sens)
 	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
 	_steer = move_toward(_steer, want, rate * dt)
@@ -953,6 +976,7 @@ func _restart() -> void:
 func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
 	skier.place(p.x, p.z, yaw)
+	if slalom.state == "off": skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
 	_snap_view(); tracks.reset()
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
 	arch_root.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
@@ -1150,8 +1174,8 @@ func _update_hud(dt: float) -> void:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
 	hud_msg.visible = hud_msg.text != ""; hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
-	mini_map.center = Vector2(skier.pos.x, skier.pos.z)
-	mini_map.player = skier.pos; mini_map.player_yaw = skier.yaw
-	mini_map.queue_redraw()
+	var at := Vector2(skier.pos.x, skier.pos.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
+	if at.distance_squared_to(mini_map.center) > 0.5 or absf(angle_difference(skier.yaw, mini_map.player_yaw)) > 0.02:
+		mini_map.center = at; mini_map.player = skier.pos; mini_map.player_yaw = skier.yaw; mini_map.queue_redraw()
 	if map_view.visible:
 		map_view.player = skier.pos; map_view.player_yaw = skier.yaw

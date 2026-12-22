@@ -29,6 +29,15 @@ class M:
     def ball(s, c, r, col, sub=1, sc=(1, 1, 1)):
         bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
         return s.bm(bm, col, Matrix.Translation(c) @ Matrix.Diagonal((*sc, 1)))
+    def limb(s, rings, col, n=7, side=Vector((1, 0, 0)), turn=0.0):
+        """membre d'un seul tenant : (centre, demi-largeur, demi-épaisseur) d'un bout à l'autre"""
+        bm = bmesh.new(); R = []; P = [Vector(r[0]) for r in rings]
+        for i, (c, a, b) in enumerate(rings):
+            t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); u = (side - t * side.dot(t)).normalized(); w = t.cross(u)
+            R.append([bm.verts.new(P[i] + u * math.cos(turn + k / n * math.tau) * a + w * math.sin(turn + k / n * math.tau) * b) for k in range(n)])
+        for A, B in zip(R, R[1:]):
+            for k in range(n): bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k]))
+        bm.faces.new(R[0]); bm.faces.new(R[-1]); return s.bm(bm, col)
     def poly(s, pts, y0, y1, col):
         """profil dans le plan XZ extrudé selon Y"""
         bm = bmesh.new(); vs = [bm.verts.new((x, y0, z)) for x, z in pts]; f = bm.faces.new(vs)
@@ -120,18 +129,24 @@ arch("Depart", 7, BLUE); arch("Arrivee", 14, RED)
 m = M(); [m.box((0, 0, z), (6, .025, .16), (.90, .16, .03)) for z in (.30, .62, .94, 1.26)]; [m.box((x, 0, .75), (.05, .02, 1.1), (.90, .16, .03)) for x in (-2, -1, 0, 1, 2)]; [m.rod((x, 0, -.3), (x, 0, 1.5), .035, (.02, .10, .45), 5) for x in (-3, 3)]; m.done("Filet")
 # skieurs rencontrés sur les pistes (4 tenues, pose de glisse)
 def rider(name, k, seed):
-    r = random.Random(seed); m = M(); j = JACK[k]; p = DARK if k % 2 else tuple(c * .45 for c in JACK[(k + 2) % 8])
+    m = M(); j = JACK[k]; p = DARK if k % 2 else tuple(c * .45 for c in JACK[(k + 2) % 8]); sk = JACK[(k + 1) % 8]
     for s in (-1, 1):
-        m.box((s * .13, 0, .02), (.09, 1.68, .025), JACK[(k + 1) % 8]); m.box((s * .13, -.84, .06), (.085, .16, .02), JACK[(k + 1) % 8], (-.5, 0, 0)); m.box((s * .13, .02, .12), (.12, .32, .18), DARK, bev=.03); m.box((s * .13, .02, .30), (.14, .17, .26), DARK, (.2, 0, 0), .03)
-        m.box((s * .13, -.06, .52), (.15, .17, .40), p, (.35, 0, 0), .03); m.box((s * .11, .03, .84), (.17, .20, .42), p, (-.45, 0, 0), .03)
-        m.box((s * .28, -.02, 1.27), (.13, .15, .36), j, (.5, s * -.35, 0), .03); m.box((s * .36, -.26, 1.12), (.11, .34, .12), j, (-.1, 0, s * .1), .03); m.ball((s * .37, -.45, 1.12), .07, DARK); m.rod((s * .37, -.45, 1.2), (s * .44, .15, .15), .011, STEEL, 5)
-    m.box((0, .04, 1.05), (.36, .27, .22), p, (0, 0, 0), .05); m.box((0, -.04, 1.33), (.44, .28, .52), j, (.32, 0, 0), .07, .86)
-    h = JACK[(k * 3 + 1) % 8]; m.ball((0, -.14, 1.76), .145, h, 2, (1, 1.12, 1)); m.box((0, -.275, 1.745), (.20, .07, .085), (.9, .35, .05), bev=.02); m.box((0, -.21, 1.64), (.15, .13, .11), DARK, bev=.03); m.done(name)
+        m.box((s * .13, 0, .02), (.09, 1.68, .025), sk); m.box((s * .13, -.84, .06), (.085, .16, .02), sk, (-.5, 0, 0)); m.box((s * .13, .0, .10), (.105, .30, .13), DARK, bev=.025, top=.85)
+        m.limb([((s * .13, .035, .10), .058, .075), ((s * .13, -.01, .38), .066, .082)], DARK)                                                   # tige de la chaussure
+        m.limb([((s * .13, -.005, .33), .074, .088), ((s * .135, -.10, .57), .072, .080), ((s * .125, -.04, .76), .090, .100), ((s * .085, .07, .97), .100, .120)], p)      # jambe pliée d'une pièce
+        m.limb([((s * .165, -.09, 1.50), .062, .068), ((s * .255, -.05, 1.38), .064, .068), ((s * .325, -.06, 1.17), .052, .056), ((s * .355, -.24, 1.12), .046, .048), ((s * .37, -.40, 1.12), .040, .042)], j)
+        m.limb([((s * .368, -.36, 1.12), .046, .048), ((s * .372, -.44, 1.12), .050, .052), ((s * .372, -.50, 1.115), .036, .040)], DARK); m.rod((s * .37, -.45, 1.2), (s * .44, .15, .15), .011, STEEL, 5); m.rod((s * .437, .12, .20), (s * .438, .13, .185), .04, DARK, 6)
+    m.limb([((0, .07, .93), .150, .110), ((0, .06, 1.04), .180, .135)], p, 8, turn=.39)
+    m.limb([((0, .065, .99), .195, .148), ((0, .03, 1.14), .178, .135), ((0, -.03, 1.32), .205, .150), ((0, -.075, 1.47), .200, .135), ((0, -.10, 1.55), .115, .095), ((0, -.115, 1.61), .070, .072)], j, 8, turn=.39)      # buste : bassin, taille, épaules, col
+    h = JACK[(k * 3 + 1) % 8]; m.ball((0, -.14, 1.75), .138, h, 2, (.94, 1.10, 1)); m.box((0, -.262, 1.735), (.185, .06, .08), (.9, .35, .05), bev=.02); m.box((0, -.205, 1.64), (.13, .12, .10), DARK, bev=.03); m.done(name)
 for i in range(4): rider("Skieur%d" % i, [1, 2, 3, 5][i], i)
 # main gantée, manchette et bâton pour la vue à la première personne (origine : le poing ; avant = -Y)
 for nm, s in (("MainG", -1), ("MainD", 1)):
-    m = M(); g = (.05, .052, .065); m.box((0, -.008, 0), (.098, .118, .108), g, (.1, 0, 0), .036, .92); m.box((s * -.046, -.022, .036), (.042, .080, .042), g, (.2, 0, s * .3), .018)
-    m.box((s * .008, .085, -.012), (.094, .085, .098), (.09, .092, .105), (.12, 0, 0), .026); m.box((s * .030, .25, -.045), (.118, .27, .122), (.36, .022, .032), (.18, 0, s * -.12), .042); m.box((s * .080, .50, -.13), (.142, .32, .146), (.30, .018, .026), (.30, 0, s * -.18), .048)
-    m.rod((0, -.012, -.02), (0, -.035, .115), .017, DARK, 7, .021); m.rod((0, -.012, -.05), (0, .30, -1.02), .009, (.62, .06, .07), 6, .007); m.rod((0, .285, -.97), (0, .29, -.985), .045, DARK, 7); m.done(nm)
+    m = M(); g = (.05, .052, .065); m.box((0, .008, 0), (.076, .070, .104), g, (.1, 0, 0), .020, .94)      # paume, quatre doigts repliés sur la poignée, pouce par-dessus
+    for i in range(4): m.box((s * -.002, -.040 - .003 * (i == 1), .036 - .0245 * i), (.080 - .006 * (i == 3), .046, .0225), (.062, .064, .080), (.1, 0, s * .05), .008)
+    m.box((s * -.030, -.036, .056), (.032, .072, .026), g, (.05, 0, s * .45), .010)
+    m.limb([((0, .020, -.004), .036, .046), ((s * .004, .065, -.012), .036, .042), ((s * .010, .105, -.018), .050, .054), ((s * .014, .140, -.024), .053, .057)], (.09, .092, .105), 8, Vector((1, 0, 0)))      # poignet et manchette
+    m.limb([((s * .012, .125, -.022), .046, .050), ((s * .022, .20, -.036), .056, .060), ((s * .045, .36, -.075), .064, .068), ((s * .085, .56, -.145), .074, .078), ((s * .11, .70, -.20), .078, .082)], (.36, .022, .032), 9)      # manche d'une seule pièce
+    m.rod((0, -.014, -.06), (0, -.030, .066), .016, DARK, 7, .017); m.rod((0, -.030, .064), (0, -.032, .076), .023, (.62, .06, .07), 8, .019); m.rod((0, -.012, -.05), (0, .30, -1.02), .009, (.62, .06, .07), 6, .007); m.rod((0, .285, -.97), (0, .29, -.985), .045, DARK, 7); m.done(nm)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)

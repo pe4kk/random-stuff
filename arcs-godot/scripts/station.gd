@@ -22,7 +22,6 @@ var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var _t := 0.0
-var _frame := 0
 
 func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font, so: Solids) -> void:
 	solids = so; solids.station = self; props = Props.new(); props.station = self
@@ -185,30 +184,32 @@ func _lift(l: Dictionary) -> void:
 		mms.append(mi.multimesh)
 		var bb := AABB(path[0], Vector3.ZERO)
 		for q in path: bb = bb.expand(q)
-		mi.custom_aabb = bb.grow(5.0)
+		mi.custom_aabb = bb.grow(5.0); mi.multimesh.custom_aabb = mi.custom_aabb
 		mi.visibility_range_end = 0.0
 	var box := AABB(path[0], Vector3.ZERO)
 	for q in path: box = box.expand(q)
-	lines.append({"path": path, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "half": cum[up.size() - 1], "t": -1.0})
+	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
+	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "half": cum[up.size() - 1], "t": -1.0})
 
 func update(dt: float, cam: Vector3) -> void:
-	_t += dt; _frame += 1
-	var li := 0
+	_t += dt
 	lift_near = 1e9
 	for l in lines:
-		li += 1
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
 		var dc := near.distance_to(cam)
 		var vis := dc < 1300.0
 		if dc < 90.0:
 			for q in l.knots: lift_near = minf(lift_near, cam.distance_to(q))
 		if not vis:
-			for m in l.mms: m.visible_instance_count = 0
-		# au loin, on ne déplace les sièges qu'une image sur trois
-		if not vis or (dc > 260.0 and (_frame + li) % 3 != 0 and l.t >= 0.0): continue
+			for m in l.mms:
+				if m.visible_instance_count != 0: m.visible_instance_count = 0
+			l.t = -1.0
+		# au loin, on ne déplace les sièges que lorsqu'ils ont avancé de près d'un pixel
+		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013): continue
 		l.t = _t
 		var path: PackedVector3Array = l.path
-		var cum: PackedFloat32Array = l.cum
+		var cum: PackedFloat32Array = l.cum; var turn: Array[Basis] = l.turn
 		var step: float = l.len / l.n
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
@@ -219,8 +220,7 @@ func update(dt: float, cam: Vector3) -> void:
 				k += 1
 				if k >= cum.size() - 1: k = 0
 			var p := path[k].lerp(path[k + 1], (s - cum[k]) / maxf(0.001, cum[k + 1] - cum[k]))
-			var d := path[k + 1] - path[k]
-			var tr := Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), p)
+			var tr := Transform3D(turn[k], p)
 			var v := 0
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
@@ -397,6 +397,9 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 			if list.any(func(h2): return h2 != house and Geometry2D.is_point_in_polygon(out, h2.poly)): continue
 			bd = d; best = [out, n, "Bâtiment !"]
 		return best if not best.is_empty() else any
+	return pylon(p, r)
+
+func pylon(p: Vector2, r: float) -> Array:
 	var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 	for i in range(-1, 2):
 		for j in range(-1, 2):
