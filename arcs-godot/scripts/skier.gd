@@ -57,6 +57,22 @@ var shaken := -1                # dernier sapin secoué
 var over := 0.0               # braquage forcé trop longtemps à haute vitesse : la carre dérape
 var takeoff := Vector3.ZERO
 var spin := 0.0
+# --- figures : rotation (←→), salto (↑ avant, ↓ arrière, appuyés une fois en l'air), grab (Espace en l'air)
+var flip := 0.0                # angle du salto (rad), + vers l'avant ; 0 debout
+var flip_way := 0
+var eta := 0.0                 # temps restant avant le sol
+var big := false               # saut assez long pour une figure
+var meant := false             # rotation voulue
+var spin_v := 0.0              # vitesse de rotation (rad/s)
+var grab := 0.0                # 0..1, main sur le ski
+var grab_kind := 0             # 0 safety, 1 mute, 2 tail, 3 truck driver
+var grabs := {}                # grabs tenus pendant ce saut : numéro -> secondes
+var _flips := 0.0              # total de salto du saut (rad)
+var _hold_flip := 0.0
+var _fresh := {}               # touches relâchées depuis le décollage
+var _grab_n := 0
+var _hang := 0.0               # secoué par les bosses
+var _shakes := 0
 var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
 var _popped := false
@@ -84,6 +100,13 @@ func _n() -> Vector3:
 	if mogul <= 0.02: return hf.normal(pos.x, pos.z)
 	return hf.base_normal(pos.x, pos.z).lerp(hf.normal(pos.x, pos.z, 0.9), 1.0 - 0.6 * mogul).normalized()      # les jambes avalent une partie de la bosse
 
+## rotation du salto : autour d'un axe horizontal en travers du vol
+func _flip_basis(a := flip) -> Basis:
+	if absf(a) < 0.001: return Basis()
+	var h := Vector3(vel.x, 0, vel.z)
+	if h.length() < 0.5: h = Vector3(sin(yaw), 0, cos(yaw))
+	return Basis(Vector3.UP.cross(h.normalized()), a)
+
 func speed() -> float:
 	return vel.length()
 
@@ -97,6 +120,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
+	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
@@ -105,8 +129,9 @@ func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.
 	if v == Vector3.INF: v = vel
 	crash_t = RISE; crash_msg = msg; wobble = 0.0; rising = false; _skip = false
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
+	var turn := _flip_basis(); var c := normal * 0.95
 	force = clampf((v.length() + high.length() + low.length()) / 22.0, 0.25, 1.0)
-	doll = Ragdoll.new(hf, pos, Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * 0.8), v)
+	doll = Ragdoll.new(hf, pos + c - turn * c, turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * 0.8), v); flip = 0.0; flip_way = 0; grab = 0.0
 	doll.push(high, low)
 	if v.length() > 13.0: doll.release()              # au-dessus de 47 km/h, les fixations lâchent
 	events.append("crash")
@@ -167,6 +192,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	if grounded:
 		var n := _n()
 		normal = n
+		flip = 0.0; flip_way = 0; spin_v = 0.0; grab = maxf(0.0, grab - dt * 6.0)
 		var d := Vector3(sin(yaw), 0, cos(yaw))
 		d = (d - n * d.dot(n)).normalized()
 		var l := n.cross(d)                                # gauche
@@ -256,16 +282,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel.y -= G * dt
 		var cda := 0.5 - 0.25 * tuck
 		vel *= 1.0 - (0.5 * 1.2 * cda / 80.0) * sp * dt
-		var tw := -steer * minf(4.4, 1.8 + 4.0 * air_time) * dt
-		if absf(steer) < 0.12:         # mains libres : les skis reviennent dans l'axe du vol (en avant ou en arrière)
-			var off := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
-			if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
-			tw = clampf(off, -4.0 * dt, 4.0 * dt)
-		if air_time > 0.3 and (absf(steer) < 0.12 or air_time < 0.7) and _ground_soon(0.45):         # réception proche : on finit la rotation dans l'axe ; sur un vrai saut, il faut lâcher la flèche à temps
-			var o2 := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
-			if absf(o2) > PI / 2.0: o2 = wrapf(o2 - PI, -PI, PI)
-			tw = clampf(o2, -6.0 * dt, 6.0 * dt)
-		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true
+		_tricks(dt, inp, steer)
+		var tw := _spin(dt, steer)
+		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true; eta = _air_left(); big = big or eta > 0.85
 		yaw += tw; spin += tw
 		air_time += dt
 		pos += vel * dt
@@ -284,14 +303,19 @@ func step(dt: float, inp: Dictionary) -> void:
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
-			if impact > (10.0 if hard else 15.0) or (hs > 9.0 and align < 0.35 and air_time > 1.0):
+			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
+			if inp.jump: _need_release = true                           # grab encore tenu : pas de saut préparé en se posant
+			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
+			if absf(flip) > PI: _flips += TAU * signf(flip)
+			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
+			if impact > (10.0 if hard else 15.0) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
 				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
 				if clean: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
 				if air_time > 0.7:
-					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean}
+					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
 					events.append("jumped")
 				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
@@ -319,6 +343,14 @@ func step(dt: float, inp: Dictionary) -> void:
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
 	compress += (0.0 - compress) * minf(1.0, dt * 4.0)
+	# foncer tout droit dans les bosses secoue de plus en plus ; tourner ou freiner remet d'aplomb
+	var sh := speed()
+	if mogul > 0.3 and sh > 14.0: _hang += dt * smoothstep(14.0, 21.0, sh) * (1.0 - 0.85 * clampf(absf(steer) * 1.6 + brake, 0.0, 1.0))
+	_hang = maxf(0.0, _hang - dt * (0.9 if mogul < 0.3 or sh < 13.0 else (0.5 * clampf(absf(steer) * 1.6 + brake, 0.0, 1.0))))
+	if _hang <= 0.0: _shakes = 0
+	if _hang > 1.3 and grounded and crash_t <= 0.0:
+		_shakes += 1; _hang = 0.55; vel *= 0.93; _stagger(0.45 + 0.15 * _shakes)
+		if _shakes >= 4 and sh > 18.0 and safe <= 0.0: _shakes = 0; _hang = 0.0; _crash("Secoué par les bosses !", vel, normal * 0.6 + vel * 0.06)
 
 ## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
 func _lifts_off(sp: float) -> bool:
@@ -345,6 +377,87 @@ func _pop(n: Vector3) -> void:
 
 func _take_off() -> void:
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
+	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; eta = _air_left(); big = eta > 0.85
+
+## temps avant de toucher la neige, sur la trajectoire actuelle
+func _air_left() -> float:
+	var u := 0.1
+	while u < 4.0:
+		if _ground_soon(u): return u - 0.05
+		u += 0.1
+	return u
+
+## figures : tout part d'un appui donné en l'air, jamais d'une touche déjà tenue au décollage
+func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
+	eta -= dt
+	if fmod(air_time, 0.05) < dt: eta = _air_left()
+	big = big or air_time + eta > 0.95
+	var f: float = inp.get("flip", 0.0)
+	if absf(f) < 0.3: _fresh.f = true
+	if not inp.jump: _fresh.j = true
+	# --- salto : la vitesse se règle sur le temps de vol, pour finir debout si on part à temps
+	var hold := absf(f) > 0.5 and _fresh.has("f")
+	if flip_way == 0:
+		_hold_flip = _hold_flip + dt if hold else 0.0
+		if _hold_flip > 0.07 and eta > (0.45 if _popped else 0.8): flip_way = 1 if f > 0.0 else -1; _hold_flip = 0.0; events.append("trick")
+	if flip_way != 0:
+		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
+		var need := left / maxf(0.12, eta - 0.16)
+		var w := clampf(need, 5.4, 8.8)
+		if not same:
+			if a < 0.8 and eta > 0.3: w = -4.0 if a > 0.02 else 0.0      # simple tape : il revient, rien de grave
+			else: w = clampf(need, 3.2, 6.2)                                 # touche lâchée : il s'ouvre et tourne moins vite
+		w *= lerpf(0.45, 1.0, smoothstep(0.0, 0.6, a))                     # il se lance, puis se groupe
+		var a2 := maxf(0.0, a + w * dt)
+		if a2 >= TAU:
+			_flips += TAU * flip_way
+			if same and eta > 0.80: a2 -= TAU; events.append("trick")        # encore de la hauteur et touche tenue : un deuxième
+			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
+		elif a2 == 0.0 and not same: flip_way = 0
+		flip = a2 * (flip_way if flip_way != 0 else 1)
+	# --- grab : Espace, tant qu'il est tenu ; chaque nouvel appui change de grab
+	var want: bool = inp.jump and _fresh.has("j") and eta > 0.22 and (big or eta > 0.45)
+	if want and grab <= 0.02:
+		grab_kind = _grab_n % 4 if flip_way == 0 else [1, 0][_grab_n % 2]
+		if absf(spin_v) > 2.0 and flip_way == 0: grab_kind = [1, 2, 0][_grab_n % 3]
+		_grab_n += 1; grab = 0.03; events.append("grab")
+	grab = move_toward(grab, 1.0 if want else 0.0, dt * (6.5 if want else 7.5))
+	if grab > 0.6: grabs[grab_kind] = grabs.get(grab_kind, 0.0) + dt
+
+## rotation à plat : on se lance, on garde l'élan, et touche lâchée on finit au demi-tour le plus logique
+func _spin(dt: float, steer: float) -> float:
+	var off := wrapf(atan2(vel.x, vel.z) - yaw, -PI, PI)
+	if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
+	var goal := 0.0
+	if absf(steer) < 0.12: _fresh.s = true
+	meant = meant or (big and absf(steer) >= 0.12 and (_popped or _fresh.has("s")))      # rotation voulue : saut préparé, ou flèche appuyée en l'air
+	if absf(steer) >= 0.12:
+		goal = -steer * minf(7.6 if meant else 4.4, 1.8 + (10.0 if meant else 4.0) * air_time)
+		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30): goal = clampf(off * 14.0, -6.5, 6.5)      # presque dans l'axe : on finit
+	else:
+		var go := off
+		if meant and absf(spin) > 0.6 and absf(spin_v) > 1.0 and signf(off) != signf(spin_v):
+			var on := off + PI * signf(spin_v)                       # prochain demi-tour dans le même sens
+			if absf(on) < 2.2 and eta > 0.18: go = on
+		goal = clampf(go * 9.0, -6.5, 6.5)
+	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
+	return spin_v * dt
+
+const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
+## nom et points de la figure qui vient de se poser
+func trick() -> Dictionary:
+	var deg := roundi(absf(spin) / PI) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0
+	if fl > 0:
+		name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + ("Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
+		if deg >= 360: name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + "Cork %d" % deg
+	elif deg > 0: name = str(deg)
+	if deg > 0: pts += deg + maxi(0, deg - 360) / 2
+	if fl > 0 and deg == 180: name += " 180"
+	var g := []
+	for k in grabs:
+		if grabs[k] > 0.12: g.append(GRABS[k]); pts += 100 + int(minf(grabs[k], 1.2) * 200.0)
+	if not g.is_empty(): name += (" " if name != "" else "") + " + ".join(PackedStringArray(g))
+	return {"name": name, "pts": pts, "deg": deg, "flips": fl}
 
 func _collide(dt: float) -> void:
 	var lim := hf.half - EDGE

@@ -67,7 +67,7 @@ func open(p: String, data := {}) -> void:
 			button("Refaire le slalom" if data.get("slalom", false) else "Recommencer · " + str(data.get("start", "")), "restart")
 			button("Descente libre" if data.get("slalom", false) else "Slalom chronométré · Cachette", "free" if data.get("slalom", false) else "slalom")
 			button("Changer de départ (plan)", "map"); button("Réglages", "options"); button("Écran d'accueil", "home")
-			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nR recommencer d'en haut   T revenir sur la piste\nM plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
+			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nEn l'air :  ←→ rotation   ↓ backflip   ↑ frontflip   Espace grab\nR recommencer d'en haut   T revenir sur la piste\nM plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
 		"options":
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
@@ -77,6 +77,7 @@ func open(p: String, data := {}) -> void:
 			_from = "pause"
 			label("En bas !", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
 			label("Vitesse maximale   %d km/h\nDistance   %.1f km      Dénivelé   %d m\nSauts   %d      Plus long   %d m" % [data.vmax, data.dist / 1000.0, data.drop, data.jumps, data.best_jump], 32, Color(1, 1, 1, 0.92))
+			if int(data.get("style", 0)) > 0: label("Figures   %d points      Meilleure   %s  (%d)" % [data.style, data.best_trick, data.best_pts], 32, ACCENT)
 			if data.get("records", []).size() > 0: label("\n".join(PackedStringArray(data.records)), 30, ACCENT)
 			elif data.get("best", 0.0) > 0.0: label("Record sur cette descente : " + fmt(data.best), 28, Color(1, 1, 1, 0.75))
 			if data.falls > 0: label("Chutes   %d" % data.falls, 28, Color(1, 1, 1, 0.7))

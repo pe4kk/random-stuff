@@ -36,6 +36,10 @@ var v_pos := Vector3.ZERO           # position, cap et inclinaison affichés : i
 var v_yaw := 0.0
 var v_lean := 0.0
 var _p0 := []
+var v_flip := 0.0
+var _cork := 0.0                 # rotation désaxée
+var _show := 0.0                 # 0..1 : une figure est en cours (caméra, ralenti)
+var _style := {"last": "", "n": 0}
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
 var arches: Array = []              # arrivées des descentes libres : [position, sens]
 var arch_root: Node3D
@@ -347,6 +351,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	# en pleine figure, sur un grand saut, le temps s'étire un peu ; jamais pendant le slalom
+	var act := 0.0 if skier.grounded or skier.crash_t > 0.0 or not skier.big else clampf(maxf(absf(skier.spin_v) / 5.0, maxf(1.0 if skier.flip_way != 0 else 0.0, skier.grab)), 0.0, 1.0)
+	_show = move_toward(_show, act, dt * (4.0 if act > _show else 2.5))
+	if slalom.state == "off" and not args.has("sim"): dt *= 1.0 - 0.34 * _show * smoothstep(0.20, 0.55, skier.eta) * (0.0 if skier.grounded else 1.0)
 	if not args.has("cam"):
 		if map_view.visible:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
@@ -367,11 +375,12 @@ func _process(dt: float) -> void:
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"),
+			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
 		}
 		if not args.has("shot") and not hold:
 			acc += dt
 			while acc >= STEP:
-				_p0 = [skier.pos, skier.yaw, skier.lean]
+				_p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]
 				skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
 			_track_run(dt)
 		_sync_view(acc / STEP if not hold else 1.0)
@@ -392,6 +401,8 @@ func _process(dt: float) -> void:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
 				_message(skier.crash_msg, 2.0); audio.crash(skier.crash_msg, skier.force); _puff(0.4 + 0.6 * skier.force)
+			if ev == "trick": audio.play("whoosh", 0.45)
+			if ev == "grab": audio.play("pole", 0.25)
 			if ev == "jump": audio.play("jump", _loud(0.8))
 			if ev == "jumped": _jumped(skier.jump_info)
 			if ev == "land": _puff(0.5)
@@ -664,8 +675,8 @@ func _bump() -> void:
 
 func _sync_view(u: float) -> void:
 	_vu = u
-	if _p0.is_empty() or u >= 1.0 or (_p0[0] as Vector3).distance_to(skier.pos) > 3.0: v_pos = skier.pos; v_yaw = skier.yaw; v_lean = skier.lean
-	else: v_pos = (_p0[0] as Vector3).lerp(skier.pos, u); v_yaw = lerp_angle(_p0[1], skier.yaw, u); v_lean = lerpf(_p0[2], skier.lean, u)
+	if _p0.is_empty() or u >= 1.0 or (_p0[0] as Vector3).distance_to(skier.pos) > 3.0: v_pos = skier.pos; v_yaw = skier.yaw; v_lean = skier.lean; v_flip = skier.flip
+	else: v_pos = (_p0[0] as Vector3).lerp(skier.pos, u); v_yaw = lerp_angle(_p0[1], skier.yaw, u); v_lean = lerpf(_p0[2], skier.lean, u); v_flip = lerp_angle(_p0[3], skier.flip, u)
 
 func _update_body(dt: float) -> void:
 	var goal := skier.normal
@@ -686,6 +697,15 @@ func _update_body(dt: float) -> void:
 	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
 	var mog := core.bumpy(p.x, p.z) if skier.grounded and skier.crash_t <= 0.0 else 0.0
 	ct += (core.bump(p.x, p.z) - 0.26) * 1.7 * mog
+	var w_air := 0.0 if skier.grounded else 1.0
+	var ph := absf(skier.flip) / TAU; var fw := w_air if skier.flip_way != 0 or ph > 0.02 else 0.0; var land := w_air * (1.0 - smoothstep(0.16, 0.46, skier.eta)) if skier.big else 0.0
+	var arch := fw * (1.0 - smoothstep(0.05, 0.20, ph)) * (1.0 if skier.flip_way < 0 else 0.35); var grp := fw * smoothstep(0.07, 0.24, ph) * (1.0 - smoothstep(0.66, 0.90, ph)); var open := maxf(land, fw * smoothstep(0.74, 0.94, ph)) * (1.0 - skier.grab)
+	var ks := minf(1.0, dt * 14.0)
+	body.tr_arch = lerpf(body.tr_arch, arch, ks); body.tr_tuck = lerpf(body.tr_tuck, grp, ks); body.tr_open = lerpf(body.tr_open, open, minf(1.0, dt * 9.0))
+	body.tr_spin = lerpf(body.tr_spin, clampf(skier.spin_v / 5.5, -1.0, 1.0) * w_air * (1.0 - 0.7 * land) * (0.35 if fw > 0.0 else 1.0) if skier.big else 0.0, minf(1.0, dt * 10.0))
+	body.tr_grab = skier.grab; body.tr_kind = skier.grab_kind
+	ct += 0.45 * maxf(grp, absf(body.tr_spin) * 0.6) + 0.25 * skier.grab - 0.55 * land - 0.5 * arch * w_air
+	_cork = lerpf(_cork, clampf(skier.spin_v / 7.0, -1.0, 1.0) * 0.42 * w_air * smoothstep(0.15, 0.55, skier.eta) if skier.big else 0.0, minf(1.0, dt * 6.0))
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (30.0 if mog > 0.2 else (16.0 if skier.compress < -0.15 else 8.0)))
 	var pitch := 0.0
 	if mog > 0.05:                              # les skis suivent la neige, pas le corps
@@ -704,6 +724,12 @@ func _update_body(dt: float) -> void:
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
 	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
+	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
+	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
+		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else fwd
+		var turn := Basis(Vector3.UP.cross(hd3), v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
+		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
+		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
 		var w := smoothstep(0.0, 0.10, skier.doll.t)
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
@@ -721,7 +747,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 	var head := Vector3(sin(v_yaw), 0, cos(v_yaw))
 	var sp := skier.speed()
 	var want := head
-	if sp > 2.5: want = Vector3(skier.vel.x, 0, skier.vel.z).normalized().lerp(head, 0.3).normalized()
+	if sp > 2.5: want = Vector3(skier.vel.x, 0, skier.vel.z).normalized().lerp(head, 0.3 if skier.grounded else 0.0).normalized()
 	cam_dir = want if snap else cam_dir.lerp(want, minf(1.0, dt * 2.5)).normalized()
 	cam_dir = cam_dir.normalized()
 	var target: Vector3
@@ -750,14 +776,15 @@ func _update_camera(dt: float, snap: bool) -> void:
 		cam_pos = eye
 		camera.position = eye
 		var gz := fwd.rotated(Vector3.UP, look_off.x)
-		camera.look_at(eye + gz * 10.0 - upv * (5.1 - look_off.y * 9.0), (Vector3.UP * 0.6 + upv * 0.4 + tilt).normalized())
+		camera.look_at(eye + gz * 10.0 - upv * (5.1 - look_off.y * 9.0), (Vector3.UP * 0.6 * (1.0 - smoothstep(0.0, 0.5, absf(wrapf(v_flip, -PI, PI)))) + upv * 0.4 + tilt).normalized())
 		camera.fov = lerpf(camera.fov, 86.0 + minf(8.0, sp * 0.25), 1.0 if snap else minf(1.0, dt * 2.0))
 		return
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
 		var dist := ((6.6 - 0.5 * fast) if cam_mode == 0 else 16.0) * cam_zoom
 		var height := ((4.0 - 1.1 * fast) if cam_mode == 0 else 9.6) * cam_zoom
-		var back := cam_dir.rotated(Vector3.UP, look_off.x)
+		dist *= 1.0 - 0.26 * _show; height *= 1.0 - 0.55 * _show      # figure : la caméra descend, le skieur se découpe sur le ciel
+		var back := cam_dir.rotated(Vector3.UP, look_off.x + 0.42 * _show * smoothstep(0.1, 0.6, skier.eta))
 		# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans
 		for q in [1.0, 0.72, 0.48, 0.3]:
 			target = p - back * dist * q
@@ -895,7 +922,7 @@ func _build_ui() -> void:
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
 	# rappel des commandes, seulement au début
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
-	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu"; hud.add_child(hl)
+	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
 	var maptex: Texture2D = load("res://data/map.png")
 	mini_map = MapView.new(maptex, lifts, true)
@@ -981,6 +1008,7 @@ func _depart(p: Vector3, yaw: float) -> void:
 	skier.place(p.x, p.z, yaw)
 	if slalom.state == "off": skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
 	_snap_view(); tracks.reset()
+	_style = {"last": "", "n": 0}
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
 	arch_root.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
 
@@ -1086,7 +1114,7 @@ func _track_run(dt: float) -> void:
 		if skier.vel.x * a[1].x + skier.vel.z * a[1].y > 0.0 and absf(q.dot(Vector2(-a[1].y, a[1].x))) < a[3] and q.dot(a[1]) > 0.0 and q.dot(a[1]) < 15.0:
 			run.on = false; audio.play("medal", 0.6)
 			var rec := _records(str(home_spot[2]) + " > " + str(a[2]), run)
-			menu.open("run", {"start": home_spot[3], "records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
+			menu.open("run", {"start": home_spot[3], "records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "style": int(run.get("style", 0)), "best_trick": str(run.get("best_trick", "")), "best_pts": int(run.get("best_pts", 0)), "best_jump": roundi(run.best_jump), "falls": run.falls})
 
 ## nuage d'éclats : choc, réception, jeune sapin traversé
 func _puff(force: float) -> void:
@@ -1106,8 +1134,9 @@ func _records(key: String, r: Dictionary) -> Dictionary:
 	var best := float(old.get("time", 0.0))
 	if best > 0.0 and r.time < best: lines.append("Meilleur temps !  %.2f s de mieux" % (best - r.time))
 	if old.has("jump") and r.best_jump >= float(old.jump) + 1.0: lines.append("Plus long saut !  +%d m" % roundi(r.best_jump - float(old.jump)))
+	if int(r.get("style", 0)) > int(old.get("style", 0)) and int(old.get("style", 0)) > 0: lines.append("Meilleur score de figures !  +%d" % (int(r.style) - int(old.style)))
 	if old.has("vmax") and r.vmax >= float(old.vmax) + 1.0: lines.append("Vitesse record !  +%d km/h" % roundi(r.vmax - float(old.vmax)))
-	all[key] = {"time": minf(r.time, best) if best > 0.0 else r.time, "jump": maxf(r.best_jump, float(old.get("jump", 0.0))), "vmax": maxf(r.vmax, float(old.get("vmax", 0.0)))}
+	all[key] = {"style": maxi(int(r.get("style", 0)), int(old.get("style", 0))), "time": minf(r.time, best) if best > 0.0 else r.time, "jump": maxf(r.best_jump, float(old.get("jump", 0.0))), "vmax": maxf(r.vmax, float(old.get("vmax", 0.0)))}
 	var f := FileAccess.open(RECORDS, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(all))
 	return {"records": lines, "best": best}
@@ -1115,12 +1144,19 @@ func _records(key: String, r: Dictionary) -> Dictionary:
 func _jumped(j: Dictionary) -> void:
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
-	var turns := roundi(j.spin / TAU * 2.0) * 180
-	var t := "Saut de %d m" % roundi(j.d)
-	if turns == 180: t = "180 !   %d m" % roundi(j.d)
-	if turns >= 360: t = "%d !   %d m" % [turns, roundi(j.d)]
-	if j.clean and j.d > 12.0: t += "   belle réception"
-	_message(t, 1.6)
+	var k: Dictionary = j.trick
+	if k.pts == 0:
+		if j.d > 12.0: _message("%d m%s" % [roundi(j.d), "   belle réception" if j.clean else ""], 1.4)
+		return
+	var pts: int = k.pts + roundi(j.d) * 5
+	if j.clean: pts = roundi(pts * 1.25)
+	_style.n = _style.n + 1 if _style.last == k.name else 0; _style.last = k.name
+	pts = roundi(pts / (1.0 + 0.5 * _style.n) / 10.0) * 10                   # toujours la même figure rapporte de moins en moins
+	if not run.is_empty():
+		run.style = run.get("style", 0) + pts
+		if pts > int(run.get("best_pts", 0)): run.best_pts = pts; run.best_trick = k.name
+	_message("%s%s   +%d" % [k.name, "  posé !" if j.clean else "", pts], 2.4)
+	if pts >= 500: audio.play("gate", 0.35)
 
 const DIFF := {"novice": ["verte", Color(0.13, 0.64, 0.29)], "easy": ["bleue", Color(0.12, 0.44, 0.88)], "intermediate": ["rouge", Color(0.85, 0.15, 0.17)],
 	"advanced": ["noire", Color(0.1, 0.1, 0.1)], "expert": ["noire", Color(0.1, 0.1, 0.1)], "freeride": ["itinéraire", Color(0.94, 0.54, 0.11)]}
