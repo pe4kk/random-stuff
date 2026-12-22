@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Color, LegalMove, MoveInput, Promotion, Square } from '../core/game'
 import type { TrackedPiece } from '../core/pieces'
 import { pieceLabel, PIECE_NAMES } from './labels'
@@ -7,12 +7,19 @@ import { Piece } from './Piece'
 interface Props {
   pieces: TrackedPiece[]
   orientation: Color
-  /** Coups que l'utilisateur peut jouer maintenant. Vide : échiquier en lecture seule. */
-  moves: LegalMove[]
+  /** Coups que l'utilisateur peut jouer maintenant. */
+  moves?: LegalMove[]
   lastMove?: { from: Square; to: Square }
   checked: Square | null
-  onMove: (move: MoveInput) => void
+  onMove?: (move: MoveInput) => void
+  /** Simple affichage : ni sélection, ni clavier. */
+  readOnly?: boolean
+  arrow?: { from: Square; to: Square }
+  /** Marque posée sur le coin d'une case. */
+  badge?: { square: Square; content: ReactNode }
 }
+
+const NO_MOVES: LegalMove[] = []
 
 interface Drag {
   pointerId: number
@@ -41,7 +48,8 @@ const positionOf = (square: Square, orientation: Color) => {
   return orientation === 'w' ? { col, row } : { col: 7 - col, row: 7 - row }
 }
 
-export function Board({ pieces, orientation, moves, lastMove, checked, onMove }: Props) {
+export function Board(props: Props) {
+  const { pieces, orientation, moves = NO_MOVES, lastMove, checked, onMove, readOnly = false, arrow, badge } = props
   const board = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<Square | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -60,7 +68,7 @@ export function Board({ pieces, orientation, moves, lastMove, checked, onMove }:
     if (!move) return false
     setSelected(null)
     if (move.promotion) setPromotion(move)
-    else onMove({ from, to })
+    else onMove?.({ from, to })
     return true
   }
 
@@ -126,14 +134,14 @@ export function Board({ pieces, orientation, moves, lastMove, checked, onMove }:
     <div className="board-frame">
       <div
         ref={board}
-        className="board"
+        className={readOnly ? 'board read-only' : 'board'}
         role="group"
-        aria-label="Échiquier. Flèches pour se déplacer, Entrée pour choisir une case."
+        aria-label={readOnly ? 'Échiquier' : 'Échiquier. Flèches pour se déplacer, Entrée pour choisir une case.'}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => setDrag(null)}
-        onKeyDown={onKeyDown}
+        onKeyDown={readOnly ? undefined : onKeyDown}
       >
         {Array.from({ length: 64 }, (_, i) => {
           const col = i % 8
@@ -158,8 +166,8 @@ export function Board({ pieces, orientation, moves, lastMove, checked, onMove }:
               data-square={square}
               data-piece={piece && piece.color + piece.type}
               className={classes.filter(Boolean).join(' ')}
-              tabIndex={square === focus ? 0 : -1}
-              aria-pressed={square === origin}
+              tabIndex={square === focus && !readOnly ? 0 : -1}
+              aria-pressed={readOnly ? undefined : square === origin}
               aria-label={
                 square +
                 (piece ? `, ${pieceLabel(piece.type, piece.color)}` : '') +
@@ -193,6 +201,8 @@ export function Board({ pieces, orientation, moves, lastMove, checked, onMove }:
             </div>
           )
         })}
+        {arrow && <Arrow from={positionOf(arrow.from, orientation)} to={positionOf(arrow.to, orientation)} />}
+        {badge && <Badge {...positionOf(badge.square, orientation)}>{badge.content}</Badge>}
       </div>
       {pending && (
         <PromotionPicker
@@ -200,10 +210,40 @@ export function Board({ pieces, orientation, moves, lastMove, checked, onMove }:
           col={positionOf(pending.to, orientation).col}
           onPick={(choice) => {
             setPromotion(null)
-            if (choice) onMove({ from: pending.from, to: pending.to, promotion: choice })
+            if (choice) onMove?.({ from: pending.from, to: pending.to, promotion: choice })
           }}
         />
       )}
+    </div>
+  )
+}
+
+interface Cell {
+  col: number
+  row: number
+}
+
+function Arrow({ from, to }: { from: Cell; to: Cell }) {
+  const [dx, dy] = [to.col - from.col, to.row - from.row]
+  const length = Math.hypot(dx, dy)
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI
+  // Dessinée à l'horizontale puis tournée ; une unité vaut une case.
+  const end = length - 0.12
+  return (
+    <svg className="arrow" viewBox="0 0 8 8" aria-hidden="true">
+      <path
+        transform={`translate(${from.col + 0.5} ${from.row + 0.5}) rotate(${angle})`}
+        d={`M0.3,-0.08 H${end - 0.36} V-0.24 L${end},0 L${end - 0.36},0.24 V0.08 H0.3 Z`}
+      />
+    </svg>
+  )
+}
+
+function Badge({ col, row, children }: Cell & { children: ReactNode }) {
+  return (
+    // Décalée vers le coin de la case, sans sortir de l'échiquier.
+    <div className="board-badge" style={{ left: `${Math.min(col * 12.5 + 8.3, 94.8)}%`, top: `${Math.max(row * 12.5 - 1, 0.3)}%` }}>
+      {children}
     </div>
   )
 }

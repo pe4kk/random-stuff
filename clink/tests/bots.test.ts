@@ -96,7 +96,7 @@ describe('avec le vrai Stockfish', () => {
     expect(playMove(game, fromUci(move))).not.toBeNull()
   })
 
-  it('Abysse trouve un mat en 2', async () => {
+  it('Abysse trouve un mat', async () => {
     const game = newGame('6k1/5ppp/8/8/8/8/R4PPP/R5K1 w - - 0 1')
     expect(await chooseBotMove(BOTS.at(-1)!, game, engine)).toBe('a2a8')
   })

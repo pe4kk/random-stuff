@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { BotProfile } from '../bots/profiles'
-import { checkedKing, legalMoves, toFrenchSan, type Color } from '../core/game'
+import { checkedKing, legalMoves, toFrenchSan, type Color, type Game } from '../core/game'
 import { trackPieces } from '../core/pieces'
 import { botOpponent } from '../opponents/opponent'
 import { Board } from './Board'
@@ -13,11 +13,12 @@ import { useGame } from './useGame'
 interface Props {
   bot: BotProfile
   human: Color
+  onReview: (game: Game) => void
   onRematch: () => void
   onLeave: () => void
 }
 
-export function GameScreen({ bot, human, onRematch, onLeave }: Props) {
+export function GameScreen({ bot, human, onReview, onRematch, onLeave }: Props) {
   const opponent = useMemo(() => botOpponent(bot), [bot])
   const { game, outcome, status, play, resign, retry } = useGame(opponent, human)
   const [confirm, setConfirm] = useState<'resign' | 'leave' | null>(null)
@@ -63,8 +64,13 @@ export function GameScreen({ bot, human, onRematch, onLeave }: Props) {
               Relancer le moteur
             </button>
           )}
+          {outcome && game.moves.length > 0 && (
+            <button type="button" className="primary wide" onClick={() => onReview(game)}>
+              Analyser la partie
+            </button>
+          )}
           {outcome ? (
-            <button type="button" className="primary" onClick={onRematch}>
+            <button type="button" onClick={onRematch}>
               Revanche
             </button>
           ) : (

@@ -22,3 +22,7 @@ export const outcomeText = (outcome: Outcome, human: Color) => ({
   title: outcome.winner === null ? 'Partie nulle' : outcome.winner === human ? 'Tu as gagné' : 'Tu as perdu',
   reason: REASONS[outcome.reason],
 })
+
+export const withArticle = (type: PieceSymbol): string => `${FEMININE.has(type) ? 'la' : 'le'} ${PIECE_NAMES[type]}`
+
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

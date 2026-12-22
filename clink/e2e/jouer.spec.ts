@@ -21,11 +21,18 @@ async function scriptedEngine(page: Page, replies: string[]) {
   await page.route('**/stockfish-*.js', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
-      body: `const replies = ${JSON.stringify(replies)}
+      body: `let side
+        const replies = ${JSON.stringify(replies)}
         onmessage = ({ data }) => {
           if (data === 'uci') postMessage('uciok')
           if (data === 'isready') postMessage('readyok')
-          if (data.startsWith('go')) postMessage('bestmove ' + (replies.shift() ?? '(none)'))
+          if (data.startsWith('position')) side = data.split(' moves ')[1]?.split(' ').length % 2 ? 'g8f6' : 'g1f3'
+          if (data.startsWith('go')) {
+            // Pendant l'analyse, les répliques sont épuisées : évaluation neutre et coup générique.
+            const move = replies.shift() ?? side
+            postMessage('info depth 1 score cp 0 pv ' + move)
+            postMessage('bestmove ' + move)
+          }
         }`,
     }),
   )

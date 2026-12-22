@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { BOTS, type BotProfile } from '../bots/profiles'
-import type { Color } from '../core/game'
+import type { Color, Game } from '../core/game'
 import { GameScreen } from './GameScreen'
 import { HomeScreen, type ColorChoice } from './HomeScreen'
+import { ReviewScreen } from './review/ReviewScreen'
 
 interface Match {
   id: number
   human: Color
+  /** Partie terminée en cours d'analyse. */
+  reviewed?: Game
 }
 
 const draw = (choice: ColorChoice): Color => (choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : choice)
@@ -31,7 +34,7 @@ export function App() {
       />
     )
   }
-  return (
-    <GameScreen key={match.id} bot={bot} human={match.human} onRematch={() => start(color)} onLeave={() => setMatch(null)} />
-  )
+  const common = { bot, human: match.human, onRematch: () => start(color), onLeave: () => setMatch(null) }
+  if (match.reviewed) return <ReviewScreen {...common} game={match.reviewed} />
+  return <GameScreen key={match.id} {...common} onReview={(reviewed) => setMatch({ ...match, reviewed })} />
 }
