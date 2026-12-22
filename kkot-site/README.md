@@ -7,6 +7,8 @@ Ouvrir `index.html` dans un navigateur suffit : ni installation ni serveur.
 
 Tout ce qui change se trouve en haut de `script.js` : horaires (`H`), couleurs de bouquet (`TONS`), fleurs du mois (`MOIS`), ateliers (`ATELIERS`) et période exceptionnelle (`AVIS`, réglée sur Noël : du 22 au 24 décembre). Le statut « Ouvert / Ouvre jeudi » se calcule à l'heure de Paris et tient compte des jours fériés.
 
+La page est un seul mur : même fond partout, deux colonnes égales et même espace entre les parties. Ces réglages sont en haut de `style.css` (`--mur`, `--g`, `--gap`, `--v`). Une photo ajoutée doit avoir un fond proche de `--mur`, ou une niche en arche, pour se fondre dans la page.
+
 Les demandes de bouquet et d'atelier ne sont pas envoyées par le site : il rédige le message, que le client copie, puis colle sur Instagram ou lit au téléphone.
 
 ## À valider par la boutique avant toute mise en ligne

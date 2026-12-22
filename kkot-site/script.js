@@ -144,3 +144,9 @@ const va = s => mur.scrollBy({ left: s * pas() * Math.max(1, Math.floor(mur.clie
 $('#prec').onclick = () => va(-1); $('#suiv').onclick = () => va(1);
 mur.addEventListener('scroll', bouts, { passive: true }); addEventListener('resize', bouts); bouts();
 }
+
+// Apparition douce au défilement
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  const io = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vu'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('.vide>*, .tete, .mur, .piece, .mariages>*, .venir>*').forEach(e => { if (e.getBoundingClientRect().top > innerHeight) { e.classList.add('rv'); io.observe(e); } });
+}
