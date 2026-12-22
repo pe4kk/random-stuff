@@ -391,15 +391,15 @@ func _process(dt: float) -> void:
 		for ev in skier.events:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
-				_message(skier.crash_msg, 2.0); audio.play("crash", 0.35 + 0.6 * skier.force); _puff(0.4 + 0.6 * skier.force)
+				_message(skier.crash_msg, 2.0); audio.crash(skier.crash_msg, skier.force); _puff(0.4 + 0.6 * skier.force)
 			if ev == "jump": audio.play("jump", 0.7)
 			if ev == "jumped": _jumped(skier.jump_info)
 			if ev == "land": _puff(0.5)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
-			if ev == "branch": audio.play("whoosh", 0.8); _shed(skier.shaken, 0.35)
-			if ev == "tree": audio.play("land", 0.7); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
-			if ev == "bump": audio.play("land", 0.6)
+			if ev == "branch": audio.play("branch", clampf(0.35 + skier.speed() / 25.0, 0.0, 0.9)); _shed(skier.shaken, 0.35)
+			if ev == "tree": audio.play("tree", 0.4 + 0.5 * skier.force); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
+			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", 0.6)
 			if ev == "rise": _puff(0.25)
 			if ev == "land": audio.play("land", clampf(skier.speed() / 15.0, 0.3, 1.0))
 			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
@@ -419,7 +419,7 @@ func _process(dt: float) -> void:
 		_update_hud(dt)
 		if skier.plant < _plant_prev - 0.5: audio.play("pole", 0.5)
 		_plant_prev = skier.plant
-		audio.update(dt, skier.speed(), skier.carve, skier.skid, skier.on_piste, skier.grounded, skier.crash_t > 0.0, frozen, station.lift_near)
+		audio.update(dt, skier, frozen, station.lift_near, crowd.who, camera.position)
 	if not (menu.visible and menu.page != "home") and not map_view.visible: station.update(dt, camera.position)
 	var fs := clampf((skier.speed() - 6.0) / 22.0, 0.0, 1.0)
 	flakes.global_position = camera.position + skier.vel * 0.45
@@ -611,10 +611,10 @@ func _side_view() -> void:
 func _objects(dt: float) -> void:
 	for h in station.props.hits:
 		match h[0]:
-			"pole": audio.play("pole", 0.5 + 0.5 * h[1], 0.8)
-			"sign": audio.play("pole", 1.0, 0.55); audio.play("land", 0.4 * h[1])
-			"net": audio.play("whoosh", 0.6 + 0.4 * h[1], 0.8); audio.play("land", 0.6 * h[1]); _puff(0.4)
-			"young": audio.play("whoosh", 0.4 + 0.3 * h[1]); _puff(0.35)
+			"pole": audio.play("flex", 0.5 + 0.5 * h[1])
+			"sign": audio.play("metal", 0.5 + 0.4 * h[1])
+			"net": audio.play("net", 0.5 + 0.5 * h[1]); _puff(0.4)
+			"young": audio.play("branch", 0.5 + 0.4 * h[1]); _puff(0.35)
 	station.props.hits.clear()
 	station.props.frame(dt, skier.pos); forest.frame(dt)
 

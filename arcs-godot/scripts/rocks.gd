@@ -61,7 +61,7 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: M
 		add_child(mi)
 		if k.z < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
 			mi.visibility_range_end = 750.0
-			var m2 := mm.duplicate() as MultiMesh; m2.mesh = meshes[k.z + 4]
+			var m2 := MultiMesh.new(); m2.transform_format = mm.transform_format; m2.use_custom_data = mm.use_custom_data; m2.use_colors = mm.use_colors; m2.mesh = meshes[k.z + 4]; m2.instance_count = mm.instance_count; if not mm.buffer.is_empty(): m2.buffer = mm.buffer
 			var loin := MultiMeshInstance3D.new(); loin.multimesh = m2; loin.material_override = mat; loin.position = c; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0; add_child(loin)
 

@@ -46,6 +46,7 @@ var wobble := 0.0              # déséquilibre 0..1
 var safe := 0.0                # un instant sans nouvelle chute après s'être relevé
 var force := 1.0               # violence de la dernière chute 0..1
 var thud := 0.0
+var _thud_ref := 0.0            # après un choc, le suivant doit être franc : un corps coincé ne tambourine pas
 var _skip := false
 const EDGE := 60.0              # bande interdite au bord du terrain détaillé (m)
 var _branch := 0.0
@@ -122,7 +123,8 @@ func _fall(dt: float, inp: Dictionary) -> void:
 		vel = doll.vel; pos = Vector3(doll.com.x, 0, doll.com.z)
 		pos.y = doll.com.y - 0.3; var g := _h(pos.x, pos.z); pos.y = maxf(g, doll.com.y - 0.95); normal = hf.normal(pos.x, pos.z)
 		if station != null: station.props.touch(self, dt)
-		if doll.thud > 3.0 and doll.t > 0.15: thud = doll.thud; events.append("thud")
+		_thud_ref = maxf(0.0, _thud_ref - 8.0 * dt)
+		if doll.thud > 3.0 + _thud_ref and doll.t > 0.15: thud = doll.thud; events.append("thud"); _thud_ref = _thud_ref * 0.5 + thud * 1.2
 		doll.thud = 0.0
 		# une nouvelle pression sur Espace ou schuss, une fois ralenti, abrège l'attente
 		var key: bool = inp.jump or inp.push > 0.5
