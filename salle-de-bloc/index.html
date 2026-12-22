@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Salle de bloc</title>
-<meta name="claude:search" content="Jeu 3D de création de salle d'escalade de bloc, en français. On pose et incline les murs, on choisit les couleurs de la salle, puis on ouvre des blocs en plaçant prises et volumes sur les murs, et on visite le résultat à pied. Vue 3D colorée à côté d'un panneau d'outils. Autres noms : simulateur d'ouverture, climbing gym builder, bouldering route setter.">
+<meta name="claude:search" content="Jeu et outil 3D en français pour créer une salle d'escalade de bloc et préparer ses ouvertures. On monte et incline les murs, on pose prises et volumes face au mur, on mesure les écarts, on écrit la séquence et un grimpeur se place sur les prises. Vue 3D colorée à côté d'un panneau d'outils. Autres noms : simulateur d'ouverture, climbing gym builder, bouldering route setter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700;800&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -15,7 +15,7 @@
   <div id="haut">
     <button id="annuler" aria-label="Annuler" title="Annuler (Ctrl+Z)">↶</button>
     <button id="retablir" aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)">↷</button>
-    <button id="recadrer">Recadrer</button>
+    <button id="recadrer">Vue d'ensemble</button>
     <button id="ouvrirSauve">Mes salles</button>
   </div>
   <p id="aide" role="status"></p>
@@ -26,21 +26,28 @@
 </main>
 <aside>
   <h1>Salle de bloc</h1>
-  <nav>
+  <nav aria-label="Modes">
     <button data-mode="salle">Salle</button><button data-mode="ouverture">Ouverture</button><button data-mode="visite">Visite</button>
   </nav>
   <div id="panneau"></div>
 </aside>
-<dialog id="sauve">
-  <h2>Mes salles</h2>
-  <p>Ouvrir une salle remplace celle en cours. La flèche ↶ permet de revenir en arrière.</p>
-  <div><button class="fort" data-salle="buttes">Inspirée des Buttes-Chaumont</button><button data-salle="exemple">Petite salle d'exemple</button><button id="neuve">Salle vide</button></div>
-  <h3>Sauvegarde</h3>
-  <p>La salle est enregistrée toute seule dans ce navigateur. Pour la garder ailleurs ou l'envoyer à quelqu'un, copie ce code. Pour en charger une autre, colle son code ici.</p>
+<dialog id="sauve" aria-labelledby="titre-salles">
+  <h2 id="titre-salles">Mes salles</h2>
+  <p>Chaque salle s'enregistre toute seule dans ce navigateur.</p>
+  <div id="salles"></div>
+  <h3>Nouvelle salle</h3>
+  <div><button class="fort" data-salle="vide">Salle vide</button><button data-salle="buttes">Inspirée des Buttes-Chaumont</button><button data-salle="exemple">Petite salle</button></div>
+  <h3>Partager ou garder ailleurs</h3>
+  <p>Ce code contient toute la salle ouverte. Colle le code reçu de quelqu'un à la place, puis ajoute-le à tes salles.</p>
   <textarea id="code" aria-label="Code de la salle" spellcheck="false"></textarea>
   <p id="retour" role="status"></p>
-  <div><button id="copier">Copier le code</button><button id="charger">Charger ce code</button></div>
+  <div><button id="copier">Copier le code</button><button id="telecharger" hidden>Télécharger en fichier</button><button id="charger">Ajouter ce code à mes salles</button><label class="bouton">Ouvrir un fichier<input type="file" id="fichier" accept=".txt,.json,text/plain"></label></div>
   <button id="fermer">Fermer</button>
+</dialog>
+<dialog id="fiche" aria-labelledby="titre-fiche">
+  <div id="corps-fiche"></div>
+  <div><button id="fiche-image" class="fort" hidden>Télécharger la fiche</button><button id="fiche-texte">Copier le texte</button><button id="fiche-fermer">Fermer</button></div>
+  <p id="fiche-retour" role="status"></p>
 </dialog>
 <script>
 addEventListener('error', () => { const a = document.getElementById('attente'); if (a) a.textContent = "La 3D n'a pas pu se charger. Vérifie ta connexion puis recharge la page."; }, true);

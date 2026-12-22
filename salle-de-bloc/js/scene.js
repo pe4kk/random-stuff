@@ -100,7 +100,7 @@ export function placeItem(g, it, mur, parent) { // z = sortie du mur, y = vers l
     g.position.set(u, p.y + v * p.k, p.z + v * p.s); g.rotation.set(Math.atan2(p.s, p.k), 0, 0);
   } else {
     g.position.fromArray(it.p).multiplyScalar(parent.s); Z.fromArray(it.n).normalize();
-    Y.set(0, 1, 0); if (Math.abs(Z.y) > .95) Y.set(0, 0, -1);
+    Y.set(Math.sin(rad(parent.r)), Math.cos(rad(parent.r)), 0); if (Math.abs(Z.dot(Y)) > .95) Y.set(0, 0, -1); // le haut reste celui du mur, même si le volume est tourné
     X.crossVectors(Y, Z).normalize(); Y.crossVectors(Z, X); g.quaternion.setFromRotationMatrix(base.makeBasis(X, Y, Z));
   }
   g.quaternion.multiply(tour.setFromAxisAngle(axeZ, rad(it.r)));
@@ -119,15 +119,22 @@ function etiquette(txt, c) {
 }
 const plan = garde('plan', () => new THREE.PlaneGeometry(1, 1));
 
-export function creeItem(it, bloc, choisi, pale) {
+const lum = c => { const k = new THREE.Color(BOIS.has(c) ? { bois: '#e2c597', noyer: '#54382a' }[c] : c); return .2126 * k.r + .7152 * k.g + .0722 * k.b + .05; };
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return Math.max(x, y) / Math.min(x, y); };
+const cerne = new THREE.MeshBasicMaterial({ color: '#4b4f5a', side: THREE.BackSide });
+export function creePanneau(txt, c, k = 1) { // petite étiquette toujours face à la caméra
+  const s = new THREE.Sprite(garde('pn' + txt + c, () => new THREE.SpriteMaterial({ depthTest: false, map: toile(256, 96, g => { g.fillStyle = c; g.beginPath(); g.roundRect(4, 4, 248, 88, 30); g.fill(); g.fillStyle = '#fff'; g.font = '700 54px "Barlow Semi Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 52, 232); }) }))); s.scale.set(.32 * k, .12 * k, 1); s.renderOrder = 9; return s;
+}
+export function creeItem(it, bloc, choisi, pale, fond) {
   const G = new THREE.Group(), mo = MODELES[it.t], g = geometrie(it.t), v = mo.fam === 'volume';
   const o = maille(g, v ? garde('v' + it.c, () => new THREE.MeshStandardMaterial({ color: it.c, roughness: .85, bumpMap: T.grain, bumpScale: .6 })) : matPrise(it.c || bloc.c, it.fin, pale));
   o.scale.setScalar(it.s); if (it.m) { o.scale.x *= -1; } if (pale) o.castShadow = false;
   o.userData = { type: v ? 'volume' : 'prise', id: it.id }; G.add(o);
+  if (!pale && fond && contraste(it.c || bloc?.c, fond) < 1.4) { const h = new THREE.Mesh(g, cerne); h.scale.copy(o.scale).multiplyScalar(1 + .006 / (Math.min(mo.dim[0], mo.dim[1]) / 200 * it.s)); G.add(h); } // sinon la prise se confond avec le mur
   if (!v && !pale) {
     G.userData.vis = g.userData.vis * it.s;
-    if (it.role) {
-      const e = new THREE.Mesh(plan, etiquette(it.role === 'top' ? 'TOP' : 'DÉPART ' + bloc.cot, bloc.c)), P = new THREE.Group();
+    if (it.role && it.role !== 'pied') {
+      const e = new THREE.Mesh(plan, etiquette({ top: 'TOP', zone: 'ZONE', depart: 'DÉPART ' + bloc.cot }[it.role], bloc.c)), P = new THREE.Group();
       e.scale.set(.2, .075, 1); e.position.set(0, -mo.dim[1] / 200 * it.s - .09, .006); P.add(e); P.rotation.z = -rad(it.r); G.add(P);
       e.position.y = -Math.max(mo.dim[1], Math.abs(Math.sin(rad(it.r))) * mo.dim[0]) / 200 * it.s - .08;
     }
@@ -162,8 +169,8 @@ export const DECOS = {
     const cs = ['#8a5a36', '#1f6b4a', '#d9a441', '#7b2d26'], b = [...Array(9)].map((_, i) => cyl(.035, .24, mat(cs[i % 4], .25), -1.5 + i * .37, 1.6 + .15, -.95, .03));
     return [o, h, bloc(3.75, .07, .75, mat('#8a4b25', .4), 0, 1.09), bloc(3.6, 2.3, .06, mat('#1d2326'), 0, 1.15, -1.12), bloc(3.5, .04, .24, clair, 0, 1.61, -.98), ...b, bloc(.6, .4, .4, mat('#b9bcc0', .25, { metalness: .8 }), 1, 1.33, -.08), ...[-1.2, -.4, .4].flatMap(x => [cyl(.17, .05, mat('#8a4b25', .5), x, .74, .72), cyl(.02, .72, sombre, x, .36, .72), cyl(.16, .02, sombre, x, .01, .72)])];
   } },
-  lampes: { nom: 'Suspensions', f: c => [[-1.5, 2.9, -.3], [-.8, 3.3, .4], [-.1, 2.8, -.1], [.6, 3.2, .35], [1.3, 2.95, -.35], [1.8, 3.4, .2]].flatMap(([x, y, z]) => {
-    const v = cyl(.17, .3, garde('ambre' + c, () => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .5, transparent: true, opacity: .62, roughness: .1 })), x, y, z, .07), a = maille(garde('ampoule', () => new THREE.SphereGeometry(.05, 12, 10)), garde('feu', () => new THREE.MeshBasicMaterial({ color: '#fff3cf' })), x, y - .02, z), f = cyl(.006, 5.95 - y, sombre, x, (5.95 + y) / 2 + .1, z);
+  lampes: { nom: 'Suspensions', f: (c, H) => [[-1.5, 2.9, -.3], [-.8, 3.3, .4], [-.1, 2.8, -.1], [.6, 3.2, .35], [1.3, 2.95, -.35], [1.8, 3.4, .2]].flatMap(([x, y, z]) => {
+    const v = cyl(.17, .3, garde('ambre' + c, () => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .5, transparent: true, opacity: .62, roughness: .1 })), x, y, z, .07), a = maille(garde('ampoule', () => new THREE.SphereGeometry(.05, 12, 10)), garde('feu', () => new THREE.MeshBasicMaterial({ color: '#fff3cf' })), x, y - .02, z), f = cyl(.006, H - .05 - y, sombre, x, (H - .05 + y) / 2 + .1, z);
     v.castShadow = a.castShadow = f.castShadow = false; return [v, a, f];
   }) },
   tremie: { nom: 'Escalier', f: c => {
@@ -179,21 +186,23 @@ export const DECOS = {
   } },
 };
 const TREMIE = [4.4, 2.6];
-export const niveau = (s, x, z) => (s.tf === 'tour' ? Math.abs(x) < s.l / 2 - s.tp && Math.abs(z) < s.p / 2 - s.tp : z > -s.p / 2 + s.tp) ? -.3 : 0;
+export const EMPRISE = { banc: [1.8, .42], plante: [.45, .45], comptoir: [2.75, .75], etagere: [1.65, .34], canape: [2.15, .85], tablebasse: [.85, .85], pouf: [.7, .7], cheval: [1.7, .4], bar: [3.75, 2], tremie: TREMIE, rack: [1.4, 1.4] }; // place au sol, en mètres
+export const profTapis = s => Math.min(s.tp, s.tf === 'tour' ? Math.min(s.l, s.p) / 2 - 1 : s.p);
+export const niveau = (s, x, z) => (s.tf === 'tour' ? Math.abs(x) < s.l / 2 - profTapis(s) && Math.abs(z) < s.p / 2 - profTapis(s) : z > -s.p / 2 + profTapis(s)) ? -.3 : 0;
 export function creeDeco(d, s, choisi) {
   const G = new THREE.Group(); G.position.set(d.x, niveau(s, d.x, d.z), d.z); G.rotation.y = rad(d.ry); G.userData.deco = d;
-  for (const o of DECOS[d.t].f(d.c)) { o.userData = { type: 'deco', id: d.id }; G.add(o); }
+  for (const o of DECOS[d.t].f(d.c, s.h)) { o.userData = { type: 'deco', id: d.id }; G.add(o); }
   if (choisi) { const a = new THREE.Mesh(garde('anneau', () => new THREE.RingGeometry(.92, 1, 48).rotateX(-Math.PI / 2)), garde('ma', () => new THREE.MeshBasicMaterial({ color: ACCENT }))); a.position.y = .02; a.scale.setScalar({ comptoir: 1.6, banc: 1.1, etagere: 1, canape: 1.3, cheval: 1.1, bar: 2.1, lampes: 2, tremie: 2.7, grandtapis: 2.8, rack: 1.4 }[d.t] || .5); G.add(a); }
   return G;
 }
 
 // La pièce : les faces ne se voient que de l'intérieur, pour regarder dedans depuis dehors.
-export function creePiece(e, dedans) {
-  const s = e.salle, G = new THREE.Group(), H = 6, X = s.l / 2, Z = s.p / 2, m = mat(s.mur, .95), soir = s.lum === 'soir';
+export function creePiece(e, dedans, sansMeubles) {
+  const s = e.salle, G = new THREE.Group(), H = s.h, TP = profTapis(s), X = s.l / 2, Z = s.p / 2, m = mat(s.mur, .95), soir = s.lum === 'soir';
   const pl = (w, h, mt, x, y, z, rx, ry) => { const o = new THREE.Mesh(plan, mt); o.scale.set(w, h, 1); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); o.receiveShadow = true; G.add(o); return o; };
   const q = Math.PI / 2, y = H / 2 - .3;
   const fs = new THREE.Shape([[-X, -Z], [X, -Z], [X, Z], [-X, Z]].map(p => new THREE.Vector2(...p)));
-  for (const d of e.deco) if (d.t === 'tremie') { // vrai trou dans le sol sous l'escalier
+  if (!sansMeubles) for (const d of e.deco) if (d.t === 'tremie') { // vrai trou dans le sol sous l'escalier
     const a = rad(d.ry), [w, p] = TREMIE, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const x = i * w / 2, z = j * p / 2; return new THREE.Vector2(d.x + x * Math.cos(a) + z * Math.sin(a), -(d.z - x * Math.sin(a) + z * Math.cos(a))); });
     if (c.every(v => Math.abs(v.x) < X && Math.abs(v.y) < Z)) fs.holes.push(new THREE.Path(c));
   }
@@ -205,17 +214,17 @@ export function creePiece(e, dedans) {
   if (brut && dedans) { // poutres et gaines : seulement en visite, sinon elles cachent la salle
     const al = mat('#a9adb2', .35, { metalness: .75 }), aj = o => { o.castShadow = o.receiveShadow = false; G.add(o); return o; };
     for (let i = 1; i < 6; i++) aj(bloc(.35, .4, s.p, bet, -X + s.l * i / 6, H - .5, 0));
-    for (const z of [-Z * .45, Z * .45]) { aj(cyl(.26, s.l * .86, al, 0, 4.95, z)).rotation.z = q; for (let i = -4; i < 5; i++) aj(cyl(.28, .05, al, i * s.l * .09, 4.95, z)).rotation.z = q; }
+    for (const z of [-Z * .45, Z * .45]) { aj(cyl(.26, s.l * .86, al, 0, H - 1.05, z)).rotation.z = q; for (let i = -4; i < 5; i++) aj(cyl(.28, .05, al, i * s.l * .09, H - 1.05, z)).rotation.z = q; }
   }
   for (let i = 0; i < 4; i++) pl(.16, s.p * .7, garde('neon', () => new THREE.MeshBasicMaterial({ color: '#fffaf0' })), -X + s.l * (i + .5) / 4, H - .32, 0, q, 0);
   const tm = garde('tapis' + s.tapis, () => new THREE.MeshStandardMaterial({ color: s.tapis, map: T.tapis, bumpMap: T.grain, bumpScale: .6, roughness: .95 })), pose = (w, d, x, z) => { // un tapis
     const g = new THREE.BoxGeometry(w, .3, d), uv = g.attributes.uv; for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(w / 2)), uv.getY(i) * Math.max(1, Math.round(d / 2)));
     const bo = s.tf === 'tour' ? matMur('bois') : tm, t = maille(g, [bo, bo, tm, tm, bo, bo], x, -.15, z); t.castShadow = false; t.userData.jeter = 1; G.add(t);
   };
-  if (s.tf === 'tour') { const t = s.tp, d = s.p - 2 * t; pose(s.l, t, 0, t / 2 - Z); pose(s.l, t, 0, Z - t / 2); pose(t, d, t / 2 - X, 0); pose(t, d, X - t / 2, 0); } else pose(s.l, s.tp, 0, -Z + s.tp / 2);
+  if (s.tf === 'tour') { const t = TP, d = s.p - 2 * t; pose(s.l, t, 0, t / 2 - Z); pose(s.l, t, 0, Z - t / 2); pose(t, d, t / 2 - X, 0); pose(t, d, X - t / 2, 0); } else pose(s.l, TP, 0, -Z + TP / 2);
   const f = new THREE.Color(s.mur), fonce = f.r * .3 + f.g * .6 + f.b * .1 > .25, k = 'nom' + e.nom + fonce;
   const ens = garde(k, () => { const tx = toile(2048, 256, g => { g.fillStyle = fonce ? '#17203a' : '#fff'; g.font = '800 200px "Barlow Semi Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.nom, 1024, 138, 2000); }); return new THREE.MeshStandardMaterial({ map: tx, transparent: true, roughness: .8 }); });
-  const lw = Math.min(s.l * .9, 8); pl(lw, lw / 8, ens, 0, 5.05, -Z + .02, 0, 0);
+  const lw = Math.min(s.l * .9, 8); pl(lw, lw / 8, ens, 0, H - .95, -Z + .02, 0, 0);
   return G;
 }
-export const oublieEtiquettes = () => { for (const k of mats.keys()) if (/^(et|nom)/.test(k)) mats.delete(k); };
+export const oublieEtiquettes = () => { for (const k of mats.keys()) if (/^(et|nom|pn)/.test(k)) mats.delete(k); };

@@ -26,11 +26,16 @@ export const PRISES = [
   { id: 'colonnette', nom: 'Colonnette', fam: 'pince', dim: [9, 38, 7], forme: 'colonnette' },
   { id: 'trou-bidoigt', nom: 'Bidoigt', fam: 'trou', dim: [11, 10, 5.5], forme: 'trou', creux: .85, trou: .36 },
   { id: 'trou-anneau', nom: 'Anneau', fam: 'trou', dim: [19, 19, 7], forme: 'trou', creux: .95, trou: .5 },
+  { id: 'bac-poignee', nom: 'Poignée', fam: 'bac', dim: [20, 9, 9], forme: 'bac', creux: .9, carre: 3.4 },
+  { id: 'reglette-inversee', nom: 'Inversée', fam: 'reglette', dim: [16, 7, 5], forme: 'inversee', carre: 3 },
+  { id: 'aplat-savon', nom: 'Savon', fam: 'aplat', dim: [20, 11, 6], forme: 'dome', carre: 3.6, plat: 3.4 },
   { id: 'pied-jib', nom: 'Jib', fam: 'pied', dim: [5, 4, 2.2], forme: 'dome', bosses: .1 },
   { id: 'pied-lame', nom: 'Lame', fam: 'pied', dim: [8, 3.2, 1.8], forme: 'reglette', carre: 3 },
   { id: 'macro-haricot', nom: 'Haricot', fam: 'macro', dim: [62, 30, 15], forme: 'haricot' },
   { id: 'macro-dune', nom: 'Dune', fam: 'macro', dim: [70, 34, 17], forme: 'reglette', carre: 2.3, courbe: .25 },
   { id: 'macro-os', nom: 'Os', fam: 'macro', dim: [52, 34, 14], forme: 'os', carre: 2.6 },
+  { id: 'macro-savon', nom: 'Grand savon', fam: 'macro', dim: [64, 26, 15], forme: 'dome', carre: 3.4 },
+  { id: 'macro-corne', nom: 'Corne', fam: 'macro', dim: [24, 72, 16], forme: 'colonnette' },
   { id: 'macro-disque', nom: 'Disque', fam: 'macro', dim: [48, 48, 11], forme: 'dome', carre: 2, plat: 5 },
 ];
 
@@ -59,6 +64,7 @@ const FORMES = {
     h: (x, y) => .3 + .7 * Math.max(0, (y + 1) / 2),
     pli: (p, z, m) => { p[1] += .22 * z - (m.courbe || 0) * (p[0] * p[0] - .4); },
   },
+  inversee: { h: (x, y) => .3 + .7 * Math.max(0, (1 - y) / 2), pli: (p, z) => { p[1] -= .3 * z; } },
   trou: { h: (x, y, r, m) => 1 - m.creux / (1 + Math.exp((r - m.trou) * 22)) },
   colonnette: {
     h: (x, y) => (.62 + .38 * Math.cos(y * 4 + .5)) * (1 - .35 * Math.abs(x)),

@@ -1,10 +1,11 @@
 // Salle inspirée des photos publiques de Climbing District Buttes-Chaumont (niveau d'escalade).
 // Interprétation : le plan, les cotes et les blocs sont inventés, seul le style est repris.
-import { MODELES } from './prises.js';
+import { MODELES, VOLUMES } from './prises.js';
+import { COTATIONS } from './etat.js';
 
 export function buttes(vide) {
   const s = vide(); s.nom = 'Buttes-Chaumont';
-  s.salle = { l: 24, p: 18, tp: 4.6, tf: 'tour', sol: '#6b5546', tapis: '#3d4048', mur: '#2c3438', lum: 'jour', plaf: 'beton' };
+  s.salle = { l: 24, p: 18, h: 6, tp: 4.6, tf: 'tour', sol: '#6b5546', tapis: '#3d4048', mur: '#2c3438', lum: 'jour', plaf: 'beton' };
   const N = 'noyer', B = 'bois';
   const mur = (id, x, z, ry, w, l1, a1, l2, a2, bd = '', c1 = B, c2 = B) => s.murs.push({ id, x, z, ry, w, l1, a1, l2, a2, c1, c2, bd, c3: N });
   // à gauche, du devant vers le fond
@@ -18,6 +19,8 @@ export function buttes(vide) {
   // devant : la grande montagne de bois foncé
   mur('M1', 8.6, 8.4, 180, 5.8, 4.6, 16, 0, 0); mur('M2', 2.85, 8.4, 180, 5.7, 4.6, 5, 0, 0, 'monte');
   mur('M3', -2.85, 8.4, 180, 5.7, 4.6, 5, 0, 0, 'descend'); mur('M4', -8.6, 8.4, 180, 5.8, 4.6, -8, 0, 0);
+  const SECT = { G1: 'La dalle', G2: 'Le canal', G3: 'Le canal', G4: 'La proue', P1: 'Le fond', PAN: 'Le pan', P3: 'Le fond', D1: 'Le rideau', D2: 'Le rideau', D3: 'La grotte', D4: 'La grotte', M1: 'La montagne', M2: 'La montagne', M3: 'La montagne', M4: 'La dalle' };
+  s.murs.forEach(m => { m.sect = SECT[m.id]; });
   const M = Object.fromEntries(s.murs.map(m => [m.id, m]));
 
   let g = 19; const al = () => { g = (g * 16807) % 2147483647; return g / 2147483647; }, de = l => l[al() * l.length | 0]; // hasard fixe
@@ -44,11 +47,13 @@ export function buttes(vide) {
     boule: { m: ['aplat-boule', 'aplat-galet', 'macro-disque', 'aplat-lune'], fin: 'grain', pas: .7 },
   };
   function bloc(nom, c, cot, par, u, derive, style) {
-    const id = 'b' + (s.blocs.length + 1), S = STYLES[style], m = M[par], haut = m.l1 + m.l2 - .35; s.blocs.push({ id, nom, c, cot });
+    const id = 'b' + (s.blocs.length + 1), S = STYLES[style], m = M[par], haut = m.l1 + m.l2 - .35; s.blocs.push({ id, nom, c, cot, seq: [], etat: 'Ouvert', style: { facile: 'Continuité', reglette: 'Force', macro: 'Coordination', pince: 'Technique', boule: 'Équilibre' }[style] });
     const met = (t, h, du, plus = {}, k = 1) => { const x = Math.max(-m.w / 2 + .4, Math.min(m.w / 2 - .4, u + derive * (h - 1) / 3 + du)); for (let e = 0; e < 14; e++) if (pose(t, par, x + (al() - .5) * e * .09, h + (al() - .5) * e * .06, { bloc: id, fin: S.fin, ...plus }, k * (t.startsWith('pied') ? 1 : 1.25))) { s.items.at(-1).r = Math.round((al() - .5) * 50 / 5) * 5; return s.items.at(-1); } };
     const d = met(S.m[0], 1.05, 0, { role: 'depart' }); if (d) d.r = 0;
     let cote = 1; for (let h = 1.05 + S.pas; h < haut - .3; h += S.pas) { met(de(S.m), h, cote * (.2 + al() * .22)); cote = -cote; }
-    const t = met(style === 'macro' ? 'aplat-lune' : 'bac-large', haut, 0, { role: 'top' }); if (t) t.r = 0;
+    const T = met(style === 'macro' ? 'aplat-lune' : 'bac-large', haut, 0, { role: 'top' }); if (T) T.r = 0;
+    const n = COTATIONS.indexOf(cot), lim = n <= 4 ? .85 : n <= 8 ? 1.05 : 1.2, H = i => (i.seg ? m.l1 : 0) + i.v; // pas d'écart plus grand que ce que le niveau permet
+    for (let e = 0; e < 12; e++) { const l = s.items.filter(i => i.bloc === id && !i.t.startsWith('pied')).sort((a, b) => H(a) - H(b)), k = l.findIndex((a, i) => l[i + 1] && Math.hypot(l[i + 1].u - a.u, H(l[i + 1]) - H(a)) > lim); if (k < 0) break; const a = l[k], b = l[k + 1], x = (a.u + b.u) / 2, h = (H(a) + H(b)) / 2; let ok; for (let q = 0; q < 200 && !ok; q++) ok = pose(q > 25 ? 'bac-mini' : S.m[q % S.m.length], par, x + (al() - .5) * Math.min(q * .014, 1.4), h + (al() - .5) * Math.min(q * .012, .5), { bloc: id, fin: S.fin }, q > 25 ? .9 : 1.1); if (!ok) break; }
     for (const h of [.35, .5, 1.5, 2.2]) met(de(['pied-jib', 'pied-lame']), h, (al() - .5) * 1.1);
   }
   const V = '#7a3fb0', R = '#d92b3a', K = '#23252b', J = '#f4c414', G = '#1f8a5a', C = '#2070c9', W = '#f3f1ea', O = '#ef6a1f', P = '#f07fb0';
@@ -63,9 +68,20 @@ export function buttes(vide) {
   bloc('Face nord', V, '6A+', 'M2', -1.4, 1.9, 'macro'); bloc('Le sommet', K, '6C+', 'M3', -1, -.6, 'macro'); bloc('Face sud', R, '5', 'M3', 1.5, -.5, 'facile');
   bloc('Temple de la Sibylle', P, '4', 'M4', -1.7, .4, 'facile'); bloc('Passerelle', G, '6A', 'M4', 1.6, -.4, 'reglette');
   // le pan, couvert de prises bleues, noires et blanches
-  s.blocs.push({ id: 'pan', nom: 'Le pan', c: C, cot: '7A' });
+  s.blocs.push({ id: 'pan', nom: 'Le pan', c: C, cot: '7A', pan: 1, style: 'Force', etat: 'Ouvert', seq: [] });
   const T = ['macro-haricot', 'macro-os', 'aplat-lune', 'aplat-galet', 'pince-sablier', 'bac-large', 'bac-classique', 'aplat-boule', 'reglette-arc', 'bac-mini', 'trou-anneau', 'pince-droite', 'reglette-plate', 'pied-jib'];
   for (let i = 0; i < 620; i++) { const t = T[Math.min(13, i / 620 * 6 + al() * 9 | 0)]; if (pose(t, 'PAN', (al() - .5) * 6.2, 1.3 + al() * 3.4, { bloc: 'pan', fin: de(['grain', 'grain', 'lisse', 'duo']), c: de([C, C, K, W, W]) }, i < 200 ? 1.3 : 1.1)) s.items.at(-1).r = Math.round((al() - .5) * 70) * 5; }
+  // une petite prise sur une face des volumes, pour le bloc le plus proche
+  for (const v of s.items.filter(i => i.t.startsWith('vol-'))) {
+    const V = VOLUMES.find(x => x.id === v.t), D = V.dim.map(c => c / 100), pr = s.items.filter(i => i.par === v.par && i.bloc).sort((a, b) => Math.hypot(a.u - v.u, a.v - v.v) - Math.hypot(b.u - v.u, b.v - v.v))[0]; if (!pr) continue;
+    let f = null; // face la plus tournée vers le haut
+    for (let i = 0; i < V.base.length; i++) {
+      const pt = (q, z) => [q[0] * D[0], q[1] * D[1], z], a = pt(V.base[i], 0), b = pt(V.base[(i + 1) % V.base.length], 0), c = pt(V.haut[i % V.haut.length], D[2]), e = b.map((x, k) => x - a[k]), g = c.map((x, k) => x - a[k]);
+      const n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], L = Math.hypot(...n), A = v.r * Math.PI / 180, haut = (n[0] * Math.sin(A) + n[1] * Math.cos(A)) / L;
+      if (!f || haut > f.haut) f = { haut, n: n.map(x => x / L), p: a.map((x, k) => (x + b[k] + c[k] * 1.4) / 3.4) };
+    }
+    s.items.push({ id: 'w' + v.id, t: pr.t.startsWith('pied') ? 'pied-lame' : 'bac-mini', par: v.id, p: f.p, n: f.n, r: 0, s: .8, bloc: pr.bloc, fin: 'grain' });
+  }
   s.actif = 'b5';
 
   s.deco = [['tremie', 1.6, -1.5, 0, '#22262b'], ['grandtapis', -.2, 2.5, 0, '#cfc6b4'], ['canape', -1.4, 1.5, 0, '#8d7a62'], ['canape', 1.3, 1.5, 0, '#8d7a62'], ['tablebasse', 0, 2.6, 0, '#23252b'], ['pouf', -1.3, 3.3, 0, '#d9ccb3'], ['cheval', -2.4, -1.5, 90, '#6e3520'], ['cheval', 1.6, 3.7, 180, '#a9825a'],
