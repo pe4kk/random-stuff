@@ -39,8 +39,9 @@ float vnoise(vec2 p) {
 float Hc(vec2 p) { return textureLod(core_h, (p + core_half) / (2.0 * core_half), 0.0).r; }
 float H(vec2 p) {
 	float m = max(abs(p.x), abs(p.y));
-	if (m < core_half - 140.0) return Hc(p);
-	float wc = 1.0 - smoothstep(core_half - 140.0, core_half - 20.0, m);
+	// le raccord avec le relief lointain se fait hors de la zone skiable (Skier.EDGE) : partout où l'on skie, le sol vu est le sol joué
+	if (m < core_half - 38.0) return Hc(p);
+	float wc = 1.0 - smoothstep(core_half - 38.0, core_half - 6.0, m);
 	float wm = 1.0 - smoothstep(mid_half - 900.0, mid_half - 100.0, m);
 	float h = wm < 1.0 ? textureLod(far_h, (p + far_half) / (2.0 * far_half), 0.0).r : 0.0;
 	if (wm > 0.0) h = mix(h, textureLod(mid_h, (p + mid_half) / (2.0 * mid_half), 0.0).r, wm);

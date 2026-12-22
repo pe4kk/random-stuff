@@ -77,7 +77,7 @@ func _bounds(r: Rect2i, s: float, c: Vector2) -> AABB:
 		for i in 5:
 			var p := c + Vector2(r.position) * s + size * Vector2(i, j) / 4.0
 			var h: float
-			if _h[0].inside(p.x, p.y, 150.0): h = _h[0].height(p.x, p.y)
+			if _h[0].inside(p.x, p.y, 38.0): h = _h[0].height(p.x, p.y)
 			elif _h[1].inside(p.x, p.y, 1000.0): h = _h[1].height(p.x, p.y)
 			else: h = _h[2].height(p.x, p.y)
 			lo = minf(lo, h); hi = maxf(hi, h)

@@ -46,6 +46,7 @@ var safe := 0.0                # un instant sans nouvelle chute après s'être r
 var force := 1.0               # violence de la dernière chute 0..1
 var thud := 0.0
 var _skip := false
+const EDGE := 60.0              # bande interdite au bord du terrain détaillé (m)
 var _branch := 0.0
 var jolt_free := 1.2            # petits gradins amortis par les genoux (m/s)
 var jolt_max := 7.0
@@ -334,10 +335,10 @@ func _take_off() -> void:
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 
 func _collide(dt: float) -> void:
-	var lim := hf.half - 40.0
+	var lim := hf.half - EDGE
 	if absf(pos.x) > lim or absf(pos.z) > lim:
 		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
-		vel *= 0.3
+		vel *= 0.3; events.append("edge")
 		pos.y = hf.height(pos.x, pos.z)
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0 or _free > 0.0: return

@@ -73,7 +73,11 @@ func _draw() -> void:
 			var dst := Rect2(rad - hw, y0, 2.0 * hw, y1 - y0)
 			var s0 := screen_to_world(dst.position)
 			var s1 := screen_to_world(dst.end)
-			draw_texture_rect_region(tex, dst, Rect2((s0 + Vector2(half, half)) * px, (s1 - s0) * px), Color(0.86, 0.89, 0.96))
+			draw_rect(dst.grow_individual(0, 0, 0, 0.5), Color(0.70, 0.76, 0.85))      # au-delà du terrain : fond uni
+			var in0 := s0.clamp(Vector2(-half, -half), Vector2(half, half)); var in1 := s1.clamp(Vector2(-half, -half), Vector2(half, half))
+			if in1.x <= in0.x or in1.y <= in0.y: continue
+			var k := dst.size / (s1 - s0)
+			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
 		draw_arc(size / 2.0, rad - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
 	else:
 		draw_rect(r, Color(0.80, 0.86, 0.92))

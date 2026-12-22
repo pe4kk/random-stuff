@@ -103,7 +103,7 @@ func _ready() -> void:
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
 	slalom = Slalom.new(features, core, station, font_bold); add_child(slalom)
 	station.saplings(_saplings, _tree_mat)
-	_find_spawn(); _finish_lines()
+	_find_spawn(); _finish_lines(); _closures()
 	home_spot = [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc", "départ Belvédère"]
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
@@ -410,7 +410,7 @@ func _process(dt: float) -> void:
 		if _whoosh_t <= 0.0 and skier.speed() > 11.0 and not frozen:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", clampf(skier.speed() / 25.0, 0.3, 1.0)); _whoosh_t = 0.35
-		_objects(dt)
+		_objects(dt); _edge(dt)
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
@@ -973,7 +973,7 @@ func _finish_lines() -> void:
 		var k := pts.size() - 2
 		while k > 1:
 			var a := Vector2(pts[k - 1][0], pts[k - 1][1]); var b := Vector2(pts[k][0], pts[k][1])
-			if core.inside(b.x, b.y, 80.0) and (core.height(a.x, a.y) - core.height(b.x, b.y)) / maxf(1.0, a.distance_to(b)) > 0.09: break
+			if core.inside(b.x, b.y, 170.0) and (core.height(a.x, a.y) - core.height(b.x, b.y)) / maxf(1.0, a.distance_to(b)) > 0.09: break
 			k -= 1
 		var at := Vector2(pts[k][0], pts[k][1])
 		var d := (at - Vector2(pts[k - 1][0], pts[k - 1][1])).normalized()
@@ -993,6 +993,39 @@ func _finish_lines() -> void:
 		station._many("Arrivee", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, y - 0.15, at.y)), Color(1.0, 0.42, 0.02)]], 2000.0, arch_root)
 		var l := Label3D.new(); l.text = "ARRIVÉE"; l.font = font_bold; l.font_size = 96; l.pixel_size = 0.0062; l.outline_size = 0; l.modulate = Color(0.05, 0.08, 0.14)
 		l.position = Vector3(at.x, y + 3.75, at.y) + Vector3(sin(yaw), 0, cos(yaw)) * 0.5; l.rotation.y = yaw; l.double_sided = false; arch_root.add_child(l)
+
+## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible
+func _closures() -> void:
+	var done := []; var m := Skier.EDGE + 8.0
+	for p in features["pistes"]:
+		if p.get("area", false): continue
+		for i in p["pts"].size() - 1:
+			var a := Vector2(p["pts"][i][0], p["pts"][i][1]); var b := Vector2(p["pts"][i + 1][0], p["pts"][i + 1][1])
+			if core.inside(a.x, a.y, m) == core.inside(b.x, b.y, m): continue
+			var o := b if core.inside(a.x, a.y, m) else a; var q := a if o == b else b
+			for n in 12:                       # point exact où la piste franchit la limite
+				var c := (o + q) * 0.5
+				if core.inside(c.x, c.y, m): q = c
+				else: o = c
+			var e := Vector2(signf(q.x), 0) if absf(q.x) > absf(q.y) else Vector2(0, signf(q.y)); var side := Vector2(-e.y, e.x)
+			if done.any(func(d): return d.distance_to(q) < 30.0): continue
+			done.append(q); var nets := []
+			for sd: float in [-1.0, 1.0]:
+				var k := 0 if sd > 0.0 else 1
+				while k < 9 and (k < 3 or mask.piste(q.x + side.x * sd * k * 6.0, q.y + side.y * sd * k * 6.0) > 0.2):
+					var c := q + side * sd * k * 6.0; k += 1
+					if core.inside(c.x, c.y, Skier.EDGE): nets.append([Transform3D(Basis(Vector3.UP, atan2(e.x, e.y)), Vector3(c.x, core.height(c.x, c.y), c.y)), Color.WHITE])
+			if nets.size() > 0: station._many("Filet", nets, 900.0, self)      # un groupe par piste : la distance d'affichage se mesure au centre du groupe
+
+var _edge_t := 0.0
+## bord du terrain : prévient, puis ramène au départ au lieu de laisser le skieur coincé
+func _edge(dt: float) -> void:
+	var p := skier.pos; var m := maxf(absf(p.x), absf(p.z)); var end := core.half - Skier.EDGE
+	if m > end - 14.0 and (skier.speed() < 3.0 or m > end - 1.0): _edge_t += dt
+	else: _edge_t = maxf(0.0, _edge_t - dt * 2.0)
+	var out := skier.vel.x * signf(p.x) if absf(p.x) > absf(p.z) else skier.vel.z * signf(p.z)
+	if _edge_t > 0.25 or (m > end - 90.0 and out > 4.0 and m + out * 4.0 > end): _message("Fin du domaine", 0.6)
+	if _edge_t > 1.8: _edge_t = 0.0; _restart(); _message("Fin du domaine : retour au départ", 3.0)
 
 func _track_run(dt: float) -> void:
 	if run.is_empty() or slalom.state != "off": return
