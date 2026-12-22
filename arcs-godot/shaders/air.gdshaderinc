@@ -11,7 +11,7 @@ vec3 air_color(vec3 dir, float d) {
 	float s = max(dot(dir, g_sun), 0.0); s = s * s * s;
 	return mix(mix(g_haze.rgb, g_far.rgb, (smoothstep(2600.0, 3400.0, d) + smoothstep(6000.0, 8000.0, d) + smoothstep(12500.0, 15500.0, d) + smoothstep(23000.0, 29000.0, d)) * 0.25), g_glow, s * g_far.a);
 }
-float air_puff(vec2 q, float L, float l) { float a = 1.0 - abs(air_noise(q / L) * 2.0 - 1.0), b = 1.0 - abs(air_noise(q / l + 7.0) * 2.0 - 1.0); return a * 0.45 + b * 0.35 + 0.1; }
+float air_puff(vec2 q, float L, float l) { float a = abs(air_noise(q / L) * 2.0 - 1.0), b = abs(air_noise(q / l + 7.0) * 2.0 - 1.0); return sqrt(a) * 0.55 + sqrt(b) * 0.30 + 0.05; }
 vec4 air(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
 	float a = 1.0 - exp(-d * g_haze.w);
@@ -21,12 +21,16 @@ vec4 air(vec3 w, vec3 cam) {
 	if (dir.y < -0.002 && w.y < g_cloud.w + R && cam.y > g_cloud.w + R) {
 		float t0 = (cam.y - g_cloud.w - R) / -dir.y, t1 = min(d, (cam.y - g_cloud.w + R) / -dir.y);
 		if (t0 > 900.0 && t1 > t0) {
-			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0, L = 900.0, l = 330.0, gap = 1.0;
+			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0, L = 900.0, l = 330.0;
 			for (int i = 0; i < 16; i++) {
 				vec2 q = cam.xz + dir.xz * t; L = mix(900.0, 3600.0, smoothstep(2500.0, 13000.0, t)); l = L * 0.37;
 				n = air_puff(q, L, l); float g = cam.y + dir.y * t - (g_cloud.w + (n - 0.5) * 2.0 * R);
-				if (g < 0.0) { t -= dt * (-g) / max(gap - g, 0.001); break; }
-				gap = g; t += dt;
+				if (g < 0.0) {                 // surface franchie : cinq dichotomies, sinon les tranches du pas se voient en terrasses
+					float lo = t - dt, hi = t;
+					for (int j = 0; j < 5; j++) { t = 0.5 * (lo + hi); if (cam.y + dir.y * t < g_cloud.w + (air_puff(cam.xz + dir.xz * t, L, l) - 0.5) * 2.0 * R) hi = t; else lo = t; }
+					t = 0.5 * (lo + hi); break;
+				}
+				t += dt;
 			}
 			if (t < d) {
 				vec2 q = cam.xz + dir.xz * t; n = air_puff(q, L, l);
@@ -39,4 +43,12 @@ vec4 air(vec3 w, vec3 cam) {
 		}
 	}
 	return o;
+}
+
+// Version des objets (calculée par sommet, des millions de fois) : même brume, et un simple fondu de hauteur dans la mer de nuages.
+vec4 air_objet(vec3 w, vec3 cam) {
+	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
+	vec4 o = vec4(air_color(dir, d), 1.0 - exp(-d * g_haze.w));
+	float k = (1.0 - smoothstep(g_cloud.w - 60.0, g_cloud.w + 50.0, w.y)) * step(g_cloud.w + 120.0, cam.y) * g_cloud_low.a * smoothstep(900.0, 2200.0, d);
+	return vec4(mix(o.rgb, mix(g_cloud_low.rgb, g_cloud.rgb * 1.45, 0.6), k), mix(o.a, 1.0, k));
 }

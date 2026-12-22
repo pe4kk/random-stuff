@@ -49,7 +49,7 @@ G1, G2, G3 = (0.045, 0.135, 0.105), (0.06, 0.155, 0.09), (0.035, 0.105, 0.10)
 conifer("Sapin0", 3, 7, 6, 0.40, G1, .63); conifer("Sapin1", 8, 8, 5, 0.34, G3, .56, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
 conifer("Loin0", 3, 3, 3, 0.40, G1, .63, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .56, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
 
-def shard(r, c, w, h, lean, tip=0.16, n=5):
+def shard(r, c, w, h, lean, tip=0.16, n=5, steps=()):
     """éclat de roche : base anguleuse, sommet pointu ou en biseau, arêtes vives"""
     c = Vector(c); lean = Vector(lean); rot = r.uniform(0, 6.28); pts = []
     for k, (z, q) in enumerate(((-.55, 1.0), (r.uniform(.25, .45), r.uniform(.66, .86)))):
@@ -59,9 +59,19 @@ def shard(r, c, w, h, lean, tip=0.16, n=5):
     pts += [c + Vector((0, 0, h)) + lean * h + e, c + Vector((0, 0, h * r.uniform(.80, .93))) + lean * h - e, c + Vector((0, 0, h * r.uniform(.7, .85))) + lean * h + Vector((e.y, -e.x, 0))]
     bm = bmesh.new(); vs = [bm.verts.new(p) for p in pts]; bmesh.ops.convex_hull(bm, input=vs)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for z, q in steps:            # gradin : tout ce qui dépasse le plan rentre d'un cran, la marche garde la neige
+        up = lambda f: f.calc_center_median().z > c.z + h * z
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=c + Vector((0, 0, h * z)), plane_no=(0, 0, 1)); F = [f for f in bm.faces if up(f)]
+        if not F: continue
+        bmesh.ops.split(bm, geom=F); T = {v for f in bm.faces if up(f) for v in f.verts}; m = sum((v.co for v in T), Vector()) / len(T); a = r.uniform(0, 6.28)
+        rim = [e for e in bm.edges if e.is_boundary and not any(v in T for v in e.verts)]
+        for v in T: v.co = Vector((m.x + (v.co.x - m.x) * q + math.cos(a) * w[0] * .05, m.y + (v.co.y - m.y) * q + math.sin(a) * w[1] * .05, v.co.z - .01 * h))
+        bmesh.ops.holes_fill(bm, edges=rim, sides=0); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces:
+            if abs(f.normal.z) > .98 and abs(f.calc_center_median().z - c.z - h * z) < .02 * h and f.normal.z < 0: f.normal_flip()
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(6), verts=bm.verts, edges=bm.edges); out = []
     for f in bm.faces:
-        k = tint((0.165, 0.158, 0.175), r, .28); v = [x.co.copy() for x in f.verts]
+        k = tint((0.205, 0.195, 0.212), r, .28); v = [x.co.copy() for x in f.verts]
         for i in range(1, len(v) - 1): out.append((v[0], v[i], v[i + 1], k))
     bm.free(); return out
 r = random.Random(12)
@@ -77,11 +87,15 @@ def drift(q, sx=1.0, n=9):
 def block(c, w, h, lean, tip=.42, n=6):
     """rocher trapu : corps en biseau, plus une épaule plus basse qui fait une marche"""
     a = r.uniform(0, 6.28); o = Vector((math.cos(a) * w[0], math.sin(a) * w[1], 0)) * .62; c = Vector(c)
-    return shard(r, c, w, h, lean, tip, n) + shard(r, c + o, (w[0] * .72, w[1] * .74), h * r.uniform(.46, .62), lean, tip * 1.15, 5)
-build("Roche0", block((0, 0, 0), (.80, .66), .95, (.25, .05, 0)) + shard(r, (.75, .25, -.1), (.42, .4), .45, (.3, .1, 0), .5))
-build("Roche1", block((0, 0, 0), (.62, .55), 1.45, (.20, 0, 0), .30) + shard(r, (-.65, .15, -.05), (.5, .42), .75, (.14, .05, 0), .45))
-build("Roche2", block((0, 0, 0), (1.10, .62), .66, (.35, .1, 0), .55) + shard(r, (-.75, .35, 0), (.45, .45), .62, (.2, 0, 0), .5))
-build("Roche3", block((0, 0, 0), (.85, .6), 1.05, (.22, .05, 0), .45) + shard(r, (.2, -.65, -.12), (.42, .38), .42, (.3, 0, 0), .5))
+    return shard(r, c, w, h, lean, tip, n, STEPS) + shard(r, c + o, (w[0] * .72, w[1] * .74), h * r.uniform(.46, .62), lean, tip * 1.15, 5)
+def pair(i, make):
+    """gros blocs à gradins, petits blocs simples (même silhouette)"""
+    global STEPS; s = r.getstate(); STEPS = ((.34, .90), (.66, .88)); build("Roche%d" % i, make()); r.setstate(s); STEPS = (); build("Petite%d" % i, make())
+STEPS = ()
+pair(0, lambda: block((0, 0, 0), (.80, .66), .95, (.25, .05, 0)) + shard(r, (.75, .25, -.1), (.42, .4), .45, (.3, .1, 0), .5))
+pair(1, lambda: block((0, 0, 0), (.62, .55), 1.45, (.20, 0, 0), .30) + shard(r, (-.65, .15, -.05), (.5, .42), .75, (.14, .05, 0), .45))
+pair(2, lambda: block((0, 0, 0), (1.10, .62), .66, (.35, .1, 0), .55) + shard(r, (-.75, .35, 0), (.45, .45), .62, (.2, 0, 0), .5))
+pair(3, lambda: block((0, 0, 0), (.85, .6), 1.05, (.22, .05, 0), .45) + shard(r, (.2, -.65, -.12), (.42, .38), .42, (.3, 0, 0), .5))
 build("Talus", drift(1.0, 1.2, 9))
 # très loin : trois pans
 def far_tree(name, g, w, k):

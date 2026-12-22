@@ -5,7 +5,7 @@ positions réelles, 48 600 sapins relevés un par un, montagnes jusqu'au Mont Bl
 
 ## Lancer le jeu sur ton PC
 
-1. Télécharge **Godot 4.5.1** (version standard, pas « .NET ») : https://godotengine.org/download/archive/4.5.1-stable/
+1. Télécharge **Godot 4.5.1 ou plus récent** (version standard, pas « .NET ») : https://godotengine.org/download/archive/4.5.1-stable/
    C'est un seul fichier à dézipper, aucune installation.
 2. Récupère le dossier `arcs-godot` du dépôt (branche `claude/peaceful-mendel-tc9l3w`) :
    sur GitHub, bouton **Code → Download ZIP**, puis dézippe.
@@ -14,6 +14,10 @@ positions réelles, 48 600 sapins relevés un par un, montagnes jusqu'au Mont Bl
 4. Appuie sur **F5** (ou le bouton ▶ en haut à droite) pour jouer.
 
 Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
+
+## Ambiances
+
+Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut) ou **Crépuscule**.
 
 ## Commandes
 
@@ -44,6 +48,7 @@ Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
 
 ## Pour le développement
 
-- `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers.
-- Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--profil` : coût par famille d'objets).
+- `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
+- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/facet_skier.py` taille le skieur en facettes.
+- Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.

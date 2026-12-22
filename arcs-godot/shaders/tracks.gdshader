@@ -4,10 +4,13 @@ shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled;
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
 varying float v_dist;
-void vertex() { v_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
+global uniform vec3 g_mood;
+uniform sampler2D sun_core : filter_linear, repeat_disable;
+varying float v_sunlit;
+void vertex() { v_sunlit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); v_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
 void fragment() {
 	float x = UV.x, ax = abs(x), sx = sign(x);
-	float k = UV.y * (1.0 - smoothstep(120.0, 400.0, v_dist));
+	float k = UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist));
 	float wall = smoothstep(0.12, 0.55, ax) * (1.0 - smoothstep(0.6, 0.85, ax));
 	float rim = smoothstep(0.8, 0.92, ax) * (1.0 - smoothstep(0.94, 1.0, ax));
 	float dz = sx * (wall * 0.75 - rim * 0.5);

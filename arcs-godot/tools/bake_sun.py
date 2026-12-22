@@ -22,31 +22,42 @@ OFF = (0., 0.)
 def clouds(x, z):
     """ombres de nuages posées sur la montagne : de grandes masses sombres à bord net, étirées dans le sens du vent"""
     a = x * .8 + z * .6 + OFF[0]; b = z * .8 - x * .6 + OFF[1]
-    n = noise(a / 330 + 40, b / 125 + 40) * .78 + noise(a / 90 + 9, b / 60 + 9) * .22; return .30 + .70 * np.clip((n - .385) / .045, 0, 1)
+    n = noise(a / 330 + 40, b / 125 + 40) * .78 + noise(a / 90 + 9, b / 60 + 9) * .22; return .29 + .71 * np.clip((n - .385) / .045, 0, 1)
+START = (985., 409.)
+def relief(x, z, base, sn, first, reach, soft):
+    """part de soleil visible par-dessus les montagnes"""
+    az, el = np.radians(sn[0]), np.radians(sn[1]); dx, dz, tn = np.sin(az), -np.cos(az), np.tan(el); vis = np.ones(x.size, "f4"); t = first
+    while t < reach:
+        live = vis > 0; top = base[live] + tn * t
+        if not live.any(): break
+        h = height(x[live] + dx * t, z[live] + dz * t); vis[live] = np.minimum(vis[live], np.clip(.5 + (top - h) / (t * soft + first * .2), 0, 1)); t += max(first, t * .045)
+    return vis
+def light(x, z, vis):
+    """montagnes x nuages, avec une clairière de soleil au départ"""
+    k = np.clip((150 - np.hypot(x - START[0], z - START[1])) / 60, 0, 1); return np.maximum(vis * clouds(x, z), k)
 def pick():
-    """décalage qui fait alterner soleil et ombre le long de Belvédère, Cachette et Mont-Blanc, départ au soleil"""
+    """décalage des nuages qui fait alterner soleil et ombre sur les pistes, ombre des montagnes comprise (heure dorée)"""
     import json; global OFF; best = -1e9; P = []
     for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
         if p["name"] in ("Belvédère", "Cachette", "Mont-Blanc") and not p["area"]:
-            q = np.array(p["pts"], float); L = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s = np.arange(0, L[-1], 20); P.append((p["name"], np.c_[np.interp(s, L, q[:, 0]), np.interp(s, L, q[:, 1])]))
+            q = np.array(p["pts"], float); L = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s = np.arange(0, L[-1], 20); x, z = np.interp(s, L, q[:, 0]), np.interp(s, L, q[:, 1])
+            if len(s) > 4: P.append((p["name"], x, z, relief(x, z, height(x, z) + .72, SUNS[1], 6., 14000., .03)))
+    def stat(x, z, r):
+        v = light(x, z, r) < .5; e = np.flatnonzero(np.diff(np.r_[0, v.astype(int), 0])); runs = (e[1::2] - e[::2]) * 20 if len(e) else np.zeros(1); return v, runs
     rg = np.random.default_rng(3)
-    for t in range(700):
+    for t in range(1500):
         o = OFF; OFF = tuple(rg.uniform(0, 9000, 2)); sc = 0
-        for nm, q in P:
-            v = clouds(q[:, 0], q[:, 1]) < .7; sc += (2 if nm == "Belvédère" else 1) * (min(5, np.abs(np.diff(v.astype(int))).sum() / 2) - 7 * abs(v.mean() - .24))
-        if clouds(np.array([985.]), np.array([409.]))[0] < .9: sc -= 5
+        for nm, x, z, r in P:
+            v, runs = stat(x, z, r); w = len(v) / 40 * (2 if nm == "Belvédère" else 1); sc += w * (min(4, len(runs) * 40 / len(v)) * .3 - 7 * abs(v.mean() - .25) - np.maximum(runs - 160, 0).sum() / 150)
         if sc > best: best = sc
         else: OFF = o
-    print("nuages", OFF, round(best, 1))
+    print("nuages", tuple(round(float(o)) for o in OFF), round(best, 1))
+    for nm, x, z, r in P: v, runs = stat(x, z, r); print(" ", nm, len(v) * 20, "m, ombre du relief", round(float((r < .5).mean()), 2), "total", round(float(v.mean()), 2), "plus longue", int(runs.max()))
 def bake(lv, n, half, first, reach, soft):
     c = (np.arange(n) + .5) / n * 2 * half - half; x, z = np.meshgrid(c, c); x = x.ravel(); z = z.ravel(); base = height(x, z) + first * .12
     def one(sn):
-        az, el = np.radians(sn[0]), np.radians(sn[1]); dx, dz, tn = np.sin(az), -np.cos(az), np.tan(el); vis = np.ones(x.size, "f4"); t = first
-        while t < reach:
-            live = vis > 0; top = base[live] + tn * t
-            if not live.any(): break
-            h = height(x[live] + dx * t, z[live] + dz * t); vis[live] = np.minimum(vis[live], np.clip(.5 + (top - h) / (t * soft + first * .2), 0, 1)); t += max(first, t * .045)
-        if lv != "far": vis *= clouds(x, z)
+        vis = relief(x, z, base, sn, first, reach, soft)
+        if lv != "far": vis = light(x, z, vis)
         return (vis.reshape(n, n) * 255).astype("u1")
     with ThreadPoolExecutor(3) as ex: ch = list(ex.map(one, SUNS))
     Image.fromarray(np.dstack(ch)).save(os.path.join(d, "sun_%s.png" % lv), optimize=True); print(lv, [round(float(c.mean()) / 255, 2) for c in ch], flush=True)

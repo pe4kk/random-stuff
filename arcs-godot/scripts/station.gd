@@ -457,14 +457,14 @@ func _paint() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z)
-		var strip := func(a: Vector2, b: Vector2, th: float, col: Color) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
+		var strip := func(a: Vector2, b: Vector2, th: float, col: Color, rise := 0.0) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
 			for i in 14:
 				var v := []
 				for e in [[i, 0.0], [i + 1, 0.0], [i + 1, th], [i, th]]:
 					var c: Vector2 = a.lerp(b, e[0] / 14.0); var q: Vector2 = o + w * c.x + f * (c.y + e[1])
-					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.09, q.y))
+					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.09 + (rise if e[1] > 0.0 else 0.0), q.y))
 				_quad(st, v, Vector3.UP, [], col)
-		strip.call(Vector2(-3.6, -0.75), Vector2(3.6, -0.75), 0.6, Color(1.0, 0.30, 0.01))
+		strip.call(Vector2(-3.8, -1.3), Vector2(3.8, -1.3), 0.95, Color(1.0, 0.30, 0.01), 0.14)      # inclinée vers l'arrivant : elle se voit de loin
 		for s in [-3.4, -6.6, -9.8]:
 			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.46, Color(0.16, 0.33, 0.66)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.46, Color(0.16, 0.33, 0.66))
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)

@@ -96,6 +96,7 @@ for p in F["pistes"]:
                 v = c + w * rng.uniform(-2, 9) + t * rng.normal(0, 6)
                 if free(*v) and all(np.hypot(v[0] - e[0], v[1] - e[1]) > 2.4 for e in g): g.append([*v, rng.uniform(7, 16)])
             trees += g
-        spots.append(c); k += 1; side = -side; s += 150
+        spots.append(c); k += 1; side = -side; s += 95 if p["name"] == "Cachette" else 150
 R0 = np.fromfile(os.path.join(d, "rocks.f32"), np.float32).reshape(-1, 6); np.vstack([R0, np.array(bars, np.float32)]).tofile(os.path.join(d, "rocks.f32")); print(len(bars), "rochers de cadre")
+R1 = np.fromfile(os.path.join(d, "rocks.f32"), np.float32).reshape(-1, 6); from scipy.spatial import cKDTree; dd, _ = cKDTree(T[:, :2]).query(R1[:, :2]); keep = dd > np.minimum(R1[:, 2], 12) * .9; R1 = R1[keep]; R1.astype(np.float32).tofile(os.path.join(d, "rocks.f32")); print((~keep).sum(), "rochers retirés sous un sapin,", len(R1), "restants"); trees = [t for t in trees if (np.hypot(R1[:, 0] - t[0], R1[:, 1] - t[1]) > R1[:, 2] * 1.25 + .6).all()]        # jamais un sapin planté dans un bloc
 np.array(trees, np.float32).tofile(os.path.join(d, "groves.f32")); print(len(spots), "bosquets,", len(trees), "sapins")

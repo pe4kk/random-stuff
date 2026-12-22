@@ -76,6 +76,7 @@ var args := {}
 var frames := 0
 
 func _ready() -> void:
+	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -109,7 +110,7 @@ func _ready() -> void:
 	body = SkierBody.new()
 	add_child(body)
 	tracks = Tracks.new(Mood.sun_dir(1))
-	add_child(tracks)
+	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
@@ -276,7 +277,7 @@ func _nature() -> void:
 	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
 	_tree_mat = tree_mat; _saplings = [kit["Loin0"], kit["Loin1"], kit["Loin2"]]
 	forest.build(tree_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n]))
-	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3"].map(func(n): return kit[n]), kit["Talus"])
+	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
 	_cliffs(rock_mat)
 	skier.rocks = rocks
@@ -290,7 +291,7 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0
+		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
 
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
@@ -398,6 +399,7 @@ func _process(dt: float) -> void:
 	terrain.update(camera.position)
 	frames += 1
 	if args.has("profil"): _profile()
+	if args.has("mesure"): _mesure()
 	if args.has("shot") and frames == int(args.get("frames", "8")):
 		get_viewport().get_texture().get_image().save_png(args["shot"])
 		print("capture : ", args["shot"])
@@ -405,6 +407,25 @@ func _process(dt: float) -> void:
 			print("STATS triangles %d, objets %d, image %.0f ms" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), 1000.0 / maxf(0.01, Engine.get_frames_per_second())])
 		get_tree().quit()
+
+## --mesure : temps de rendu mesuré (carte graphique, processeur), médiane sur 9 images (--sans=rochers : sans cette famille)
+var _mes := [[], []]
+var _boot := 0.0
+func _mesure() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	if frames == 4: RenderingServer.viewport_set_measure_render_time(vp, true)
+	if frames == 5 and args.has("sans"):
+		var g := String(args["sans"])
+		if g == "ombres": sun.shadow_enabled = false
+		elif g == "ciel": env.background_mode = Environment.BG_COLOR
+		elif g == "ssao": env.ssao_enabled = false
+		elif g == "lueur": env.glow_enabled = false
+		elif g == "falaises": get_tree().set_group("falaises", "visible", false)
+		else: ({"terrain": terrain, "sapins": forest, "rochers": rocks, "station": station, "skieurs": crowd}[g] as Node3D).visible = false
+	if frames < 10: return
+	_mes[0].append(RenderingServer.viewport_get_measured_render_time_gpu(vp)); _mes[1].append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+	if _mes[0].size() == 9:
+		_mes[0].sort(); _mes[1].sort(); print("PROFIL mesure : graphique %.1f ms, processeur %.2f ms, chargement %.1f s" % [_mes[0][4], _mes[1][4], _boot]); get_tree().quit()
 
 ## --profil : coût de chaque famille d'objets, en la masquant tour à tour
 var _prof := {}
@@ -571,7 +592,9 @@ func _update_body(dt: float) -> void:
 	body.global_transform = Transform3D(b, p)
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (0.75 if skier.crash_t > 0.4 else 0.0)
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (16.0 if skier.compress < -0.15 else 8.0))
-	body.pose(crouch, -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.5 else 0.0, _air)
+	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
+	if poster: crouch = 0.45
+	body.pose(crouch, 0.16 if poster else -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.5 else 0.0, _air)
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
@@ -661,7 +684,7 @@ func _make_spray() -> GPUParticles3D:
 	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.022, -0.05, 0), Vector3(0.006, 0.085, 0), Vector3(0.026, -0.035, 0)]); arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -677,7 +700,7 @@ func _update_snow_fx() -> void:
 			var w := ski.global_transform * Vector3(0, 0, -0.3)
 			w.y = core.height(w.x, w.z)
 			pts.append(w)
-		tracks.add(pts, side, (0.12 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7), 1.0 - skier.on_piste * 0.15)
+		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7), 1.0 - skier.on_piste * 0.15)
 	else:
 		tracks.reset()
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
@@ -688,9 +711,9 @@ func _update_snow_fx() -> void:
 	# la neige part de la carre du ski extérieur, vers l'extérieur du virage
 	var out := signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
 	var ob := Basis(b.basis.x.normalized(), b.basis.y.normalized(), b.basis.z.normalized())
-	spray.global_transform = Transform3D(ob, v_pos + ob.x * 0.24 * -out - ob.z * 0.45 + Vector3(0, 0.05, 0))
+	spray.global_transform = Transform3D(ob, v_pos + ob.x * 0.24 * -out - ob.z * 0.9 + Vector3(0, 0.05, 0))
 	var pm := spray.process_material as ParticleProcessMaterial
-	pm.direction = (skier.vel * 0.02 - ob.x * out * 1.0 + Vector3(0, 0.55, 0)).normalized()
+	pm.direction = (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0)).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
 	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
 
@@ -757,7 +780,7 @@ func _build_ui() -> void:
 	hud_info = _label(32, Color(1, 1, 1, 0.92)); hud_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_info, Control.PRESET_TOP_RIGHT, Vector2(-62, 128))
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
 	# rappel des commandes, seulement au début
-	hud = _panel(Color(0, 0, 0, 0), 0, 0)
+	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
 	var maptex: Texture2D = load("res://data/map.png")

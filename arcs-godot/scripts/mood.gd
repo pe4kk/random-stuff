@@ -3,10 +3,10 @@ class_name Mood
 const NAMES := ["Grand bleu", "Heure dorée", "Crépuscule"]
 ## az = d'où vient le soleil, el = sa hauteur (les ombres des montagnes sont précalculées : tools/bake_sun.py)
 const M := [
-	{"az": 230.0, "el": 28.0, "sun": Color(1.0, 0.96, 0.89), "power": 3.5, "amb": Color(0.48, 0.68, 1.0), "amb_e": 0.86, "expo": 0.74,
+	{"az": 230.0, "el": 28.0, "sun": Color(1.0, 0.96, 0.89), "power": 3.5, "amb": Color(0.48, 0.68, 1.0), "amb_e": 0.86, "expo": 0.71,
 	"zenith": Color(0.10, 0.31, 0.68), "middle": Color(0.36, 0.62, 0.88), "streak": Color(0.96, 0.97, 1.0), "streaks": 0.42,
 	"haze": Color(0.53, 0.68, 0.90), "dens": 0.000085, "far": Color(0.66, 0.83, 0.98), "halo": 0.45, "glow": Color(1.0, 0.94, 0.82),
-	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.58, 0.71, 0.92), "snow_sun": Color(0.93, 0.935, 0.945), "snow_cool": Color(0.77, 0.875, 1.0),
+	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.58, 0.71, 0.92), "snow_sun": Color(0.90, 0.93, 0.965), "snow_cool": Color(0.77, 0.875, 1.0),
 	"lo": Color(0.02, 0.03, 0.06), "hi": Color(1.0, 0.995, 0.975), "sat": 1.12},
 	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.88, 0.74), "power": 3.4, "amb": Color(0.46, 0.63, 0.98), "amb_e": 0.86, "expo": 0.76,
 	"zenith": Color(0.13, 0.30, 0.64), "middle": Color(0.50, 0.63, 0.84), "streak": Color(1.0, 0.88, 0.78), "streaks": 0.75,

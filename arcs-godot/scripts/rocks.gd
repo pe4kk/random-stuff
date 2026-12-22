@@ -33,7 +33,7 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: M
 		c.y = hf.height(c.x, c.z)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-		mm.mesh = talus if k.z == 20 else meshes[k.z % 10]; mm.instance_count = ids.size()
+		mm.mesh = talus if k.z == 20 else meshes[k.z % 10 + (4 if k.z >= 10 else 0)]; mm.instance_count = ids.size()
 		for q in ids.size():
 			var i := ids[q]
 			var r := raw[i * 6 + 2]
@@ -47,9 +47,14 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: M
 			mm.set_instance_custom_data(q, Color(v, v * 0.985, v * 0.97))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm; mi.material_override = mat; mi.position = c
-		mi.visibility_range_end = 2600.0 if k.z < 10 else (900.0 if k.z < 20 else 1100.0)
+		mi.visibility_range_end = 2600.0 if k.z < 10 else (700.0 if k.z < 20 else 900.0)
 		if k.z == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		if k.z < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
+			mi.visibility_range_end = 750.0
+			var m2 := mm.duplicate() as MultiMesh; m2.mesh = meshes[k.z + 4]
+			var loin := MultiMeshInstance3D.new(); loin.multimesh = m2; loin.material_override = mat; loin.position = c; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0; add_child(loin)
 
 func nearest(x: float, z: float, r: float) -> Dictionary:
 	var best := -1

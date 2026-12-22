@@ -42,7 +42,7 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 	return {"i": best, "d": bd, "rad": brad}
 
 func build(mat: Material, meshes: Array) -> void:
-	_build(_hf, self, mat, [meshes.slice(0, 3), meshes.slice(3, 6), meshes.slice(6, 9)], [[0.0, 170.0], [170.0, 560.0], [560.0, 3200.0]])
+	_build(_hf, self, mat, [meshes.slice(0, 3), meshes.slice(3, 6), meshes.slice(6, 9)], [[0.0, 130.0], [130.0, 560.0], [560.0, 3200.0]])
 
 ## seuils des niveaux de détail mesurés au centre du carré ; même découpage pour tous (pas de doublons)
 func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: Array) -> void:
