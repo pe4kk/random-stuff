@@ -83,4 +83,4 @@ Pour compter le matériel : pion 1, cavalier 3, fou 3, tour 5, dame 9.
 Clink est distribué sous GPL-3.0 (voir `LICENSE`), car il embarque Stockfish.js, lui-même sous
 GPL-3.0. Si tu publies le site, tu dois donc rendre son code source accessible.
 
-chess.js : BSD-2-Clause. React : MIT. Police Gabarito : OFL-1.1. Pièces et personnages : créés pour Clink.
+chess.js : BSD-2-Clause. React : MIT. Police Source Serif 4 : OFL-1.1. Pièces et personnages : créés pour Clink.

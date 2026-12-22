@@ -17,7 +17,7 @@
     "test:niveaux": "TOURNOI=1 vitest run tests/niveaux.test.ts --reporter=verbose --silent=false"
   },
   "dependencies": {
-    "@fontsource-variable/gabarito": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

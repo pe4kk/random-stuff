@@ -4,7 +4,7 @@ import { checkedKing, legalMoves, toFrenchSan, type Color, type Game } from '../
 import { trackPieces } from '../core/pieces'
 import { botOpponent } from '../opponents/opponent'
 import { Board } from './Board'
-import { BotGlass } from './BotGlass'
+import { BotPortrait } from './BotPortrait'
 import { Dialog } from './Dialog'
 import { outcomeText } from './labels'
 import { MoveList } from './MoveList'
@@ -39,7 +39,7 @@ export function GameScreen({ bot, human, onReview, onRematch, onLeave }: Props) 
   return (
     <main className="game">
       <section className="opponent">
-        <BotGlass bot={bot} />
+        <BotPortrait bot={bot} />
         <div>
           <h1>{bot.name}</h1>
           <p>

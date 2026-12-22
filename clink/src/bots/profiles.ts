@@ -28,9 +28,6 @@ export interface BotProfile {
   rating: string
   style: string
   description: string
-  color: string
-  /** Remplissage de son verre, de 0 à 1. */
-  level: number
   strength: Strength
   /** Débuts favoris, en notation internationale. Donnent un style sans changer la force. */
   openings: string[]
@@ -43,8 +40,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '400',
     style: 'Étourdi',
     description: 'Vient d’apprendre les règles et oublie souvent ses pièces.',
-    color: '#ffd9a0',
-    level: 0.1,
     strength: {
       kind: 'candidates',
       candidates: 30,
@@ -62,8 +57,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '700',
     style: 'Gourmande',
     description: 'Capture tout ce qui passe et réfléchit ensuite.',
-    color: '#ff9f6b',
-    level: 0.22,
     strength: {
       kind: 'candidates',
       candidates: 24,
@@ -81,8 +74,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '1000',
     style: 'Prudent',
     description: 'Roque vite, évite les échanges et laisse parfois filer une occasion.',
-    color: '#f2c230',
-    level: 0.34,
     strength: {
       kind: 'candidates',
       candidates: 16,
@@ -100,8 +91,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '1320',
     style: 'Régulière',
     description: 'Développe ses pièces simplement et attend ton erreur.',
-    color: '#8fd6c9',
-    level: 0.46,
     strength: { kind: 'elo', elo: 1320, movetime: 400 },
     openings: ['e4 e5 Nf3 Nc6 Bc4 Bc5', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', 'd4 d5 Nf3 Nf6 e3'],
   },
@@ -111,8 +100,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '1650',
     style: 'Classique',
     description: 'Occupe le centre avec les grands débuts de toujours.',
-    color: '#6fb1e8',
-    level: 0.58,
     strength: { kind: 'elo', elo: 1650, movetime: 500 },
     openings: ['d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7', 'd4 Nf6 c4 e6 Nc3 d5', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6'],
   },
@@ -122,8 +109,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '2000',
     style: 'Offensive',
     description: 'Choisit les débuts les plus tranchants pour attaquer tôt.',
-    color: '#ff6f7d',
-    level: 0.7,
     strength: { kind: 'elo', elo: 2000, movetime: 600 },
     openings: [
       'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6',
@@ -138,8 +123,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '2500',
     style: 'Solide',
     description: 'Construit une position sans faille, puis serre lentement.',
-    color: '#c7a6ff',
-    level: 0.84,
     strength: { kind: 'elo', elo: 2500, movetime: 800 },
     openings: ['c4 e5 Nc3 Nf6 g3', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6'],
   },
@@ -149,8 +132,6 @@ export const BOTS: readonly BotProfile[] = [
     rating: '3000+',
     style: 'Sans limite',
     description: 'Stockfish à pleine force. Aucun humain ne gagne ici.',
-    color: '#3d2bd1',
-    level: 1,
     strength: { kind: 'full', movetime: 1500 },
     openings: [],
   },

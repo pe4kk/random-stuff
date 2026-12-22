@@ -1,80 +1,73 @@
 import type { ReactNode } from 'react'
 import type { Color, PieceSymbol } from '../core/game'
 
-/**
- * Pièces dessinées pour Clink : des silhouettes d'échecs posées sur un pied de verre.
- * Toutes partagent la même base ; le reflet clair rappelle le verre.
- */
-const FOOT = 'C58 71 62 77 74 82 Q76 88 72 88 H28 Q24 88 26 82 C38 77 42 71'
+/** Pièces dessinées pour Clink : silhouettes tournées classiques, sur un même socle. */
+const BASE = <path d="M25 91 V86 Q25 79 32 79 H68 Q75 79 75 86 V91 Z" />
+const BODY = <path d="M43 52 C43 65 37 71 33 79 H67 C63 71 57 65 57 52 Z" />
 
-const SHAPES: Record<PieceSymbol, { body: ReactNode; shine: string }> = {
-  p: {
-    body: (
-      <>
-        <path d={`M57 52 ${FOOT} 43 52 Z`} />
-        <circle cx="50" cy="42" r="15" />
-      </>
-    ),
-    shine: 'M41 42 A9 9 0 0 1 48 33',
-  },
-  r: {
-    body: (
-      <path
-        d={`M27 18 H39 V27 H45 V18 H55 V27 H61 V18 H73 V40 C73 50 65 55 57 57 ${FOOT} 43 57 C35 55 27 50 27 40 Z`}
-      />
-    ),
-    shine: 'M34 34 V40 Q34 46 40 49',
-  },
-  b: {
-    body: (
-      <>
-        <path d={`M50 17 C64 28 71 37 71 46 C71 54 64 59 57 60 ${FOOT} 43 60 C36 59 29 54 29 46 C29 37 36 28 50 17 Z`} />
-        <circle cx="50" cy="13" r="5.5" />
-        <path className="cut" d="M61 30 L49 43" />
-      </>
-    ),
-    shine: 'M36 46 Q37 39 43 33',
-  },
-  n: {
-    body: (
-      <>
-        <path d="M30 82 C33 72 45 67 46 55 C40 57 37 63 30 63 C22 63 16 56 19 50 C26 40 28 29 41 23 L42 11 L54 20 C73 26 79 45 72 63 C70 71 70 77 74 82 Q76 88 72 88 H28 Q24 88 30 82 Z" />
-        <circle className="eye" cx="42" cy="36" r="3.4" />
-        <path className="cut" d="M60 33 C66 42 66 52 62 62" />
-      </>
-    ),
-    shine: 'M27 50 Q31 44 33 39',
-  },
-  q: {
-    body: (
-      <>
-        <path d={`M17 27 L33 40 L36 18 L50 36 L64 18 L67 40 L83 27 L74 53 Q69 60 57 61 ${FOOT} 43 61 Q31 60 26 53 Z`} />
-        <circle cx="17" cy="25" r="5" />
-        <circle cx="36" cy="16" r="5" />
-        <circle cx="64" cy="16" r="5" />
-        <circle cx="83" cy="25" r="5" />
-      </>
-    ),
-    shine: 'M31 48 Q34 53 41 54',
-  },
-  k: {
-    body: (
-      <>
-        <path d="M46 7 H54 V13 H61 V21 H54 V31 H46 V21 H39 V13 H46 Z" />
-        <path d={`M50 34 C58 24 78 25 78 40 C78 51 69 59 57 61 ${FOOT} 43 61 C31 59 22 51 22 40 C22 25 42 24 50 34 Z`} />
-        <path className="cut" d="M50 36 V52" />
-      </>
-    ),
-    shine: 'M30 41 Q30 35 36 34',
-  },
+const collar = (y: number, width: number) => <rect x={50 - width / 2} y={y} width={width} height="6" rx="3" />
+
+const SHAPES: Record<PieceSymbol, ReactNode> = {
+  p: (
+    <>
+      {BODY}
+      {BASE}
+      <circle cx="50" cy="36" r="13" />
+      {collar(48, 28)}
+    </>
+  ),
+  r: (
+    <>
+      <path d="M38 42 H62 L67 79 H33 Z" />
+      {BASE}
+      <path d="M28 19 H38 V27 H45 V19 H55 V27 H62 V19 H72 V36 L65 44 H35 L28 36 Z" />
+    </>
+  ),
+  b: (
+    <>
+      {BODY}
+      {BASE}
+      <path d="M50 17 C60 26 67 33 67 42 C67 50 60 54 50 54 C40 54 33 50 33 42 C33 33 40 26 50 17 Z" />
+      <circle cx="50" cy="13" r="4.5" />
+      <path className="cut" d="M59 29 L49 41" />
+      {collar(52, 32)}
+    </>
+  ),
+  n: (
+    <>
+      <path d="M33 79 C33 66 48 60 49 47 C43 48 40 53 35 57 C30 61 21 57 21 50 C22 44 28 38 31 29 C33 22 39 18 45 17 L46 8 L55 17 C71 21 78 36 75 54 C73 64 69 70 69 79 Z" />
+      {BASE}
+      <circle className="eye" cx="43" cy="32" r="3" />
+      <path className="cut" d="M60 27 C68 35 69 46 66 57" />
+    </>
+  ),
+  q: (
+    <>
+      {BODY}
+      {BASE}
+      <path d="M24 24 L35 52 H65 L76 24 L62 38 L58 18 L50 36 L42 18 L38 38 Z" />
+      <circle cx="24" cy="22" r="4.5" />
+      <circle cx="42" cy="15" r="4.5" />
+      <circle cx="58" cy="15" r="4.5" />
+      <circle cx="76" cy="22" r="4.5" />
+      {collar(50, 36)}
+    </>
+  ),
+  k: (
+    <>
+      {BODY}
+      {BASE}
+      <path d="M47 6 H53 V12 H59 V18 H53 V30 H47 V18 H41 V12 H47 Z" />
+      <path d="M35 52 C22 40 27 26 39 26 C46 26 50 31 50 35 C50 31 54 26 61 26 C73 26 78 40 65 52 Z" />
+      {collar(50, 36)}
+    </>
+  ),
 }
 
 export function Piece({ type, color }: { type: PieceSymbol; color: Color }) {
-  const { body, shine } = SHAPES[type]
   return (
     <svg className={`piece piece-${color}`} viewBox="0 0 100 100" aria-hidden="true">
-      {body}
-      <path className="shine" d={shine} />
+      {SHAPES[type]}
     </svg>
   )
 }

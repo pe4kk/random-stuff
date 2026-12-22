@@ -5,7 +5,7 @@ const LIBRARIES = [
   ['Stockfish', 'projet d’origine, GPL-3.0', 'https://github.com/official-stockfish/Stockfish'],
   ['chess.js', 'règles du jeu, BSD-2-Clause', 'https://github.com/jhlywa/chess.js'],
   ['React', 'interface, MIT', 'https://github.com/facebook/react'],
-  ['Gabarito', 'police de caractères, OFL-1.1', 'https://fontsource.org/fonts/gabarito'],
+  ['Source Serif 4', 'police de caractères, OFL-1.1', 'https://fontsource.org/fonts/source-serif-4'],
 ] as const
 
 export function Credits({ onClose }: { onClose: () => void }) {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BOTS, type BotProfile } from '../bots/profiles'
 import type { Color } from '../core/game'
-import { BotGlass } from './BotGlass'
+import { BotPortrait } from './BotPortrait'
 import { Credits } from './Credits'
 import { Piece } from './Piece'
 
@@ -28,7 +28,7 @@ export function HomeScreen({ initialBot, initialColor, onStart }: Props) {
     <main className="home">
       <header>
         <h1>Clink</h1>
-        <p>Choisis ton adversaire. Plus son verre est plein, plus il est fort.</p>
+        <p>Choisis ton adversaire, du plus facile au plus fort.</p>
       </header>
 
       <form
@@ -42,7 +42,7 @@ export function HomeScreen({ initialBot, initialColor, onStart }: Props) {
           {BOTS.map((b) => (
             <label key={b.id}>
               <input type="radio" name="bot" value={b.id} checked={b === bot} onChange={() => setBot(b)} />
-              <BotGlass bot={b} />
+              <BotPortrait bot={b} />
               <span className="name">{b.name}</span>
               <span className="rating">≈ {b.rating}</span>
             </label>
