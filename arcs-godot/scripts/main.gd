@@ -392,16 +392,16 @@ func _process(dt: float) -> void:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
 				_message(skier.crash_msg, 2.0); audio.crash(skier.crash_msg, skier.force); _puff(0.4 + 0.6 * skier.force)
-			if ev == "jump": audio.play("jump", 0.7)
+			if ev == "jump": audio.play("jump", _loud(0.8))
 			if ev == "jumped": _jumped(skier.jump_info)
 			if ev == "land": _puff(0.5)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
-			if ev == "branch": audio.play("branch", clampf(0.35 + skier.speed() / 25.0, 0.0, 0.9)); _shed(skier.shaken, 0.35)
+			if ev == "branch": audio.play("branch", _loud(0.9)); _shed(skier.shaken, 0.35)
 			if ev == "tree": audio.play("tree", 0.4 + 0.5 * skier.force); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
-			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", 0.6)
+			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", _loud(0.8))
 			if ev == "rise": _puff(0.25)
-			if ev == "land": audio.play("land", clampf(skier.speed() / 15.0, 0.3, 1.0))
+			if ev == "land": audio.play("land", _loud(1.0))
 			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
 		skier.events.clear()
 		for n in slalom.sounds: audio.play(n, 0.8)
@@ -409,7 +409,7 @@ func _process(dt: float) -> void:
 		_whoosh_t -= dt
 		if _whoosh_t <= 0.0 and skier.speed() > 11.0 and not frozen:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
-			if tn.i >= 0: audio.play("whoosh", clampf(skier.speed() / 25.0, 0.3, 1.0)); _whoosh_t = 0.35
+			if tn.i >= 0: audio.play("whoosh", _loud(0.9)); _whoosh_t = 0.35
 		_objects(dt); _edge(dt)
 		if not args.has("side"):
 			_update_body(dt)
@@ -417,7 +417,7 @@ func _process(dt: float) -> void:
 		forest.see_through(camera.position, v_pos + Vector3(0, 0.7, 0))
 		_update_snow_fx()
 		_update_hud(dt)
-		if skier.plant < _plant_prev - 0.5: audio.play("pole", 0.5)
+		if skier.plant < _plant_prev - 0.5: audio.play("pole", _loud(0.6))
 		_plant_prev = skier.plant
 		audio.update(dt, skier, frozen, station.lift_near, crowd.who, camera.position)
 	if not (menu.visible and menu.page != "home") and not map_view.visible: station.update(dt, camera.position)
@@ -629,6 +629,9 @@ func _side_view() -> void:
 		camera.look_at(skier.pos + Vector3(0, ty, 0))
 
 ## objets touchés pendant cette image : bruit, neige, mouvement
+## volume d'un petit bruit : il grandit avec la vitesse, comme la glisse
+func _loud(top: float) -> float: return top * lerpf(0.15, 1.0, clampf(skier.speed() / 28.0, 0.0, 1.0))
+
 func _objects(dt: float) -> void:
 	for h in station.props.hits:
 		match h[0]:

@@ -14,6 +14,7 @@ func _initialize() -> void:
 		while t < c.sec:
 			await process_frame
 			var now := Time.get_ticks_usec(); var dt := minf((now - last) / 1e6, 0.1); last = now; t += dt; acc += dt; fr += 1
+			if OS.has_environment("KMH") and int(t) != int(t - dt): print("KMH %s %d" % [n, s.speed() * 3.6])
 			while acc > 1.0 / 120.0:
 				acc -= 1.0 / 120.0
 				var i: Dictionary = m._pilot() if c.pilot else {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false}
@@ -65,10 +66,11 @@ func _find(what: String, xs, zs, k0: int) -> void:
 func _start(n: String, c: Dictionary) -> void:
 	match n:
 		"lent": c.vmax = 25; _run(c, 100.0)
+		"crescendo": c.vmax = 110; m._route.clear(); m._route_i = 0; m._build_route(["Belvédère", "Cachette"]); _run(c, 68.0); s.vel = s.vel.normalized() * 6.0; c.sec = 16.0
 		"piste": c.vmax = 60; _run(c, 78.0)
 		"vite": c.vmax = 105; _run(c, 60.0)
 		"virages": c.vmax = 60; _run(c, 78.0); c.pilot = false
-		"freine": c.vmax = 80; _run(c, 78.0); c.in = {"brake": 0.6}; c.sec = 5.0
+		"freine": c.vmax = 80; _run(c, 78.0); c.in = {"brake": 1.0, "tuck": 0.0, "push": 0.0}; c.sec = 8.0
 		"bosses": c.vmax = 40; _route("225831772", c)
 		"poudreuse": s.place(560, 1330, 0); var g: Vector3 = m.core.normal(560, 1330, 6.0); s.place(560, 1330, atan2(g.x, g.z)); s.vel = Vector3(g.x, 0, g.z).normalized() * 12.0
 		"sapin": _find("Sapin", m.forest.xs, m.forest.zs, 20000); c.sec = 4.0

@@ -24,6 +24,7 @@ var _scan := 0.0
 var _far_bird := []
 var _bells: AudioStream
 var _low: AudioEffectLowPassFilter
+var _open: AudioEffectLowPassFilter      # la glisse et le vent s'éclaircissent avec la vitesse
 
 func _ready() -> void:
 	# chocs : un peu de l'espace autour ; tout passe par un filtre qui étouffe pendant la pause
@@ -33,9 +34,13 @@ func _ready() -> void:
 		var li := AudioEffectHardLimiter.new(); li.ceiling_db = -0.5; AudioServer.add_bus_effect(b, li)
 		AudioServer.add_bus(); var c := AudioServer.bus_count - 1; AudioServer.set_bus_name(c, "Chocs"); AudioServer.set_bus_send(c, "Montagne")
 		var rv := AudioEffectReverb.new(); rv.room_size = 0.75; rv.damping = 0.7; rv.spread = 1.0; rv.hipass = 0.25; rv.dry = 1.0; rv.wet = 0.07; rv.predelay_msec = 120.0; AudioServer.add_bus_effect(c, rv)
+		AudioServer.add_bus(); var d := AudioServer.bus_count - 1; AudioServer.set_bus_name(d, "Glisse"); AudioServer.set_bus_send(d, "Montagne")
+		var op := AudioEffectLowPassFilter.new(); op.cutoff_hz = 1500.0; op.resonance = 0.3; op.db = AudioEffectFilter.FILTER_12DB; AudioServer.add_bus_effect(d, op)
+		var so := AudioEffectLowPassFilter.new(); so.cutoff_hz = 5500.0; so.resonance = 0.3; AudioServer.add_bus_effect(c, so)      # chocs arrondis, sans claquement
 	_low = AudioServer.get_bus_effect(AudioServer.get_bus_index("Montagne"), 0)
+	_open = AudioServer.get_bus_effect(AudioServer.get_bus_index("Glisse"), 0)
 	for n in LOOPS:
-		var p := AudioStreamPlayer.new(); p.stream = _loop(n); p.volume_db = -80.0; p.bus = "Montagne"; add_child(p)
+		var p := AudioStreamPlayer.new(); p.stream = _loop(n); p.volume_db = -80.0; p.bus = "Montagne" if n in ["ambience", "trees_wind", "lift"] else "Glisse"; add_child(p)
 		p.play(randf() * p.stream.get_length() * 0.9); loops[n] = p; gains[n] = 0.0
 	for n in SHOTS:
 		var v := []
@@ -68,7 +73,7 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 		if q.get_playback_position() > p.get_playback_position(): p = q      # tout est pris : le plus ancien laisse sa place
 	var plain := n in PLAIN
 	p.stream = v[i]; p.bus = "Master" if plain else "Chocs"
-	p.volume_db = linear_to_db(maxf(vol, 0.001)); p.pitch_scale = pitch * (1.0 if plain else randf_range(0.94, 1.06)); p.play()
+	p.volume_db = linear_to_db(maxf(vol, 0.001)) - (0.0 if plain else 4.0); p.pitch_scale = pitch * (1.0 if plain else randf_range(0.94, 1.06)); p.play()
 
 ## bruit d'une chute, selon ce qu'on a heurté
 func crash(what: String, force: float) -> void:
@@ -90,6 +95,8 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 	_t += dt
 	var speed := s.speed(); var g := s.grounded and s.crash_t <= 0.0 and not frozen; var on := s.on_piste; var rock := s.on_rock > 0
 	var v8 := clampf(speed / 8.0, 0.0, 1.0); var fast := clampf(speed / 28.0, 0.0, 1.0)
+	var cres := 0.10 + 0.90 * pow(clampf(speed / 31.0, 0.0, 1.0), 1.25)      # crescendo : la glisse grandit régulièrement jusqu'à 110 km/h
+	_open.cutoff_hz = lerpf(_open.cutoff_hz, 1100.0 + 5200.0 * pow(clampf(speed / 31.0, 0.0, 1.0), 1.4), minf(1.0, dt * 4.0))
 	_scan -= dt
 	if _scan <= 0.0:                      # épicéas autour : leur souffle, et un vent un peu coupé
 		_scan = 0.4; var k := 0
@@ -99,21 +106,21 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 	var bump := clampf(absf(s.compress), 0.0, 1.0) * 0.5 + s.mogul * 0.35 * smoothstep(0.1, 0.6, s.hf.bump(s.pos.x, s.pos.z))      # la semelle appuie : la neige répond
 	var edge := clampf(s.carve * 1.4, 0.0, 1.0); var skid := clampf(maxf(s.skid, s.brake), 0.0, 1.0)
 	var target := {
-		"glide": (v8 * (0.35 + 0.45 * fast) * on * (1.0 - 0.6 * maxf(edge, skid)) * (1.0 + bump)) if g and not rock else 0.0,
-		"carve": (edge * v8 * (0.45 + 0.55 * on) * (0.6 + 0.4 * fast + bump)) if g and not rock else 0.0,
-		"scrape": (skid * clampf(speed / 4.0, 0.0, 1.0) * (0.35 + 0.65 * on) * 0.8) if g and not rock else 0.0,
-		"powder": ((1.0 - on) * clampf(speed / 7.0, 0.0, 1.0) * (0.55 + 0.35 * maxf(edge, skid) + bump)) if g and not rock else 0.0,
+		"glide": (v8 * cres * 0.9 * on * (1.0 - 0.6 * maxf(edge, skid)) * (1.0 + bump)) if g and not rock else 0.0,
+		"carve": (edge * v8 * (0.45 + 0.55 * on) * cres * (0.95 + bump)) if g and not rock else 0.0,
+		"scrape": (skid * (0.35 + 0.65 * on) * 1.1 * pow(clampf(speed / 27.0, 0.0, 1.0), 1.15)) if g and not rock else 0.0,      # le freinage s'éteint avec la vitesse
+		"powder": ((1.0 - on) * clampf(speed / 7.0, 0.0, 1.0) * (0.2 + 0.8 * cres) * (0.6 + 0.35 * maxf(edge, skid) + bump)) if g and not rock else 0.0,
 		"rockslide": (0.3 + 0.5 * fast) * v8 if g and rock else 0.0,
-		"wind": 0.0 if frozen else pow(fast, 1.7) * (0.95 if s.grounded else 1.1) * (1.0 - 0.25 * _trees),
-		"wind_air": 0.0 if frozen else pow(clampf((speed - 9.0) / 24.0, 0.0, 1.0), 1.8) * 0.7,
+		"wind": 0.0 if frozen else pow(clampf(speed / 31.0, 0.0, 1.0), 1.9) * (0.75 if s.grounded else 0.9) * (1.0 - 0.25 * _trees),
+		"wind_air": 0.0 if frozen else pow(clampf((speed - 9.0) / 24.0, 0.0, 1.0), 1.8) * 0.4,
 		"lift": 0.0 if frozen else 0.5 * pow(1.0 - smoothstep(6.0, 80.0, lift), 1.6),
-		"ambience": (0.5 if frozen else 0.6) * (1.0 - 0.5 * fast),
+		"ambience": (0.4 if frozen else 0.42) * (1.0 - 0.5 * fast),
 		"trees_wind": _trees * 0.6 * (1.0 - 0.4 * fast),
 	}
 	for n in LOOPS:
 		var slow: bool = n in ["ambience", "lift", "trees_wind"]
 		var tg: float = target[n]
-		gains[n] += (tg - gains[n]) * minf(1.0, dt * (1.5 if slow else (22.0 if tg > gains[n] else 14.0)))      # le contact avec la neige s'entend tout de suite
+		gains[n] += (tg - gains[n]) * minf(1.0, dt * (1.5 if slow else (8.0 if tg > gains[n] else 7.0)))      # tout entre et sort en fondu
 		var p: AudioStreamPlayer = loops[n]; var silent: bool = muted or gains[n] < 0.002
 		p.volume_db = -80.0 if silent else linear_to_db(gains[n])
 		if p.stream_paused != silent: p.stream_paused = silent
