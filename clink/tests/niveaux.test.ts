@@ -8,8 +8,10 @@ import { nodeEngine } from './nodeEngine'
 /**
  * Tournoi entre bots voisins : vérifie l'ordre des niveaux, pas leur Elo exact.
  * Long, donc lancé seulement par `npm run test:niveaux`.
+ * Variables facultatives : PARTIES (nombre par match) et GRAINE (autre tirage).
  */
-const GAMES = 20
+const GAMES = Number(process.env.PARTIES ?? 20)
+const SEED = Number(process.env.GRAINE ?? 0)
 
 describe.runIf(process.env.TOURNOI)('tournoi', () => {
   const engine = nodeEngine()
@@ -18,7 +20,7 @@ describe.runIf(process.env.TOURNOI)('tournoi', () => {
   for (const [i, stronger] of BOTS.slice(1, 5).entries()) {
     const weaker = BOTS[i]!
     it(`${stronger.name} bat ${weaker.name}`, { timeout: 3_600_000 }, async () => {
-      const random = seeded(i + 1)
+      const random = seeded(SEED * 100 + i + 1)
       let points = 0
       let plies = 0
       for (let n = 0; n < GAMES; n++) {
