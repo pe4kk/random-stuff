@@ -38,6 +38,7 @@ var v_lean := 0.0
 var _p0 := []
 var v_flip := 0.0
 var _cork := 0.0                 # rotation désaxée
+var _steep := 0.0                # 0..0.7 : raideur de la pente devant, au-delà de 14°
 var _show := 0.0                 # 0..1 : une figure est en cours (caméra, ralenti)
 var _style := {"last": "", "n": 0}
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
@@ -159,7 +160,7 @@ func _ready() -> void:
 			skier.step(STEP, _pilot()); slalom.step(STEP, skier)
 			for ev in skier.events:
 				if ev == "jumped": print("SAUT %.1f s %d m" % [skier.jump_info.t, roundi(skier.jump_info.d)])
-				if ev == "crash": crashes += 1; print("CHUTE t=%.1f %s" % [tsim, skier.crash_msg])
+				if ev == "crash": crashes += 1; print("CHUTE t=%.1f %s (%d, %d)" % [tsim, skier.crash_msg, skier.pos.x, skier.pos.z])
 			skier.events.clear()
 			if skier.on_piste < 0.3: off += STEP
 			tsim += STEP
@@ -792,8 +793,13 @@ func _update_camera(dt: float, snap: bool) -> void:
 			var rk := rocks.nearest(target.x, target.z, 6.0)
 			var free: bool = (tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13) and (rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0)
 			if free and station.hit(Vector2(target.x, target.z), 0.6, p.y + height).is_empty() and rocks.probe(Vector3(target.x, p.y + height, target.z), 0.5) == Vector3.ZERO: break
+		# pente raide : la caméra prend de la hauteur et plonge vers le bas, on voit où l'on va tomber
+		var gr := (core.height(p.x - back.x * 5.0, p.z - back.z * 5.0) - core.height(p.x + back.x * 22.0, p.z + back.z * 22.0)) / 27.0
+		var st := clampf(gr - 0.25, 0.0, 0.7) * (1.0 - 0.7 * _show)
+		_steep = st if snap else lerpf(_steep, st, 1.0 - exp(-2.2 * dt))
+		height += _steep * 2.6
 		target.y = maxf(p.y + height + look_off.y * -3.0, core.height(target.x, target.z) + 1.3)
-		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0, 0)
+		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0 - _steep * 6.5, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
 	k = 1.0 if snap else 1.0 - exp(-6.0 * dt)
 	_cam_off = _cam_off.lerp(target - p, k)
@@ -805,7 +811,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 	camera.look_at(cam_look)
 	var sh := smoothstep(21.0, 36.0, sp) * (1.0 if skier.grounded else 0.2)
 	if sh > 0.0 and not snap and menu.opts.shake: camera.rotate_object_local(Vector3.RIGHT, sin(skier.t * 47.0) * 0.0022 * sh); camera.rotate_object_local(Vector3.UP, sin(skier.t * 39.0 + 1.0) * 0.0016 * sh)
-	camera.fov = lerpf(camera.fov, (74.0 if cam_mode == 2 else 62.0) + minf(22.0, sp * 0.62), 1.0 if snap else minf(1.0, dt * 2.0))
+	camera.fov = lerpf(camera.fov, 62.0 + minf(22.0, sp * 0.62) + _steep * 8.0, 1.0 if snap else minf(1.0, dt * 2.0))
 
 # --------------------------------------------------------------- neige : traces et gerbes
 func _make_spray() -> GPUParticles3D:

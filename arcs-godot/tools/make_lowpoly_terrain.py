@@ -1,4 +1,5 @@
 """Taille le relief réel en facettes nettes (triangulation irrégulière), en gardant les pistes, routes et bâtiments lisses.
+Lancer steepen.py data/ avant (relief réel dont les pentes raides sont accentuées).
 Usage : python make_lowpoly_terrain.py data/  -> core_low.f32, mid_low.f32, far_low.f32, core_tint.png, mid_tint.png (une teinte par facette)
 Le jeu ET la physique lisent ces mêmes fichiers : ce qu'on voit est ce qu'on skie."""
 import numpy as np, sys, os, json
@@ -29,7 +30,7 @@ def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0, keep_tris=False):
     if keep_tris: CLIFF.extend([x[T.simplices], z[T.simplices]])
     print(len(T.simplices), "facettes, écart moyen %.2f m, max %.1f m" % (np.abs(out - h).mean(), np.abs(out - h).max())); return out, tint
 load = lambda f, n: np.fromfile(os.path.join(d, f), np.float32).reshape(n, n).astype(np.float64)
-h = load("core_h.f32", 2048); m = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).astype(float) / 255
+h = load("core_steep.f32", 2048); m = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).astype(float) / 255
 feat = json.load(open(os.path.join(d, "features.json"))); N = 2048
 # --- terrassement : une piste est une plateforme presque plate en travers, taillée dans la pente, avec un talus net de chaque côté
 LIM = {"novice": 3.0, "easy": 3.5, "intermediate": 6.0, "advanced": 10.0, "expert": 14.0, "freeride": 90.0}      # dévers maximal (degrés)
@@ -125,7 +126,7 @@ low = c * (1 - w) + h * w + add + lip; low.astype(np.float32).tofile(os.path.joi
 tx, tz = CLIFF; ty = map_coordinates(low, [tz, tx], order=1); V = np.stack([(tx + .5) * 2 - 2048, ty, (tz + .5) * 2 - 2048], -1)
 nr = np.cross(V[:, 2] - V[:, 0], V[:, 1] - V[:, 0]); L = np.linalg.norm(nr, axis=1); nr /= np.maximum(L, 1e-6)[:, None]; nr *= np.sign(nr[:, 1])[:, None]
 cx, cz = tx.mean(1).astype(int).clip(0, N - 1), tz.mean(1).astype(int).clip(0, N - 1)
-ok = (1 - nr[:, 1] > 0.315) & (L > 1.0) & (maximum_filter(R, 5)[cz, cx] < .05) & (m[cz, cx, 3] < .3); ok &= (np.abs(V[..., [0, 2]]).max((1, 2)) < 2010)      # au bord, la triangulation donne des lames de 300 m
+ok = (1 - nr[:, 1] > 0.355) & (L > 1.0) & (maximum_filter(R, 5)[cz, cx] < .05) & (m[cz, cx, 3] < .3); ok &= (np.abs(V[..., [0, 2]]).max((1, 2)) < 2010)      # au bord, la triangulation donne des lames de 300 m
 V, nr = V[ok], nr[ok]; _, iv = np.unique(np.round(V.reshape(-1, 3) / .05).astype(int), axis=0, return_inverse=True); iv = iv.ravel(); av = np.zeros((iv.max() + 1, 3)); np.add.at(av, iv, np.repeat(nr, 3, 0))
 V = V + (av / np.maximum(np.linalg.norm(av, axis=1), 1e-6)[:, None])[iv].reshape(-1, 3, 3) * 0.22      # décalées ensemble aux sommets communs : pas de jour entre deux faces
 fl = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])[:, 1] > 0; V[fl] = V[fl][:, [0, 2, 1]]        # face avant de Godot : sens horaire
