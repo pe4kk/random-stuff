@@ -12,6 +12,8 @@ var mask: Mask
 var forest: Forest
 var rocks: Rocks
 var station: Station
+var solids: Solids
+var on_rock := 0               # matière sous les skis : 0 neige, 1 roche, 2 toit enneigé, 3 dessus d'un objet
 var pos := Vector3.ZERO
 var vel := Vector3.ZERO
 var yaw := 0.0
@@ -45,6 +47,10 @@ var force := 1.0               # violence de la dernière chute 0..1
 var thud := 0.0
 var _skip := false
 var _branch := 0.0
+var jolt_free := 1.2            # petits gradins amortis par les genoux (m/s)
+var jolt_max := 7.0
+var _jolt := 0.0                # chocs récents contre une face de rocher
+var shaken := -1                # dernier sapin secoué
 var over := 0.0               # braquage forcé trop longtemps à haute vitesse : la carre dérape
 var takeoff := Vector3.ZERO
 var spin := 0.0
@@ -57,10 +63,27 @@ var _free := 0.0              # quelques instants sans obstacles pour sortir d'u
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
 	hf = h; mask = m; forest = f
 
+## sol sous (x, z) : la neige, ou ce qui dépasse d'elle (dalle, paroi, toit) sans être plus haut qu'une marche
+func _h(x: float, z: float) -> float:
+	var g := hf.height(x, z)
+	if solids == null or not solids.near(x, z): return g
+	return maxf(g, solids.ground(x, z, pos.y + 0.35)[0])
+
+func _n() -> Vector3:
+	on_rock = 0
+	if solids != null and solids.near(pos.x, pos.z):
+		var g: Array = solids.ground(pos.x, pos.z, pos.y + 0.35)
+		if g[0] > hf.height(pos.x, pos.z) + 0.01:
+			on_rock = g[1]; var e := 0.35; var lim := 0.6
+			var f := func(x: float, z: float) -> float: return clampf(_h(x, z), g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
+			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
+	return hf.normal(pos.x, pos.z)
+
 func speed() -> float:
 	return vel.length()
 
 func place(x: float, z: float, y_aw: float) -> void:
+	_jolt = 0.0
 	pos = Vector3(x, hf.height(x, z), z)
 	vel = Vector3.ZERO
 	yaw = y_aw
@@ -72,6 +95,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
+	_jolt = 0.0
 	if crash_t > 0.0: return
 	if v == Vector3.INF: v = vel
 	crash_t = RISE; crash_msg = msg; wobble = 0.0; rising = false; _skip = false
@@ -92,7 +116,8 @@ func _fall(dt: float, inp: Dictionary) -> void:
 	if not rising:
 		doll.step(dt, self)
 		vel = doll.vel; pos = Vector3(doll.com.x, 0, doll.com.z)
-		var g := hf.height(pos.x, pos.z); pos.y = maxf(g, doll.com.y - 0.95); normal = hf.normal(pos.x, pos.z)
+		pos.y = doll.com.y - 0.3; var g := _h(pos.x, pos.z); pos.y = maxf(g, doll.com.y - 0.95); normal = hf.normal(pos.x, pos.z)
+		if station != null: station.props.touch(self, dt)
 		if doll.thud > 3.0 and doll.t > 0.15: thud = doll.thud; events.append("thud")
 		doll.thud = 0.0
 		# une nouvelle pression sur Espace ou schuss, une fois ralenti, abrège l'attente
@@ -113,7 +138,7 @@ func _way_out() -> float:
 		var ok := true
 		for d in [1.5, 3.0, 5.0]:
 			var x: float = pos.x + sin(base + o) * d; var z: float = pos.z + cos(base + o) * d
-			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (station != null and station.hit(Vector2(x, z), 0.8).size() > 0): ok = false
+			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false
 		if ok: return base + o
 	return base
 
@@ -134,7 +159,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	var steer: float = inp.steer * (1.0 - 0.35 * wobble)
 
 	if grounded:
-		var n := hf.normal(pos.x, pos.z)
+		var n := _n()
 		normal = n
 		var d := Vector3(sin(yaw), 0, cos(yaw))
 		d = (d - n * d.dot(n)).normalized()
@@ -168,7 +193,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
-		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder + 0.15 * brake + 0.12 * sk
+		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
 		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * (0.01 * sp * sp + 0.25 * sp)
 		if sp > 0.01:
@@ -180,7 +205,13 @@ func step(dt: float, inp: Dictionary) -> void:
 		if brake > 0.05 and sp > 0.01:
 			a -= vel * (minf(brake * 5.5, sp / dt) / sp)
 		vel += a * dt
+		# rampe de roche : l'élan qui bute contre la face se paie, même si les skis montent dessus
+		_jolt *= exp(-dt / 0.05)
+		if on_rock == 1: _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
 		vel -= n * vel.dot(n)
+		if _jolt > jolt_max and safe <= 0.0: _crash("Rocher !", vel * 0.8 + n * 0.8, Vector3.ZERO, -vel * 0.25); return
+		if _jolt > 2.4 and wobble < 0.2: vel *= 1.0 - 0.05 * _jolt; _stagger(_jolt / 6.0); events.append("bump")
+		if on_rock == 1 or on_rock == 3: sk = maxf(sk, 0.7)
 		skid += (maxf(sk, brake * minf(1.0, sp / 6.0)) - skid) * minf(1.0, dt * 10.0)
 		carve += (minf(1.0, abs_s * sp / 14.0) * (1.0 - sk) - carve) * minf(1.0, dt * 6.0)
 		var sgn := 1 if steer > 0.3 else (-1 if steer < -0.3 else 0)
@@ -199,12 +230,13 @@ func step(dt: float, inp: Dictionary) -> void:
 		var target_lean := clampf(atan2(lat_acc, G), -0.95, 0.95)
 		lean += (target_lean - lean) * minf(1.0, dt * 8.0)
 		pos += vel * dt
-		var ty := hf.height(pos.x, pos.z)
-		if sp > 8.0 and _lifts_off(sp):
+		var ty := _h(pos.x, pos.z)
+		if ty < pos.y - 0.22 - 2.5 * sp * dt: _take_off()                    # bord de dalle ou de toit : on tombe, on ne se téléporte pas
+		elif sp > 8.0 and _lifts_off(sp):
 			if _jump_held: _pop(n); _need_release = true        # Espace tenu sur la lèvre : l'impulsion part au bon moment
 			_take_off()
 		else:
-			pos.y = ty
+			pos.y = ty if ty - pos.y < 0.04 + 1.1 * sp * dt else pos.y + 0.03 + 0.8 * sp * dt      # une marche se monte en douceur
 		if not inp.jump: _need_release = false
 		var hold: bool = inp.jump and not _need_release
 		if hold and grounded: _jump_held = true
@@ -231,22 +263,22 @@ func step(dt: float, inp: Dictionary) -> void:
 		air_time += dt
 		pos += vel * dt
 		lean *= exp(-dt * 3.0)
-		var ty := hf.height(pos.x, pos.z)
+		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
-			var n := hf.normal(pos.x, pos.z)
+			pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
 			normal = n
 			var vn := vel.dot(n)
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
-			pos.y = ty
+			pos.y = minf(ty, pos.y + 0.12)
 			grounded = true; _popped = false; _jump_held = false
 			compress = -minf(1.0, impact / 9.0)
 			var d := Vector3(sin(yaw), 0, cos(yaw))
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
-			if impact > 15.0 or (hs > 9.0 and align < 0.35 and air_time > 1.0):
-				var f := vel; _crash("Réception trop violente" if impact > 15.0 else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+			if impact > (10.0 if hard else 15.0) or (hs > 9.0 and align < 0.35 and air_time > 1.0):
+				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
@@ -257,7 +289,7 @@ func step(dt: float, inp: Dictionary) -> void:
 					events.append("jumped")
 				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
 				if impact > 3.0: events.append("land")
-				if impact > 10.5: _stagger((impact - 8.0) / 7.0)
+				if impact > (5.5 if hard else 10.5): _stagger((impact - (4.0 if hard else 8.0)) / 7.0)
 				if hs > 2.0 and align > 0.4:
 					var target := atan2(hv.x, hv.z)
 					var fwd := target if d.dot(hv) >= 0.0 else target + PI
@@ -283,16 +315,16 @@ func step(dt: float, inp: Dictionary) -> void:
 
 ## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
 func _lifts_off(sp: float) -> bool:
-	var h0 := hf.height(pos.x, pos.z)
+	var h0 := _h(pos.x, pos.z)
 	var b := 1.2 / sp
-	var vy := maxf(vel.y, (h0 - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b)
+	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
 	for u in [0.05, 0.11, 0.2]:
-		if h0 + vy * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
+		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
 	vel.y = vy
 	return true
 
 func _ground_soon(u: float) -> bool:
-	return pos.y + vel.y * u - 0.5 * G * u * u < hf.height(pos.x + vel.x * u, pos.z + vel.z * u)
+	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
 	vel += n * (3.0 + 3.4 * clampf(compress, 0.0, 1.0)); pos.y += 0.05; compress = 0.0
@@ -307,40 +339,50 @@ func _collide(dt: float) -> void:
 		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
 		vel *= 0.3
 		pos.y = hf.height(pos.x, pos.z)
-	if _free > 0.0: return
+	if station != null: station.props.touch(self, dt)
+	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
 	var tr := forest.nearest(pos.x, pos.z, 4.0)
 	if tr.i >= 0:
 		var h: float = forest.hs[tr.i]; var g := hf.height(pos.x, pos.z)
 		var o := Vector2(pos.x - forest.xs[tr.i], pos.z - forest.zs[tr.i]); var l := maxf(0.001, o.length())
-		if l < tr.rad and pos.y < g + h * 0.9: _impact(o / l, tr.rad - l, "Sapin !")
-		elif l < maxf(tr.rad + 0.3, minf(2.8, h * 0.27)) and pos.y < g + h * 0.35 and speed() > 2.0:
+		if l < tr.rad and pos.y < g + h * 0.9:
+			var c := -(vel.x * o.x + vel.z * o.y) / l
+			if c > 1.5: forest.shake(tr.i, -o / l, minf(1.0, c / 14.0)); shaken = tr.i; events.append("tree")
+			_impact(o / l, tr.rad - l, "Sapin !")
+		elif l < maxf(tr.rad + 0.3, minf(2.8, h * 0.27) * (1.0 - clampf((pos.y - g) / h, 0.0, 1.0))) and speed() > 2.0:
 			vel -= Vector3(vel.x, 0, vel.z) * 1.1 * dt
-			if _branch <= 0.0: _branch = 0.5; events.append("branch")
+			if _branch <= 0.0: _branch = 0.5; events.append("branch"); forest.shake(tr.i, Vector2(vel.x, vel.z).normalized(), minf(0.4, speed() / 40.0)); shaken = tr.i
 			if speed() > 9.0: wobble = maxf(wobble, 0.35)
 	if crash_t > 0.0: return
 	if rocks != null:
-		var up := 0.35 if grounded else 0.05
-		var e := rocks.probe(pos + Vector3(0, up, 0), 0.3)
-		if e == Vector3.ZERO: e = rocks.probe(pos + Vector3(0, up + 0.6, 0), 0.3)
-		if e != Vector3.ZERO: var m := e.length(); _impact(Vector2(e.x, e.z) / m, m, "Rocher !")
+		# deux boules, genoux et buste ; une face presque plate est un sol (voir _h), pas un mur
+		for up in [0.68, 1.25]:
+			var e := rocks.probe(pos + Vector3(0, up, 0), 0.3)
+			var m := e.length(); var f := Vector2(e.x, e.z)
+			if m < 0.001: continue
+			if f.length() < 0.55 * m:
+				if e.y > 0.0: pos.y += minf(m, 0.12); vel.y = maxf(vel.y, 0.0)       # tombé dans un creux entre deux blocs : on remonte dessus
+				continue
+			_impact(f.normalized(), m * m / f.length(), "Rocher !", false, f.length() / m); break
 	if crash_t > 0.0: return
-	if station != null:
-		var h := station.hit(Vector2(pos.x, pos.z), 0.35)
-		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2])
+	if solids != null:
+		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2], h.size() > 3 and h[3])
 
 ## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.
-func _impact(n: Vector2, depth: float, msg: String) -> void:
+func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0) -> void:
 	var u := Vector3(n.x, 0, n.y)
 	pos += u * (depth if depth < 0.6 else 0.10)
-	if grounded: pos.y = hf.height(pos.x, pos.z)
+	if grounded: pos.y = maxf(hf.height(pos.x, pos.z), pos.y - 0.15)
 	var c := -vel.dot(u)
 	if c <= 0.0: return
 	var before := vel
 	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
-	if c > 6.5 and safe <= 0.0: _crash(msg, before * 0.92); return
+	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
+	if c > (9.5 if soft else 6.5) and safe <= 0.0: _crash(msg, before * 0.92); return
 	vel *= 1.0 - minf(0.35, c * 0.05)
-	if c > 1.8: _stagger(c / 6.5)
+	if c > 1.8: _stagger(c / 6.5); events.append("bump")
 
 ## choc avec un autre skieur : c'est l'élan échangé qui décide ; dv = ce qu'il nous donne
 func bumped(dv: Vector3) -> void:

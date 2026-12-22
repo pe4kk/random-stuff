@@ -48,7 +48,6 @@ var hands := []
 var burst: GPUParticles3D
 var _tip := 0                       # conseils de tremplin déjà donnés
 var _kicks: Array = []
-var _young_t := 0.0
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -72,6 +71,7 @@ var hud_panel: PanelContainer
 var hud_fps: Label
 var look_off := Vector2.ZERO        # regard libre (clic droit ou stick droit)
 var rocks: Rocks
+var solids: Solids
 var args := {}
 var frames := 0
 
@@ -96,12 +96,12 @@ func _ready() -> void:
 	forest = Forest.new("res://data/trees.f32", core, mask)
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
-	_nature()
+	solids = Solids.new(core); _nature()
 	font = load("res://fonts/BarlowCondensed-SemiBold.ttf"); font_bold = load("res://fonts/BarlowCondensed-Bold.ttf")
 	features = JSON.parse_string(FileAccess.get_file_as_string("res://data/features.json"))
-	station = Station.new(features, core, mid, mask, font_bold)
-	add_child(station); skier.station = station
-	crowd = Crowd.new(features, core, mask, station); add_child(crowd)
+	station = Station.new(features, core, mid, mask, font_bold, solids)
+	add_child(station); skier.station = station; solids.finish(); skier.solids = solids
+	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
 	slalom = Slalom.new(features, core, station, font_bold); add_child(slalom)
 	station.saplings(_saplings, _tree_mat)
 	_find_spawn(); _finish_lines()
@@ -170,7 +170,7 @@ func _ready() -> void:
 				_sync_view(1.0); _update_body(0.05)
 				_update_snow_fx()
 			if slalom.state == "done": break
-			if _route.size() > 0 and _route_i >= _route.size() - 1 and _route[-1].distance_to(Vector2(skier.pos.x, skier.pos.z)) < 15.0: break
+			if _route.size() > 0 and _route_i >= _route.size() - 1 and _route[-1].distance_to(Vector2(skier.pos.x, skier.pos.z)) < float(args.get("fin", "15")): break
 		if log: print("FIN t=%.1f s, alt %d, chutes %d, hors-piste %.1f s" % [tsim, roundi(skier.pos.y), crashes, off])
 		crowd.update(0.0, skier.pos)
 		for i in 60: crowd.update(0.05, skier.pos)
@@ -188,6 +188,8 @@ func _ready() -> void:
 		if args.has("choc"):              # --choc=skieur|sapin|rocher|sol,km/h,décalage (m),secondes après le contact
 			var o := String(args["choc"]).split(","); var c := Vector2.ZERO; var hit := -1.0; var wt: Dictionary = crowd.who[0]
 			if o[0] == "sapin": var i := int(args.get("num", "20000")); c = Vector2(forest.xs[i], forest.zs[i])
+			elif station.props.of(o[0]).size() > 0: var l := station.props.of(o[0]); var e: Dictionary = l[int(args.get("num", "0")) % l.size()]; c = Vector2(e.o.x, e.o.z)
+			elif o[0] == "mur": var l: Array = station._polys.values(); c = l[int(args.get("num", "0")) % l.size()][0].c
 			elif o[0] == "rocher": var i := int(args.get("num", "9000")); c = Vector2(rocks.xs[i], rocks.zs[i])
 			else: c = Vector2(skier.pos.x, skier.pos.z)
 			var nn := core.normal(c.x, c.y, 6.0); var dr := Vector2(nn.x, nn.z).normalized(); var from := c - dr * 9.0 + Vector2(-dr.y, dr.x) * float(o[2])
@@ -204,6 +206,8 @@ func _ready() -> void:
 						wt.pos += wt.vel / 60.0; wt.pos.y = core.height(wt.pos.x, wt.pos.z); crowd._stand(wt, nn, 0.1, 0.02)
 					crowd._me = skier.pos
 					if wt.fall > 0.0: crowd._tumble(wt, 1.0 / 60.0)
+					var touched := station.props.hits.size() > 0; _objects(1.0 / 60.0)
+					if hit < 0.0 and touched: hit = skier.t; print("CONTACT objet, vitesse %d km/h" % roundi(skier.speed() * 3.6))
 					_bump(); _sync_view(1.0); _update_body(1.0 / 60.0); _update_camera(1.0 / 60.0, false); _update_snow_fx()
 				if hit < 0.0 and (skier.wobble > 0.0 or skier.crash_t > 0.0): hit = skier.t; print("CONTACT chute=%s vitesse %d km/h" % [skier.crash_t > 0.0, roundi(skier.speed() * 3.6)])
 				if hit >= 0.0 and args.has("film") and skier.t - hit >= float(film[0]):      # --film=t1/t2/… : une image par instant, en un seul lancement
@@ -302,7 +306,7 @@ func _nature() -> void:
 	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
 	_cliffs(rock_mat)
-	skier.rocks = rocks
+	skier.rocks = rocks; solids.rocks = rocks
 
 ## parois rocheuses : triangles francs (data/cliffs.bin), par blocs de 256 m
 func _cliffs(rock_mat: ShaderMaterial) -> void:
@@ -311,7 +315,7 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 	for i in f.get_32():
 		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); solids.add_cliff(arr[Mesh.ARRAY_VERTEX], c); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
@@ -394,7 +398,9 @@ func _process(dt: float) -> void:
 			if ev == "land": _puff(0.5)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
-			if ev == "branch": audio.play("whoosh", 0.8); _puff(0.5)
+			if ev == "branch": audio.play("whoosh", 0.8); _shed(skier.shaken, 0.35)
+			if ev == "tree": audio.play("land", 0.7); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
+			if ev == "bump": audio.play("land", 0.6)
 			if ev == "rise": _puff(0.25)
 			if ev == "land": audio.play("land", clampf(skier.speed() / 15.0, 0.3, 1.0))
 			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
@@ -405,9 +411,7 @@ func _process(dt: float) -> void:
 		if _whoosh_t <= 0.0 and skier.speed() > 11.0 and not frozen:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", clampf(skier.speed() / 25.0, 0.3, 1.0)); _whoosh_t = 0.35
-		_young_t -= dt
-		if _young_t <= 0.0 and skier.grounded and skier.speed() > 4.0 and station.young.has(Vector2i(floori(skier.pos.x / 1.5), floori(skier.pos.z / 1.5))):
-			_young_t = 0.25; _puff(0.35); audio.play("whoosh", 0.6)
+		_objects(dt)
 		if _tip < 2 and slalom.state == "off" and skier.grounded and not frozen and skier.speed() > 8.0: _kick_tip()
 		if not args.has("side"):
 			_update_body(dt)
@@ -605,6 +609,29 @@ func _side_view() -> void:
 		camera.position.y = maxf(camera.position.y, _ground(camera.position.x, camera.position.z) + 0.4)
 		camera.look_at(skier.pos + Vector3(0, ty, 0))
 
+## objets touchés pendant cette image : bruit, neige, mouvement
+func _objects(dt: float) -> void:
+	for h in station.props.hits:
+		match h[0]:
+			"pole": audio.play("pole", 0.5 + 0.5 * h[1], 0.8)
+			"sign": audio.play("pole", 1.0, 0.55); audio.play("land", 0.4 * h[1])
+			"net": audio.play("whoosh", 0.6 + 0.4 * h[1], 0.8); audio.play("land", 0.6 * h[1]); _puff(0.4)
+			"young": audio.play("whoosh", 0.4 + 0.3 * h[1]); _puff(0.35)
+	station.props.hits.clear()
+	station.props.frame(dt, skier.pos); forest.frame(dt)
+
+## paquet de neige qui tombe des branches d'un sapin secoué
+func _shed(i: int, force: float) -> void:
+	if i < 0: return
+	if shed == null:
+		shed = _make_spray(); shed.one_shot = true; shed.explosiveness = 0.55; shed.amount = 420; shed.lifetime = 1.5
+		var m := shed.process_material as ParticleProcessMaterial
+		m.spread = 60.0; m.direction = Vector3.DOWN; m.initial_velocity_min = 0.2; m.initial_velocity_max = 1.6; m.gravity = Vector3(0, -7.0, 0); m.scale_max = 1.9
+		add_child(shed)
+	var h: float = forest.hs[i]; (shed.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(h * 0.16, h * 0.12, h * 0.16)
+	shed.global_position = Vector3(forest.xs[i], core.height(forest.xs[i], forest.zs[i]) + minf(h * 0.45, 4.5), forest.zs[i]); shed.amount_ratio = clampf(force, 0.2, 1.0); shed.restart()
+
+var shed: GPUParticles3D
 var _vu := 1.0
 func _bump() -> void:
 	if skier.crash_t > 0.0: return
@@ -695,7 +722,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 			var tr := forest.nearest(target.x, target.z, 3.0)
 			var rk := rocks.nearest(target.x, target.z, 6.0)
 			var free: bool = (tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13) and (rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0)
-			if free and station.hit(Vector2(target.x, target.z), 0.6).is_empty(): break
+			if free and station.hit(Vector2(target.x, target.z), 0.6, p.y + height).is_empty() and rocks.probe(Vector3(target.x, p.y + height, target.z), 0.5) == Vector3.ZERO: break
 		target.y = maxf(p.y + height + look_off.y * -3.0, core.height(target.x, target.z) + 1.3)
 		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
@@ -863,6 +890,7 @@ func _menu(id: String) -> void:
 		"quit": get_tree().quit()
 
 func _start_slalom() -> void:
+	station.props.reset()
 	slalom.begin(); _hint_t = 0.0; arch_root.visible = false; crowd.quiet = true
 	skier.place(slalom.start_pos.x, slalom.start_pos.z, slalom.start_yaw)
 	_snap_view(); tracks.reset(); _msg_t = 0.0; hud_msg.text = ""
@@ -905,6 +933,7 @@ func _restart() -> void:
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
 
 func _depart(p: Vector3, yaw: float) -> void:
+	station.props.reset()
 	skier.place(p.x, p.z, yaw)
 	_snap_view(); tracks.reset()
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}

@@ -15,13 +15,17 @@ var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, 
 var _polys := {}                 # case de 24 m -> emprises de bâtiments
 var pylons := {}                 # case de 16 m -> [Vector2]
 var gares: Array[Vector2] = []
-var young := {}                  # cases de 1,5 m occupées par un jeune sapin
+var pads := {}                   # pylônes entourés d'un matelas
+var props: Props
+var solids: Solids
+var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var _t := 0.0
 var _frame := 0
 
-func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font) -> void:
+func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font, so: Solids) -> void:
+	solids = so; solids.station = self; props = Props.new(); props.station = self
 	hf = h; mid = md; mask = m; font = f
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/objet.gdshader")
 	var g: Node3D = load("res://models/station.glb").instantiate()
@@ -49,6 +53,7 @@ func _many(name_: String, items: Array, far: float, parent: Node3D = self, shado
 	mi.multimesh = mm; mi.material_override = mat; mi.position = c; mi.visibility_range_end = far
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	for i in items.size(): props.add(name_, mm, i, items[i][0], mi); _hard(name_, items[i][0], mi)
 	return mi
 
 func _text(t: String, pos: Vector3, yaw: float, px: float, far: float, col := Color(0.08, 0.09, 0.12)) -> void:
@@ -56,7 +61,22 @@ func _text(t: String, pos: Vector3, yaw: float, px: float, far: float, col := Co
 	l.text = t; l.font = font; l.font_size = 64; l.pixel_size = px; l.outline_size = 0
 	l.modulate = col; l.position = pos; l.rotation.y = yaw; l.visibility_range_end = far
 	l.shaded = false; l.double_sided = false
-	add_child(l)
+	add_child(l); labels.append(l)
+
+## parties dures des grands objets (mesures : tools/make_station.py)
+func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
+	match nm:
+		"Gare":
+			for z in [3.5, -5.5]: solids.box(t, Vector2(0, z), Vector2(0.58, 0.68), -0.3, 4.2, "Gare !")
+			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
+			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
+			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
+		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.5, "Cabane !")
+		"Depart", "Arrivee":
+			var w := 3.6 if nm == "Depart" else 7.1
+			for x in [-w, w]: solids.box(t, Vector2(x, 0), Vector2(0.45, 0.47), -0.3, 3.4, "Arche !", true, mi)
+			solids.box(t, Vector2.ZERO, Vector2(w - 0.4, 0.47), 3.45, 4.35, "Arche !", true, mi)
+		"Matelas": pads[Vector2(t.origin.x, t.origin.z)] = true
 
 # ------------------------------------------------------------------ remontées
 func _lift(l: Dictionary) -> void:
@@ -78,7 +98,22 @@ func _lift(l: Dictionary) -> void:
 	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 5.0), a.y)]
 	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (13.0 if cabin else 10.0)), q.y))
 	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 5.0), b.y))
-	# pylônes noyés dans une bosse : le câble garde au moins 6 m de garde au sol
+	# un siège descend à 2,9 m sous le câble (une perche à 2,5 m) : on rehausse ou on ajoute des pylônes jusqu'à ce que tout passe au-dessus de la neige
+	var need := 3.6 if drag else (6.6 if cabin else 5.7)
+	for pass_ in 40:
+		var worst := 0.05; var wi := -1; var wp := Vector2.ZERO; var wu := 0.0
+		for i in knots.size() - 1:
+			var kd := knots[i + 1] - knots[i]; kd.y = 0; var L := kd.length(); kd /= maxf(L, 0.01)
+			for s in range(1, ceili(L / 4.0)):
+				var u := s * 4.0 / L; var c := knots[i].lerp(knots[i + 1], u); c.y -= 4.0 * u * (1.0 - u) * L * L * 0.00022
+				var ends := minf(Vector2(c.x, c.z).distance_to(a), Vector2(c.x, c.z).distance_to(b)); var want := lerpf(minf(need, 3.3 if drag else 4.9), need, smoothstep(4.0, 24.0, ends))
+				var g := maxf(_ground(c.x - kd.z * gap, c.z + kd.x * gap), _ground(c.x + kd.z * gap, c.z - kd.x * gap))
+				if g + want - c.y > worst: worst = g + want - c.y; wi = i; wp = Vector2(c.x, c.z); wu = u
+		if wi < 0: break
+		var ni := wi if wu < 0.5 else wi + 1; var w := (1.0 - wu) if ni == wi else wu
+		var tall := knots[ni].y - _ground(knots[ni].x, knots[ni].z)
+		if ni > 0 and ni < knots.size() - 1 and tall + worst / w < (9.0 if drag else 17.0): knots[ni].y += worst / w + 0.05
+		else: knots.insert(wi + 1, Vector3(wp.x, _ground(wp.x, wp.y) + need + 1.5, wp.y))
 	var root := Node3D.new(); add_child(root)
 	var futs := []; var heads := []; var pads := []
 	var grey := Color(0.30, 0.33, 0.36)
@@ -91,7 +126,7 @@ func _lift(l: Dictionary) -> void:
 		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
 		if not pylons.has(key): pylons[key] = []
 		pylons[key].append(Vector2(k.x, k.z))
-		if mask.piste(k.x, k.z) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
+		if maxf(maxf(mask.piste(k.x - 4.0, k.z), mask.piste(k.x + 4.0, k.z)), maxf(mask.piste(k.x, k.z - 4.0), mask.piste(k.x, k.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
 	if futs.size() > 0:
 		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root)
 	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
@@ -313,13 +348,14 @@ func _buildings(list: Array, chunk: float, solid: bool) -> void:
 				var lv := func(d0: float, d1: float) -> Array: return [Vector3(A.x, ya + d0, A.y) - o, Vector3(B.x, yb + d0, B.y) - o, Vector3(B.x, yb + d1, B.y) - o, Vector3(A.x, ya + d1, A.y) - o]
 				_quad(R, lv.call(0.02, 0.2), n3, [], col * 0.55); _quad(R, lv.call(0.2, 0.65), n3, [], snow)
 		if solid:
-			var bb := Rect2(poly[0], Vector2.ZERO)
-			for q in poly: bb = bb.expand(q)
+			var house := {"poly": poly, "rp": rp, "c": c, "axis": axis, "ext": ext, "k": k, "gable": gable, "top": top}
+			var bb := Rect2(rp[0], Vector2.ZERO)
+			for q in rp: bb = bb.expand(q)
 			for i in range(floori(bb.position.x / 24.0), floori(bb.end.x / 24.0) + 1):
 				for j in range(floori(bb.position.y / 24.0), floori(bb.end.y / 24.0) + 1):
 					var ck := Vector2i(i, j)
 					if not _polys.has(ck): _polys[ck] = []
-					_polys[ck].append(poly)
+					_polys[ck].append(house)
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader")
 	for key in walls:
 		var o := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
@@ -346,23 +382,41 @@ func _quad(st: SurfaceTool, v: Array, n: Vector3, uv: Array, col: Color, uv2 := 
 	_tri(st, [v[0], v[2], v[3]], n, col, [uv[0], uv[2], uv[3]] if uv.size() > 0 else [], uv2)
 
 ## collision : renvoie [point corrigé, normale sortante, message] ou []
-func hit(p: Vector2, r: float) -> Array:
-	for poly in _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []):
-		if not Geometry2D.is_point_in_polygon(p, poly): continue
-		var bd := INF
-		var bp := p
+func hit(p: Vector2, r: float, y := -INF) -> Array:
+	var list: Array = _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), [])
+	for house in list:
+		var poly: PackedVector2Array = house.poly
+		if not Geometry2D.is_point_in_polygon(p, poly) or y > _roof(house, p) - 0.3: continue
+		var best := []; var bd := INF; var any := []; var ad := INF
 		for i in poly.size():
-			var q := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])
-			if q.distance_to(p) < bd: bd = q.distance_to(p); bp = q
-		var n: Vector2 = (bp - p).normalized() if bd > 0.001 else Vector2.RIGHT
-		return [bp + n * r, n, "Bâtiment !"]
+			var a := poly[i]; var b := poly[(i + 1) % poly.size()]; var q := Geometry2D.get_closest_point_to_segment(p, a, b); var d := q.distance_to(p)
+			var n := Vector2((b - a).y, -(b - a).x).normalized()
+			if d < ad: ad = d; any = [q + n * r, n, "Bâtiment !"]
+			if d >= bd: continue
+			var out := q + n * r                  # façade commune à deux immeubles : on ne sort pas par là
+			if list.any(func(h2): return h2 != house and Geometry2D.is_point_in_polygon(out, h2.poly)): continue
+			bd = d; best = [out, n, "Bâtiment !"]
+		return best if not best.is_empty() else any
 	var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 	for i in range(-1, 2):
 		for j in range(-1, 2):
 			for q in pylons.get(c + Vector2i(i, j), []):
 				var d: float = q.distance_to(p)
-				if d < 0.8 + r: return [q + (p - q).normalized() * (0.8 + r), (p - q).normalized(), "Pylône !"]
+				var rad := 0.78 if pads.has(q) else 0.48
+				if d < rad + r and d > 0.001: return [q + (p - q).normalized() * (rad + r), (p - q).normalized(), "Pylône !", pads.has(q)]
 	return []
+
+func _roof(h: Dictionary, p: Vector2) -> float:
+	var u: float = (p - h.c).dot(h.axis)
+	return 0.65 + (h.top + (h.ext - absf(u)) * h.k if h.gable else h.top - u * h.k)
+
+## toit enneigé sous la hauteur y (-INF s'il n'y en a pas)
+func roof(p: Vector2, y: float) -> float:
+	var out := -INF
+	for house in _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []):
+		var h := _roof(house, p)
+		if h < y and h > out and Geometry2D.is_point_in_polygon(p, house.rp): out = h
+	return out
 
 # ------------------------------------------------------------------ balisage
 func _marks(pistes: Array) -> void:
@@ -490,7 +544,6 @@ func saplings(meshes: Array, m: Material) -> void:
 			var k := ["Jeune%d" % rng.randi_range(0, 2), Vector2i(floori(q.x / 256.0), floori(q.y / 256.0))]
 			if not sets.has(k): sets[k] = []
 			var v := rng.randf_range(0.9, 1.2)
-			young[Vector2i(floori(q.x / 1.5), floori(q.y / 1.5))] = true
 			sets[k].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.62, h, h * 0.62)), Vector3(q.x, y - 0.15, q.y)), Color(v, v, v)])
 	for k in sets:
 		var mi := _many(k[0], sets[k], 260.0, self, false); mi.material_override = m; _young.append([mi.multimesh, int(String(k[0]).right(1))])

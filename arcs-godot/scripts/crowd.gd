@@ -31,6 +31,42 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 		who.append({"n": mi, "path": -1, "s": 0.0, "v": 0.0, "amp": 0.0, "wl": 1.0, "off": 0.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fall": 0.0, "yaw": 0.0,
 			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO})
 
+## largeur libre à gauche et à droite de l'axe, tous les 4 m : les autres skieurs contournent sapins, rochers, murs et pylônes
+var forest: Forest
+var solids: Solids
+func _free(path: Dictionary, s: float) -> Vector2:
+	var k := int(s / 4.0)
+	if not path.has("lim"): path.lim = {}
+	if not path.lim.has(k):
+		var a := _at(path, k * 4.0); var side := Vector2(-a[1].y, a[1].x); var out := Vector2.ZERO
+		for sg in 2:
+			var d := 0.0; var dir := -1.0 if sg == 0 else 1.0
+			while d < 12.0 and _clear(a[0] + side * dir * (d + 0.5)): d += 0.5
+			out[sg] = maxf(0.0, d - 0.6) * dir
+		if out == Vector2.ZERO:                    # l'axe lui-même est encombré : on passe du côté libre le plus proche
+			for n in range(1, 24):
+				var d := n * 0.5
+				if _clear(a[0] + side * d): out = Vector2(d + 0.4, d + 0.9); break
+				if _clear(a[0] - side * d): out = Vector2(-d - 0.9, -d - 0.4); break
+		path.lim[k] = out
+	return path.lim[k]
+
+## passage commun aux points voisins
+func _tight(p: Dictionary, i: float) -> Vector2:
+	if not p.has("pass"): p["pass"] = {}
+	if p["pass"].has(i): return p["pass"][i]
+	var l := _free(p, clampf(i * 4.0, 0.0, p.len))
+	for n: float in [-1.0, 1.0, 2.0]:
+		var f := _free(p, clampf((i + n) * 4.0, 0.0, p.len))
+		if f.x <= l.y and f.y >= l.x: l = Vector2(maxf(l.x, f.x), minf(l.y, f.y))
+	p["pass"][i] = l
+	return l
+
+func _clear(q: Vector2) -> bool:
+	if forest == null: return true
+	var t := forest.nearest(q.x, q.y, 3.0); var y := hf.height(q.x, q.y)
+	return not (t.i >= 0 and t.d < t.rad + 0.7) and solids.rocks.probe(Vector3(q.x, y + 0.7, q.y), 0.7) == Vector3.ZERO and solids.wall(q, 0.8, y + 0.2, y + 1.7).is_empty()
+
 func _at(path: Dictionary, s: float) -> Array:
 	var i := clampi(path.cum.bsearch(s) - 1, 0, path.pts.size() - 2)
 	var a: Vector2 = path.pts[i]; var b: Vector2 = path.pts[i + 1]
@@ -83,6 +119,8 @@ func update(dt: float, me: Vector3) -> void:
 		w.s += w.v * dt * maxf(0.12, w.slow)
 		if w.s > p.len - 5.0: w.path = -1; continue
 		var a := _line(p, w); var q: Vector2 = a[0] + w.shift; var fwd: Vector2 = a[1]; var ph: float = a[2]
+		var mv: Vector2 = q - Vector2(w.pos.x, w.pos.z); var most: float = 1.8 * w.v * dt + 0.01      # il s'écarte d'un obstacle en glissant, sans à-coup
+		if dt > 0.0 and mv.length() > most and mv.length() < 4.0: var cut := mv * (1.0 - most / mv.length()); q -= cut; w.shift -= cut
 		w.vel = Vector3(fwd.x, 0, fwd.y) * w.v * w.slow; w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y)
 		var up := hf.normal(q.x, q.y, 1.5)
 		var f := Vector3(fwd.x, 0, fwd.y); f = (f - up * f.dot(up)).normalized()
@@ -115,10 +153,12 @@ func _along(p: Dictionary, w: Dictionary) -> float:
 
 ## trace en virages : [point, direction, phase]
 func _line(p: Dictionary, w: Dictionary) -> Array:
-	var a := _at(p, w.s); var b := _at(p, minf(w.s + 6.0, p.len))
-	var dir: Vector2 = (a[1] + b[1]).normalized(); var side := Vector2(-dir.y, dir.x); var ph: float = w.s / w.wl * TAU
+	var a := _at(p, w.s)                              # direction prise sur 16 m : elle tourne sans à-coup aux angles du tracé
+	var dir: Vector2 = (_at(p, minf(w.s + 8.0, p.len))[0] - _at(p, maxf(w.s - 8.0, 0.0))[0]).normalized(); var side := Vector2(-dir.y, dir.x); var ph: float = w.s / w.wl * TAU
 	var fade := clampf(minf(w.s, p.len - w.s) / 25.0, 0.0, 1.0)
-	return [a[0] + side * (sin(ph) * w.amp + w.off) * fade, (dir + side * (cos(ph) * w.amp * TAU / w.wl)).normalized(), ph]
+	var u: float = (sin(ph) * w.amp + w.off) * fade; var k := w.s as float / 4.0; var i := floorf(k)
+	var l := _tight(p, i).lerp(_tight(p, i + 1.0), k - i)          # interpolé : la trace s'écarte en douceur
+	return [a[0] + side * clampf(u, l.x, l.y), (dir + side * (cos(ph) * w.amp * TAU / w.wl)).normalized(), ph]
 
 func _stand(w: Dictionary, up: Vector3, lean: float, lift: float) -> void:
 	var f := Vector3(sin(w.yaw), 0, cos(w.yaw)); f = (f - up * f.dot(up)).normalized()

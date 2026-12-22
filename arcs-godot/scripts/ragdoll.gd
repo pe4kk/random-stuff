@@ -27,6 +27,8 @@ var thud := 0.0                            # plus gros choc au sol depuis la der
 var released := false
 var free := []                             # skis déchaussés : [position, vitesse, cap, rotation du cap, penché]
 var hf: HeightField
+var _rest := 0                             # points posés sur un rocher
+var _so: Solids = null                     # surfaces dures autour, s'il y en a
 var _links := []                           # [a, b, min, max]
 
 func _link(a: int, b: int, lo := 1.0, hi := 1.0) -> void:
@@ -72,7 +74,8 @@ func release() -> void:
 			else: l[2] = d; l[3] = d
 
 func step(dt: float, world: Skier = null) -> void:
-	t += dt
+	t += dt; _rest = 0
+	_so = world.solids if world != null and world.solids != null and world.solids.near(com.x, com.z) else null
 	for i in COUNT: prev[i] = p[i]
 	var n := hf.normal(com.x, com.z, 1.2)
 	var down := 0; var mean := Vector3.ZERO; var wt := 0.0
@@ -93,11 +96,11 @@ func step(dt: float, world: Skier = null) -> void:
 		if it % 3 == 0: _joints()
 		if it >= 4: _ground(n, dt, it == 6)
 	for i in COUNT:
-		if (p[i].y - hf.height(p[i].x, p[i].z)) * n.y < RAD[i] + 0.03: down += 1
-	if world != null: _solids(world)
+		if (p[i].y - _floor(p[i])) * n.y < RAD[i] + 0.03: down += 1
+	if world != null: _solids(world, dt); down += _rest
 	# frottement de la neige : le corps laboure et ralentit, un peu plus quand il va vite
 	for i in COUNT:
-		if (p[i].y - hf.height(p[i].x, p[i].z)) * n.y < RAD[i] + 0.02:
+		if (p[i].y - _floor(p[i])) * n.y < RAD[i] + 0.02:
 			var v := p[i] - q[i]; var vt := v - n * v.dot(n); var l := vt.length()
 			if l > 0.00001:
 				var hard := maxf(0.0, -mean.dot(n) - 0.012) * 0.6
@@ -124,17 +127,22 @@ func _joints() -> void:
 		var e := (p[ELB + s] - (p[SHO + s] + p[WRI + s]) * 0.5).dot(f)
 		if e > -0.02: p[ELB + s] -= f * (e + 0.02) * 0.5; p[WRI + s] += f * (e + 0.02) * 0.4
 
+## neige, paroi ou toit sous un point (les rochers sont traités en volume par _solids)
+func _floor(v: Vector3) -> float:
+	var g := hf.height(v.x, v.z)
+	return g if _so == null else maxf(g, _so.ground(v.x, v.z, v.y + 0.45, false)[0])
+
 func _ground(n: Vector3, dt: float, last: bool) -> void:
 	for i in COUNT:
-		var d := (p[i].y - hf.height(p[i].x, p[i].z)) * n.y - RAD[i]
+		var d := (p[i].y - _floor(p[i])) * n.y - RAD[i]
 		if d < 0.0:
 			if last: thud = maxf(thud, -(p[i] - q[i]).dot(n) / dt if i < ELB else 0.0)
 			p[i] -= n * d
 
 ## obstacles (tronc, rocher, mur) : le corps bute dessus, il ne rebondit pas comme un ressort
-func _solids(world: Skier) -> void:
+func _solids(world: Skier, dt: float) -> void:
 	var tr := world.forest.nearest(com.x, com.z, 4.0) if world.forest != null else {"i": -1}
-	var wall: bool = world.station != null and world.station.hit(Vector2(com.x, com.z), 1.2).size() > 0
+	var wall: bool = _so != null and _so.wall(Vector2(com.x, com.z), 1.6, com.y - 1.2, com.y + 1.2).size() > 0 or world.station != null and world.station.hit(Vector2(com.x, com.z), 1.6, com.y).size() > 0
 	var skirt := minf(3.6, world.forest.hs[tr.i] * 0.32) + 0.3 if tr.i >= 0 else 0.0
 	for i in TIP:
 		var e := world.rocks.probe(p[i], RAD[i]) if world.rocks != null else Vector3.ZERO
@@ -143,10 +151,12 @@ func _solids(world: Skier) -> void:
 			if l < r and l > 0.001: e += o * ((r - l) / l)
 			elif l < skirt and l > 0.001 and p[i].y < hf.height(p[i].x, p[i].z) + 1.2: p[i] += o / l * 0.016; q[i] += o / l * 0.0155      # les branches repoussent doucement vers l'extérieur
 		if wall:
-			var h := world.station.hit(Vector2(p[i].x, p[i].z), RAD[i])
+			var h := world.solids.wall(Vector2(p[i].x, p[i].z), RAD[i], p[i].y - RAD[i], p[i].y + RAD[i])
 			if h.size() > 0: e += Vector3(h[0].x - p[i].x, 0, h[0].y - p[i].z)
+		if world.station != null: q[i] -= world.station.props.net_push(world, p[i], (p[i] - q[i]) / dt) * dt * dt
 		var m := e.length()
 		if m < 0.0001: continue
+		if e.y > 0.4 * m: _rest += 1
 		var u := e / m; e = u * minf(m, 0.12); var v := p[i] - q[i]; var vn := v.dot(u)
 		p[i] += e; q[i] = p[i] - (v - u * minf(vn, 0.0) * 1.1) * 0.97
 		if i < ELB: thud = maxf(thud, -vn * 120.0)

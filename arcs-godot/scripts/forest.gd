@@ -14,6 +14,8 @@ var _mms := []                      # [multimesh, niveau de détail, espèce] : 
 const GCELL := 8.0
 var _tiles := {}                    # carrés de 128 m, niveau de détail proche
 var _faded := {}
+var _ids := {}                      # carré et espèce -> [numéros des sapins, multimesh proche]
+var _shaking := []
 var _mat: Material
 var _fade: ShaderMaterial
 const FADE := """uniform vec3 eye;
@@ -54,6 +56,24 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 ## change la famille d'arbres sans rien reconstruire (neuf modèles : trois niveaux de détail x trois espèces)
 func restyle(meshes: Array) -> void:
 	for e in _mms: e[0].mesh = meshes[e[1] * 3 + e[2]]
+
+## secoue un sapin : il ploie dans le sens du choc puis se balance
+func shake(i: int, dir: Vector2, force: float) -> void:
+	for s in _shaking:
+		if s.i == i: s.a = maxf(s.a, force); s.t = 0.0; return
+	var csz := 128.0; var kx := clampi(floori((xs[i] + _hf.half) / csz), 0, int(2.0 * _hf.half / csz) - 1); var kz := clampi(floori((zs[i] + _hf.half) / csz), 0, int(2.0 * _hf.half / csz) - 1)
+	for sp in 3:
+		var e: Array = _ids.get(Vector3i(kx, kz, sp), [])
+		if e.is_empty(): continue
+		var k: int = (e[0] as PackedInt32Array).find(i)
+		if k >= 0: _shaking.append({"i": i, "mm": e[1], "k": k, "t0": (e[1] as MultiMesh).get_instance_transform(k), "a": force, "t": 0.0, "ax": Vector3(dir.y, 0, -dir.x)}); return
+
+func frame(dt: float) -> void:
+	for n in range(_shaking.size() - 1, -1, -1):
+		var s: Dictionary = _shaking[n]; s.t += dt
+		var a: float = s.a * 0.075 * exp(-s.t * 2.2) * sin(s.t * (5.0 + 40.0 / maxf(4.0, hs[s.i])) + 0.6) * minf(1.0, s.t * 12.0); var t: Transform3D = s.t0
+		if s.t > 2.6: a = 0.0; _shaking.remove_at(n)
+		s.mm.set_instance_transform(s.k, Transform3D(Basis(s.ax, a) * t.basis, t.origin))
 
 ## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
 func see_through(eye: Vector3, focus: Vector3) -> void:
@@ -123,3 +143,4 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 				var kt := Vector2i(key.x, key.y)
 				if not _tiles.has(kt): _tiles[kt] = []
 				_tiles[kt].append(mmi)
+				_ids[key] = [ids, mm]

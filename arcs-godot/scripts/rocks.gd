@@ -12,15 +12,13 @@ var _raw: PackedFloat32Array
 var _hf: HeightField
 var _near := {}                     # carrés de 8 m -> rochers qui les touchent
 var _inv := {}                      # rocher -> [repère inverse, repère, centre], calculé à la première approche
-var _shape := []                    # par modèle : [bas, haut, rayons sur AZ directions x LV hauteurs]
-const AZ := 32
-const LV := 9
+var _vol: PackedFloat32Array
 
 func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: Mesh) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	var n := raw.size() / 6
 	_raw = raw; _hf = hf
-	for k in 4: _shape.append(_silhouette(meshes[k]))
+	_vol = FileAccess.get_file_as_bytes("res://data/rocks_sdf.f32").to_float32_array()
 	xs.resize(n); zs.resize(n); hs.resize(n); rs.resize(n)
 	var buckets := {}
 	for i in n:
@@ -74,22 +72,39 @@ func _basis(i: int, talus := false) -> Basis:
 	var ax := up.cross(Vector3(sin(_raw[i * 6 + 3]), 0, cos(_raw[i * 6 + 3]))).normalized()
 	return Basis(ax, up, ax.cross(up)) * Basis(Vector3.RIGHT, 0.0 if talus else _raw[i * 6 + 4])
 
-## contour du modèle, tranche par tranche : c'est lui qu'on touche, pas un cylindre
-func _silhouette(m: Mesh) -> Array:
-	var v := m.get_faces(); var bb := m.get_aabb(); var y0 := bb.position.y; var y1 := bb.end.y
-	var out := PackedFloat32Array(); out.resize(AZ * LV)
-	for l in LV:
-		var y := lerpf(y0, y1, (l + 0.02) / (LV - 0.96))
-		for i in range(0, v.size(), 3):
-			var c := PackedVector2Array()
-			for e in 3:
-				var a := v[i + e]; var b := v[i + (e + 1) % 3]
-				if (a.y - y) * (b.y - y) < 0.0: var h := a.lerp(b, (y - a.y) / (b.y - a.y)); c.append(Vector2(h.x, h.z))
-			if c.size() < 2: continue
-			for k in AZ:
-				var h = Geometry2D.segment_intersects_segment(Vector2.ZERO, Vector2(sin(TAU * k / AZ), cos(TAU * k / AZ)) * 4.0, c[0], c[1])
-				if h != null: out[l * AZ + k] = maxf(out[l * AZ + k], h.length())
-	return [y0, y1, out]
+## distance signée à la surface du modèle k (négative dedans), lue dans un volume calculé d'avance (tools/make_sdf.py)
+const STEP := 0.08
+const LO := Vector3(-1.76, -1.04, -1.76)
+const NX := 45
+const NY := 38
+func _sdf(k: int, q: Vector3) -> float:
+	var g := (q - LO) / STEP
+	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x >= NX - 1 or g.y >= NY - 1 or g.z >= NX - 1: return 0.5
+	var i := int(g.x); var j := int(g.y); var l := int(g.z); var u := g.x - i; var v := g.y - j; var w := g.z - l
+	var o := ((k * NX + i) * NY + j) * NX + l; var X := NY * NX
+	var a := lerpf(lerpf(_vol[o], _vol[o + 1], w), lerpf(_vol[o + NX], _vol[o + NX + 1], w), v)
+	return lerpf(a, lerpf(lerpf(_vol[o + X], _vol[o + X + 1], w), lerpf(_vol[o + X + NX], _vol[o + X + NX + 1], w), v), u)
+
+func _frame(i: int) -> Array:
+	if not _inv.has(i): var b := _basis(i); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - _raw[i * 6 + 2] * 0.12, zs[i])]
+	return _inv[i]
+
+## dessus de rocher à la verticale de (x, z), sous la hauteur y (-INF s'il n'y en a pas)
+func top(x: float, z: float, y: float) -> float:
+	var out := -INF
+	for i in _near.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), PackedInt32Array()):
+		var r := _raw[i * 6 + 2]
+		if Vector2(xs[i] - x, zs[i] - z).length_squared() > r * r * 2.56: continue
+		var o := _frame(i); var k := int(_raw[i * 6 + 5]); var c: Vector3 = o[2]
+		var h := minf(y, c.y + r * 1.6)
+		for n in 24:
+			var d := _sdf(k, (o[0] as Basis) * (Vector3(x, h, z) - c) / r) * r
+			if d < 0.015:
+				if n > 0 and h > out: out = h
+				break
+			h -= maxf(d, 0.02)
+			if h < c.y - r or h < out: break
+	return out
 
 ## de combien, et vers où, repousser une boule de rayon rad placée en p pour qu'elle ne touche plus aucun rocher
 func probe(p: Vector3, rad: float) -> Vector3:
@@ -102,18 +117,13 @@ func probe(p: Vector3, rad: float) -> Vector3:
 func probe_one(i: int, p: Vector3, rad: float) -> Vector3:
 	var r := _raw[i * 6 + 2]
 	if Vector2(xs[i] - p.x, zs[i] - p.z).length_squared() > (r * 1.6 + rad) * (r * 1.6 + rad): return Vector3.ZERO
-	if not _inv.has(i): var b := _basis(i); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - r * 0.12, zs[i])]
-	var o: Array = _inv[i]; var s: Array = _shape[int(_raw[i * 6 + 5])]
-	var q: Vector3 = (o[0] as Basis) * (p - (o[2] as Vector3)) / r
-	if q.y > s[1] or q.y < s[0]: return Vector3.ZERO
-	var lv: float = (q.y - s[0]) / (s[1] - s[0]) * (LV - 1); var az := fposmod(atan2(q.x, q.z), TAU) / TAU * AZ
-	var l0 := mini(int(lv), LV - 2); var k0 := int(az) % AZ; var k1 := (k0 + 1) % AZ; var fl := lv - l0; var fk := az - floorf(az); var t: PackedFloat32Array = s[2]
-	var ra := lerpf(t[l0 * AZ + k0], t[(l0 + 1) * AZ + k0], fl); var rb := lerpf(t[l0 * AZ + k1], t[(l0 + 1) * AZ + k1], fl); var rr := lerpf(ra, rb, fk)
-	var d := (rr - Vector2(q.x, q.z).length()) * r + rad
-	if rr < 0.02 or d <= 0.0: return Vector3.ZERO
-	var u := Vector3(sin(TAU * az / AZ), 0, cos(TAU * az / AZ)); var slope := clampf((rb - ra) / (TAU / AZ) / rr, -2.0, 2.0)
-	var nl := (u - Vector3(u.z, 0, -u.x) * slope).normalized(); var nw: Vector3 = (o[1] as Basis) * nl; nw.y = 0.0
-	return nw.normalized() * d * nl.dot(u)
+	var o := _frame(i); var k := int(_raw[i * 6 + 5]); var q: Vector3 = (o[0] as Basis) * (p - (o[2] as Vector3)) / r
+	var d := _sdf(k, q) * r
+	if d >= rad: return Vector3.ZERO
+	var e := 0.06
+	var g := Vector3(_sdf(k, q + Vector3(e, 0, 0)) - _sdf(k, q - Vector3(e, 0, 0)), _sdf(k, q + Vector3(0, e, 0)) - _sdf(k, q - Vector3(0, e, 0)), _sdf(k, q + Vector3(0, 0, e)) - _sdf(k, q - Vector3(0, 0, e)))
+	if g.length_squared() < 1e-9: g = q
+	return (o[1] as Basis) * g.normalized() * (rad - d)
 
 func nearest(x: float, z: float, r: float) -> Dictionary:
 	var best := -1
@@ -126,3 +136,11 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 				var d := Vector2(xs[id] - x, zs[id] - z).length()
 				if d - rs[id] < bs: bs = d - rs[id]; best = id; bd = d; brad = rs[id]
 	return {"i": best, "d": bd, "rad": brad}
+
+## distance au rocher le plus proche (négative : dedans) ; pour les essais
+func _deep(p: Vector3) -> float:
+	var out := 1.0
+	for i in _near.get(Vector2i(floori(p.x / 8.0), floori(p.z / 8.0)), PackedInt32Array()):
+		var o := _frame(i); var r := _raw[i * 6 + 2]
+		out = minf(out, _sdf(int(_raw[i * 6 + 5]), (o[0] as Basis) * (p - (o[2] as Vector3)) / r) * r)
+	return out
