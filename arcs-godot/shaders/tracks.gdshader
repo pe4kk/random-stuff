@@ -20,5 +20,5 @@ void fragment() {
 	float shade = max(dot(n, sun_dir), 0.0) / sy;
 	float bottom = 1.0 - smoothstep(0.15, 0.5, ax);
 	float f = clamp(mix(1.0, shade, 0.75), 0.6, 1.22) * (1.0 - 0.08 * bottom);
-	ALBEDO = vec3(mix(1.0, f, k)) * mix(vec3(1.0), vec3(0.97, 0.98, 1.01), k);
+	ALBEDO = vec3(max(mix(1.0, f, k), 0.42)) * mix(vec3(1.0), vec3(0.97, 0.98, 1.01), k);
 }

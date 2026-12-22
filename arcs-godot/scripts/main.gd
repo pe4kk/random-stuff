@@ -17,6 +17,8 @@ var hud_piste: Label
 var hud_msg: Label
 var tracks: Tracks
 var spray: GPUParticles3D
+var plume: GPUParticles3D          # poudreuse : grande gerbe d'éclats
+var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrière
 var map_view: MapView
 var mini_map: MapView
 var cam_zoom := 1.0
@@ -121,6 +123,10 @@ func _ready() -> void:
 	_kicks = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json"))
 	spray = _make_spray()
 	add_child(spray)
+	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
+	var pp := plume.process_material as ParticleProcessMaterial
+	pp.gravity = Vector3(0, -6.0, 0); pp.damping_min = 1.5; pp.damping_max = 4.0; pp.spread = 24.0; pp.scale_min = 0.4; pp.scale_max = 1.5
+	cloud = _make_cloud(); add_child(cloud)
 	_index_pistes()
 	audio = SkiAudio.new()
 	add_child(audio)
@@ -722,6 +728,7 @@ func _update_body(dt: float) -> void:
 				lift = maxf(lift, core.height(p.x + hd2.x * d + side.x * sd, p.z + hd2.y * d + side.y * sd) - p.y - tan_s * d)
 	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
 	if _lift > 0.002: body.global_position.y += _lift
+	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += 0.09 * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
 	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
@@ -835,6 +842,35 @@ func _make_spray() -> GPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
+## nuage de poudreuse : quelques dizaines de bouffées qui grandissent et se dissipent
+func _make_cloud() -> GPUParticles3D:
+	var p := GPUParticles3D.new(); p.amount = 150; p.lifetime = 1.7; p.local_coords = false; p.emitting = false
+	p.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD
+	var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.3, 0.05, 0.5)
+	m.spread = 22.0; m.gravity = Vector3(0, -0.5, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.7; m.scale_max = 1.3
+	var c := Curve.new(); c.max_value = 4.0; c.add_point(Vector2(0, 0.6)); c.add_point(Vector2(0.35, 2.1)); c.add_point(Vector2(1, 3.4)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.10, Color(1, 1, 1, 0.55)); g.add_point(0.45, Color(1, 1, 1, 0.30)); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt
+	p.process_material = m; var q := QuadMesh.new(); q.size = Vector2.ONE
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.material = sm; p.draw_pass_1 = q
+	return p
+
+## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
+func _powder_fx(on: bool, ob: Basis, out: float) -> void:
+	var sp := skier.speed(); var e := skier.deep * smoothstep(5.0, 15.0, sp) if on else 0.0
+	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
+	plume.emitting = e > 0.05; cloud.emitting = e > 0.05
+	if e <= 0.05: return
+	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.35 + 0.65 * turn), 0.1, 1.0)
+	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
+	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * 0.7 + Vector3(0, 0.25, 0))
+	var side := -ob.x * out * (0.5 + 1.1 * turn)
+	var pm := plume.process_material as ParticleProcessMaterial
+	pm.direction = (side + Vector3(0, 0.95, 0) + skier.vel * 0.035).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
+	pm.initial_velocity_min = 1.0 + sp * 0.10; pm.initial_velocity_max = 3.0 + sp * (0.20 + 0.26 * turn); pm.emission_box_extents = Vector3(0.25, 0.04, 0.55)
+	var cm := cloud.process_material as ParticleProcessMaterial
+	cm.direction = (side * 0.8 + Vector3(0, 0.55, 0) + skier.vel * 0.05).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * 0.28
+
 func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
@@ -847,7 +883,7 @@ func _update_snow_fx() -> void:
 			var w := ski.global_transform * Vector3(0, 0, -0.3)
 			w.y = core.height(w.x, w.z)
 			pts.append(w)
-		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7), 1.0 - skier.on_piste * 0.15)
+		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep)
 	else:
 		tracks.reset()
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
@@ -863,6 +899,7 @@ func _update_snow_fx() -> void:
 	pm.direction = (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0)).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
 	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
+	_powder_fx(on, ob, out)
 
 # --------------------------------------------------------------- interface
 ## fines paillettes de neige dans l'air : donnent la vitesse

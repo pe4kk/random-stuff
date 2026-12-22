@@ -57,6 +57,12 @@ var shaken := -1                # dernier sapin secoué
 var over := 0.0               # braquage forcé trop longtemps à haute vitesse : la carre dérape
 var takeoff := Vector3.ZERO
 var spin := 0.0
+# --- poudreuse
+var floaty := 0.0              # 0 enfoncé .. 1 les skis déjaugent
+var deep := 0.0                # hors-piste sous les skis (0..1), lissé
+var sink := 0.0                # enfoncement affiché (m)
+var rhythm := 0                # virages enchaînés en cadence
+var _since := 9.0              # temps depuis le dernier changement de côté
 # --- figures : rotation (←→), salto (↑ avant, ↓ arrière, appuyés une fois en l'air), grab (Espace en l'air)
 var flip := 0.0                # angle du salto (rad), + vers l'avant ; 0 debout
 var flip_way := 0
@@ -121,6 +127,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
 	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0
+	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
@@ -203,7 +210,15 @@ func step(dt: float, inp: Dictionary) -> void:
 		var R := 38.0 - 27.0 * abs_s - 6.0 * brake
 		var N := G * n.y + maxf(0.0, compress) * 2.0
 		var powder := 1.0 - on_p
-		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.3 * powder) * (1.0 - 0.65 * brake) * N
+		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.14 * powder) * (1.0 - 0.65 * brake) * N
+		# poudreuse : lent, on s'enfonce et ça freine ; avec de l'élan les skis remontent et ça file
+		var fl := smoothstep(3.5, 10.0, sp) * (1.0 - 0.7 * brake)
+		floaty += (fl - floaty) * minf(1.0, dt * (2.2 if fl > floaty else 3.5))
+		deep += ((powder if on_rock == 0 else 0.0) * (1.0 - mogul) - deep) * minf(1.0, dt * 6.0)
+		var rise := smoothstep(0.0, 0.25, _since) * (1.0 - smoothstep(0.25, 0.75, _since))      # allègement entre deux virages
+		sink += (deep * (lerpf(0.40, 0.17, floaty) + 0.15 * carve - 0.12 * rise * floaty) - sink) * minf(1.0, dt * 9.0)
+		_since += dt
+		if _since > 2.6: rhythm = 0
 		var yaw_rate := -steer * (absf(vf) / R)
 		# virage limité par l'adhérence : à grande vitesse le rayon s'élargit, pas de chute pour un coup de direction
 		if absf(vf) > 1.0:
@@ -225,10 +240,10 @@ func step(dt: float, inp: Dictionary) -> void:
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
-		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
+		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
-		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * (0.01 * sp * sp + 0.25 * sp) * (1.0 - mogul) + mg * 0.011 * sp * sp      # chaque bosse avalée coûte de l'élan
+		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * ((1.0 - floaty) * (0.2 + 0.22 * sp) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * sp * sp) * (1.0 - mogul) + mg * 0.011 * sp * sp      # chaque bosse avalée coûte de l'élan
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
 		if inp.push > 0.0 and sp < 11.0:
@@ -250,6 +265,10 @@ func step(dt: float, inp: Dictionary) -> void:
 		var sgn := 1 if steer > 0.3 else (-1 if steer < -0.3 else 0)
 		if sgn != 0 and sgn != _turn_sign and sp > 2.5:
 			plant = 0.0; plant_side = -1 if sgn > 0 else 1
+			# en cadence dans la poudre, la neige tassée renvoie de l'élan à chaque changement de virage
+			if deep > 0.5 and _since > 0.55 and _since < 2.4:
+				rhythm += 1; vel += d * 1.1 * floaty * (1.0 - brake) * (1.0 - smoothstep(20.0, 26.0, sp)); events.append("bounce")
+			_since = 0.0
 		if sgn != 0: _turn_sign = sgn
 		if sk > 0.85 and sp > 20.0 and brake < 0.3: _edge_loss += dt
 		else: _edge_loss = maxf(0.0, _edge_loss - dt * 3.0)
