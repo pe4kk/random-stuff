@@ -9,6 +9,7 @@ var who: Array = []
 var quiet := false              # pendant le slalom : personne sur Cachette
 var _mine := []                 # [tronçon, distance] du joueur
 var _mine_t := 0.0
+var _me := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 
 func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -> void:
@@ -27,7 +28,8 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 		var mi := MeshInstance3D.new()
 		mi.mesh = station.kit["Skieur%d" % (i % 4)]; mi.material_override = station.mat; mi.visibility_range_end = 900.0
 		add_child(mi)
-		who.append({"n": mi, "path": -1, "s": 0.0, "v": 0.0, "amp": 0.0, "wl": 1.0, "off": 0.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fall": 0.0, "yaw": 0.0})
+		who.append({"n": mi, "path": -1, "s": 0.0, "v": 0.0, "amp": 0.0, "wl": 1.0, "off": 0.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fall": 0.0, "yaw": 0.0,
+			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO})
 
 func _at(path: Dictionary, s: float) -> Array:
 	var i := clampi(path.cum.bsearch(s) - 1, 0, path.pts.size() - 2)
@@ -41,7 +43,7 @@ func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
 		if l.path >= 0:
 			var gs: float = l.s + _rng.randf_range(5.0, 11.0) * (1.0 if idx % 3 == 1 else -1.0)
 			if gs > 5.0 and gs < paths[l.path].len - 40.0 and _at(paths[l.path], gs)[0].distance_to(Vector2(me.x, me.z)) > (25.0 if first else 100.0):
-				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp; w.wl = l.wl; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.fall = 0.0; w.n.visible = true; return
+				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp; w.wl = l.wl; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.fall = 0.0; w.slow = 1.0; w.shift = Vector2.ZERO; w.n.visible = true; return
 	var ahead := not _mine.is_empty() and _rng.randf() < 0.6
 	for tries in 12:
 		var k := _rng.randi() % paths.size()
@@ -53,7 +55,7 @@ func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
 		var q: Vector2 = _at(paths[k], s)[0]
 		var d := q.distance_to(Vector2(me.x, me.z))
 		if d > (25.0 if first else 100.0) and d < 450.0:
-			w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.fall = 0.0
+			w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.fall = 0.0; w.slow = 1.0; w.shift = Vector2.ZERO
 			w.n.visible = true; return
 	w.path = -1; w.n.visible = false
 
@@ -68,45 +70,80 @@ func _locate(me: Vector3) -> void:
 			if d < bd: bd = d; _mine = [k, paths[k].cum[i] + c.distance_to(pts[i])]
 
 func update(dt: float, me: Vector3) -> void:
+	_me = me
 	_mine_t -= dt
 	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
 	for w in who:
 		if w.path < 0 or w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette"): _respawn(w, me, w.pos == Vector3.ZERO)
 		if w.path < 0: continue
-		if w.fall > 0.0:
-			w.fall -= dt
-			if w.fall <= 0.0: w.path = -1
-			continue
+		w.cool = maxf(0.0, w.cool - dt)
+		if w.fall > 0.0: _tumble(w, dt); continue
 		var p: Dictionary = paths[w.path]
-		w.s += w.v * dt
+		w.slow = minf(1.0, w.slow + dt / 2.5); w.sway = maxf(0.0, w.sway - dt); w.shift *= exp(-dt * 0.8)
+		w.s += w.v * dt * maxf(0.12, w.slow)
 		if w.s > p.len - 5.0: w.path = -1; continue
-		var a := _at(p, w.s)
-		var b := _at(p, minf(w.s + 6.0, p.len))
-		var dir: Vector2 = (a[1] + b[1]).normalized()
-		var side := Vector2(-dir.y, dir.x)
-		var ph: float = w.s / w.wl * TAU
-		var fade := clampf(minf(w.s, p.len - w.s) / 25.0, 0.0, 1.0)
-		var q: Vector2 = a[0] + side * (sin(ph) * w.amp + w.off) * fade
-		var turn: float = cos(ph) * w.amp * TAU / w.wl
-		var fwd := (dir + side * turn).normalized()
-		var pos := Vector3(q.x, hf.height(q.x, q.y), q.y)
-		w.vel = Vector3(fwd.x, 0, fwd.y) * w.v; w.pos = pos
+		var a := _line(p, w); var q: Vector2 = a[0] + w.shift; var fwd: Vector2 = a[1]; var ph: float = a[2]
+		w.vel = Vector3(fwd.x, 0, fwd.y) * w.v * w.slow; w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y)
 		var up := hf.normal(q.x, q.y, 1.5)
 		var f := Vector3(fwd.x, 0, fwd.y); f = (f - up * f.dot(up)).normalized()
 		var want := atan2(f.x, f.z)
 		w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
-		f = Vector3(sin(w.yaw), 0, cos(w.yaw)); f = (f - up * f.dot(up)).normalized()
-		var lean: float = sin(ph) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0)
-		w.n.transform = Transform3D(Basis(up.cross(f), up, f) * Basis(Vector3.BACK, -lean), pos + up * 0.02)
+		w.lean0 = sin(ph) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
+		_stand(w, up, w.lean0, 0.02)
 
-## choc avec le joueur : l'autre tombe aussi ; renvoie la vitesse du choc
-func bump(p: Vector3, v: Vector3) -> float:
-	if quiet: return 0.0
+## chute sur le côté : il bascule autour de ses skis, glisse, s'arrête, puis se relève et rejoint sa trace
+func _tumble(w: Dictionary, dt: float) -> void:
+	w.ft += dt
+	var v: Vector3 = w.fv; var sp := v.length()
+	var up := hf.normal(w.pos.x, w.pos.z, 1.5)
+	v += (Vector3(0, -9.81, 0) + up * (9.81 * up.y)) * dt; v -= up * v.dot(up)
+	v *= maxf(0.0, 1.0 - (7.6 + 0.35 * sp) * dt / maxf(sp, 0.05))
+	var o := Vector3(w.pos.x - _me.x, 0, w.pos.z - _me.z); var l := o.length()      # au sol aussi, deux corps ne se traversent pas
+	if l < 1.0 and l > 0.01: v += o * (minf(6.0, (1.0 - l) * 14.0) * dt * 6.0 / l)
+	w.fv = v; w.pos += v * dt; w.pos.y = hf.height(w.pos.x, w.pos.z); w.vel = v
+	w.spin *= exp(-dt * 1.8); w.yaw += w.spin * dt
+	if v.length() < 0.6 or w.ft > 6.0: w.calm += dt
+	var k := minf(1.0, w.ft / 0.38); k = k * k * (1.0 + 0.12 * sin(k * PI))          # il part doucement et tape la neige
+	var out := smoothstep(0.7, 1.7, w.calm); k *= 1.0 - out
+	_stand(w, up, w.lean0 * (1.0 - k) + w.side * 1.38 * k, 0.02 + 0.17 * k)
+	if out >= 1.0:
+		w.fall = 0.0; var p: Dictionary = paths[w.path]; w.s = clampf(w.s + _along(p, w), 0.0, p.len)
+		w.shift = Vector2(w.pos.x, w.pos.z) - _line(p, w)[0]; w.slow = 0.0
+
+func _along(p: Dictionary, w: Dictionary) -> float:
+	var a := _at(p, w.s); return (Vector2(w.pos.x, w.pos.z) - (a[0] as Vector2)).dot(a[1])
+
+## trace en virages : [point, direction, phase]
+func _line(p: Dictionary, w: Dictionary) -> Array:
+	var a := _at(p, w.s); var b := _at(p, minf(w.s + 6.0, p.len))
+	var dir: Vector2 = (a[1] + b[1]).normalized(); var side := Vector2(-dir.y, dir.x); var ph: float = w.s / w.wl * TAU
+	var fade := clampf(minf(w.s, p.len - w.s) / 25.0, 0.0, 1.0)
+	return [a[0] + side * (sin(ph) * w.amp + w.off) * fade, (dir + side * (cos(ph) * w.amp * TAU / w.wl)).normalized(), ph]
+
+func _stand(w: Dictionary, up: Vector3, lean: float, lift: float) -> void:
+	var f := Vector3(sin(w.yaw), 0, cos(w.yaw)); f = (f - up * f.dot(up)).normalized()
+	w.n.transform = Transform3D(Basis(up.cross(f), up, f) * Basis(Vector3.BACK, -lean), w.pos + up * lift)
+
+## choc avec le joueur. Deux corps de même poids : chacun reçoit la moitié de l'élan, le long de la ligne qui les relie.
+## Renvoie la vitesse donnée au joueur (nulle s'il n'y a pas eu contact).
+func bump(p: Vector3, v: Vector3) -> Vector3:
+	_me = p
+	if quiet: return Vector3.ZERO
 	for w in who:
-		if w.path < 0 or w.fall > 0.0: continue
-		if absf(w.pos.x - p.x) < 0.75 and absf(w.pos.z - p.z) < 0.75 and absf(w.pos.y - p.y) < 1.5:
-			var r: float = (v - w.vel).length()
-			w.fall = 4.0
-			w.n.transform = w.n.transform * Transform3D(Basis(Vector3.BACK, 1.45), Vector3(0, 0.2, 0))
-			return r
-	return 0.0
+		if w.path < 0 or w.cool > 0.0 or w.pos.distance_squared_to(p) > 9.0 or absf(w.pos.y - p.y) > 1.5: continue
+		var o := Vector3(p.x - w.pos.x, 0, p.z - w.pos.z)
+		if o.length() > 0.75: continue
+		var n := o.normalized() if o.length() > 0.02 else -v.normalized()
+		var c: float = -(v - w.vel).dot(n)                 # vitesse à laquelle ils se rapprochent
+		if c < 0.3: continue
+		w.cool = 1.2
+		var dv := n * (c * 0.56)
+		w.vel -= dv
+		if w.fall > 0.0: w.fv -= dv
+		elif c > 5.0:
+			var f := Vector3(sin(w.yaw), 0, cos(w.yaw)); var left := Vector3(f.z, 0, -f.x)
+			w.fall = 1.0; w.ft = 0.0; w.calm = 0.0; w.fv = w.vel
+			w.side = -1.0 if -n.dot(left) > 0.0 else 1.0; w.spin = clampf(-n.dot(f) * w.side * c * 0.16, -2.2, 2.2)
+		else: w.shift = Vector2(-n.x, -n.z) * 0.15; w.slow = 0.6; w.sway = 1.0
+		return dv
+	return Vector3.ZERO

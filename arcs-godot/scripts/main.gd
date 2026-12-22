@@ -185,17 +185,36 @@ func _ready() -> void:
 				for q in 2: skier.step(STEP, {"steer": float(args.get("steer", "0")) if not skier.grounded else 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": true})
 				if args.has("fall") and i == int(float(args["fall"]) * 60.0): skier._crash("Chute")
 				_sync_view(1.0); _update_body(1.0 / 60.0); _update_camera(1.0 / 60.0, false); _update_snow_fx()
-		if args.has("side"):
-			# --side=angle,distance,hauteur visée : tourne autour du skieur (0 = de face, 90 = sa gauche)
-			var o := String(args["side"]).split(",")
-			var ang := skier.yaw + deg_to_rad(float(o[0]))
-			var dist := float(o[1]) if o.size() > 1 else 3.7
-			var ty := float(o[2]) if o.size() > 2 else 0.8
-			camera.position = skier.pos + Vector3(sin(ang), 0, cos(ang)) * dist + Vector3(0, ty + dist * 0.08, 0)
-			camera.position.y = maxf(camera.position.y, _ground(camera.position.x, camera.position.z) + 0.4)
-			camera.look_at(skier.pos + Vector3(0, ty, 0))
-			if args.has("turn"):       # pose de virage imposée
-				skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
+		if args.has("choc"):              # --choc=skieur|sapin|rocher|sol,km/h,décalage (m),secondes après le contact
+			var o := String(args["choc"]).split(","); var c := Vector2.ZERO; var hit := -1.0; var wt: Dictionary = crowd.who[0]
+			if o[0] == "sapin": var i := int(args.get("num", "20000")); c = Vector2(forest.xs[i], forest.zs[i])
+			elif o[0] == "rocher": var i := int(args.get("num", "9000")); c = Vector2(rocks.xs[i], rocks.zs[i])
+			else: c = Vector2(skier.pos.x, skier.pos.z)
+			var nn := core.normal(c.x, c.y, 6.0); var dr := Vector2(nn.x, nn.z).normalized(); var from := c - dr * 9.0 + Vector2(-dr.y, dr.x) * float(o[2])
+			for w in crowd.who: w.path = -1; w.n.visible = false; w.pos = skier.pos
+			if o[0] == "skieur": wt.path = 0; wt.pos = Vector3(c.x, core.height(c.x, c.y), c.y); wt.vel = Vector3(dr.x, 0, dr.y) * 4.0; wt.yaw = atan2(dr.x, dr.y) + 0.5; wt.fall = 0.0; wt.cool = 0.0; wt.n.visible = true; crowd._stand(wt, nn, 0.1, 0.02)
+			skier.place(from.x, from.y, atan2(dr.x, dr.y)); skier.vel = Vector3(dr.x, 0, dr.y) * float(o[1]) / 3.6
+			var film := String(args.get("film", "")).split("/"); var fi := 0; set_process(not args.has("film")); set_physics_process(not args.has("film"))
+			_sync_view(1.0); _update_body(1.0); _update_camera(1.0, true)
+			for i in 900:
+				skier.step(STEP, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})
+				if o[0] == "sol" and i == 60: skier._crash("Chute")
+				if i % 2 == 0:
+					if o[0] == "skieur" and hit < 0.0 and wt.fall <= 0.0:
+						wt.pos += wt.vel / 60.0; wt.pos.y = core.height(wt.pos.x, wt.pos.z); crowd._stand(wt, nn, 0.1, 0.02)
+					crowd._me = skier.pos
+					if wt.fall > 0.0: crowd._tumble(wt, 1.0 / 60.0)
+					_bump(); _sync_view(1.0); _update_body(1.0 / 60.0); _update_camera(1.0 / 60.0, false); _update_snow_fx()
+				if hit < 0.0 and (skier.wobble > 0.0 or skier.crash_t > 0.0): hit = skier.t; print("CONTACT chute=%s vitesse %d km/h" % [skier.crash_t > 0.0, roundi(skier.speed() * 3.6)])
+				if hit >= 0.0 and args.has("film") and skier.t - hit >= float(film[0]):      # --film=t1/t2/… : une image par instant, en un seul lancement
+					_side_view(); terrain.update(camera.position); forest.see_through(camera.position, v_pos + Vector3(0, 0.7, 0)); await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png("%s_%d.png" % [args["shot"], fi]); fi += 1; film.remove_at(0)
+					if film.is_empty(): get_tree().quit(); return
+				if hit >= 0.0 and not args.has("film") and skier.t - hit >= float(o[3]): break
+			crowd.set_process(false)
+		_side_view()
+		if args.has("turn"):       # pose de virage imposée
+			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
 	station.update(0.0, camera.position)
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
@@ -357,9 +376,7 @@ func _process(dt: float) -> void:
 			slalom.frame(dt)
 			if not args.has("shot"):
 				crowd.update(dt, skier.pos)
-				if skier.crash_t <= 0.0:
-					var hit := crowd.bump(skier.pos, skier.vel)
-					if hit > 4.0: skier._crash("Collision !")
+				_bump()
 		var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 		if stick.length() > 0.2: look_off = look_off.lerp(Vector2(-stick.x * 2.4, -stick.y * 0.7), minf(1.0, dt * 6.0))
 		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): look_off = look_off.lerp(Vector2.ZERO, minf(1.0, dt * 4.0))
@@ -371,10 +388,14 @@ func _process(dt: float) -> void:
 		for ev in skier.events:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
-				_message(skier.crash_msg, 2.0); audio.play("crash", 0.9); _puff(1.0)
+				_message(skier.crash_msg, 2.0); audio.play("crash", 0.35 + 0.6 * skier.force); _puff(0.4 + 0.6 * skier.force)
 			if ev == "jump": audio.play("jump", 0.7)
 			if ev == "jumped": _jumped(skier.jump_info)
 			if ev == "land": _puff(0.5)
+			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
+			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
+			if ev == "branch": audio.play("whoosh", 0.8); _puff(0.5)
+			if ev == "rise": _puff(0.25)
 			if ev == "land": audio.play("land", clampf(skier.speed() / 15.0, 0.3, 1.0))
 			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
 		skier.events.clear()
@@ -391,6 +412,7 @@ func _process(dt: float) -> void:
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
+		forest.see_through(camera.position, v_pos + Vector3(0, 0.7, 0))
 		_update_snow_fx()
 		_update_hud(dt)
 		if skier.plant < _plant_prev - 0.5: audio.play("pole", 0.5)
@@ -571,7 +593,26 @@ func _inputs() -> void:
 	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
+## vue de côté pour les captures
+func _side_view() -> void:
+	if args.has("side"):
+		# --side=angle,distance,hauteur visée : tourne autour du skieur (0 = de face, 90 = sa gauche)
+		var o := String(args["side"]).split(",")
+		var ang := skier.yaw + deg_to_rad(float(o[0]))
+		var dist := float(o[1]) if o.size() > 1 else 3.7
+		var ty := float(o[2]) if o.size() > 2 else 0.8
+		camera.position = skier.pos + Vector3(sin(ang), 0, cos(ang)) * dist + Vector3(0, ty + dist * 0.08, 0)
+		camera.position.y = maxf(camera.position.y, _ground(camera.position.x, camera.position.z) + 0.4)
+		camera.look_at(skier.pos + Vector3(0, ty, 0))
+
+var _vu := 1.0
+func _bump() -> void:
+	if skier.crash_t > 0.0: return
+	var dv := crowd.bump(skier.pos, skier.vel)
+	if dv != Vector3.ZERO: skier.bumped(dv); audio.play("land", 0.6)
+
 func _sync_view(u: float) -> void:
+	_vu = u
 	if _p0.is_empty() or u >= 1.0 or (_p0[0] as Vector3).distance_to(skier.pos) > 3.0: v_pos = skier.pos; v_yaw = skier.yaw; v_lean = skier.lean
 	else: v_pos = (_p0[0] as Vector3).lerp(skier.pos, u); v_yaw = lerp_angle(_p0[1], skier.yaw, u); v_lean = lerpf(_p0[2], skier.lean, u)
 
@@ -589,17 +630,16 @@ func _update_body(dt: float) -> void:
 	var left := up.cross(fwd)
 	var b := Basis(left, up, fwd)
 	var p := v_pos
-	if skier.crash_t > 0.0:
-		# roulé-boulé, puis le skieur se remet debout en une demi-seconde
-		var g := smoothstep(0.0, 0.5, skier.crash_t)
-		var tb := Vector3(wrapf(skier.tumble.x, -PI, PI), 0.0, wrapf(skier.tumble.z, -PI, PI)) * g
-		b = b * Basis.from_euler(tb); p.y += 0.45 * g * sin(minf(PI, tb.length()) * 0.5)
 	body.global_transform = Transform3D(b, p)
-	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (0.75 if skier.crash_t > 0.4 else 0.0)
+	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (16.0 if skier.compress < -0.15 else 8.0))
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
-	body.pose(crouch, 0.16 if poster else -v_lean, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, 1.0 if skier.crash_t > 0.5 else 0.0, _air)
+	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
+	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
+		var w := smoothstep(0.0, 0.10, skier.doll.t)
+		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
+		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos

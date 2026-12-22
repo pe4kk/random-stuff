@@ -158,7 +158,7 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 		w += 0.09
 	return minf(w, 0.3)
 
-## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, crash 0/1
+## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, wobble 0..1 (bras écartés pour se rattraper)
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
 func set_first_person(on: bool) -> void:
 	for p in poles: p.visible = not on
@@ -172,7 +172,8 @@ func eye_position() -> Vector3:
 	var h := m2s.affine_inverse() * sk.get_bone_global_pose(bi["head"]).origin
 	return global_transform * (h + Vector3(0, 0.08, 0.06))
 
-func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, crash: float, air := 0.0) -> void:
+func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, wobble: float, air := 0.0) -> void:
+	if _tips_on: _tips_on = false
 	var a := (0.42 + crouch * 0.6 + tuck * 0.45) * (1.0 - 0.38 * minf(1.0, absf(lean)))      # en virage, la jambe extérieure s'allonge
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
@@ -197,9 +198,6 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var inner := maxf(0.0, -lean if s == 0 else lean)        # ski intérieur : un peu avancé, jambe moins repliée
 		# chaque ski pivote sur sa propre carre, au niveau de la neige
 		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, inner * 0.16))
-		if crash > 0.0:             # chute : chaque jambe part de son côté
-			var fl := sin(t * 7.0 + s * 2.1)
-			tr = Transform3D(tr.basis * _rx(fl * 0.55) * Basis(Vector3.UP, (0.5 if s == 0 else -0.6) + fl * 0.3), tr.origin + Vector3((s * 2 - 1) * 0.12, 0.18 + 0.12 * fl, 0.15 * fl))
 		ski_t.append(tr)
 		skis[s].transform = tr
 	var swing := sin(t * 5.0) * push
@@ -211,7 +209,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var sg := -1.0 if s == 0 else 1.0
 		var pl := sin(minf(1.0, plant) * PI) if plant_side == int(sg) else 0.0
 		var ux := -0.72 - tuck * 0.85 + swing * 0.9 - pl * 0.55
-		var uz := sg * (0.3 - tuck * 0.18) + sg * 0.44 * air + (sg * sin(t * 11.0 + s) * 0.9 * crash)
+		var uz := sg * (0.3 - tuck * 0.18) + sg * 0.44 * air + (sg * (0.75 + 0.45 * sin(t * 10.0 + s * 2.0)) * wobble)
 		var sh: Vector3 = dims.shoulder
 		var up_t := torso_t * Transform3D(_rx(ux) * _rz(uz), Vector3(sg * sh.x, sh.y, sh.z))
 		var lo_t := up_t * Transform3D(_rx(-0.8 - tuck * 0.55 + pl * 0.35), Vector3(0, -dims.upper, 0))
@@ -245,25 +243,97 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	# jambes : IK à deux os vers la chaussure ; les genoux gardent 19 cm d'écart
 	var splay := _splay(ski_t, lean, ankle_y, lt, ls)
 	for s in 2:
-		var side: Callable = L if s == 1 else R
-		var st: Transform3D = ski_t[s]
-		var fwd := st.basis * Vector3.BACK
-		var upv := st.basis * Vector3.UP
-		var ankle := st * Vector3(0, ankle_y, -0.045)
-		var hip := _gpose(side.call("thigh")).origin
-		var dv := ankle - hip
-		var dist := minf(dv.length(), (lt + ls) * 0.999)
-		dv = dv.normalized()
-		var kp := fwd + Vector3(1, 0, 0) * (-lean * 0.5 + (splay if s == 1 else -splay))
-		kp = (kp - dv * kp.dot(dv)).normalized()
-		var ca := (lt * lt + dist * dist - ls * ls) / (2.0 * lt * dist)
-		var along := lt * clampf(ca, -1.0, 1.0)
-		var hgt := sqrt(maxf(0.0, lt * lt - along * along))
-		var knee := hip + dv * along + kp * hgt
-		var ankle_t := hip + dv * dist
-		_aim(side.call("thigh"), side.call("calf"), knee, Vector3.BACK, kp)
-		_aim(side.call("calf"), side.call("foot"), ankle_t, Vector3.BACK, kp)
-		# le collier de la chaussure suit le tibia (genou avancé, flexion de cheville)
-		var kd := (st.affine_inverse() * knee - ANKLE).normalized()
-		cuffs[s].basis = _frame(kd, Vector3.BACK) * _frame(Vector3.UP, Vector3.BACK).inverse()
-		_aim(side.call("foot"), side.call("ball"), ankle_t + fwd * dims.foot_len - upv * dims.foot_drop, Vector3.UP, upv)
+		_leg(s, ski_t[s], (ski_t[s] as Transform3D).basis * Vector3.BACK + Vector3(1, 0, 0) * (-lean * 0.5 + (splay if s == 1 else -splay)))
+	_released(false, null)
+
+## jambe s (0 droite, 1 gauche) : de la hanche à la chaussure du ski st, genou vers kp
+func _leg(s: int, st: Transform3D, kp: Vector3) -> void:
+	var e := "_l" if s == 1 else "_r"
+	var lt: float = dims.thigh
+	var ls: float = dims.shin
+	var fwd := st.basis * Vector3.BACK
+	var upv := st.basis * Vector3.UP
+	var ankle := st * Vector3(0, dims.ankle + 0.075, -0.045)
+	var hip := _gpose("thigh" + e).origin
+	var dv := ankle - hip
+	var dist := minf(dv.length(), (lt + ls) * 0.999)
+	dv = dv.normalized()
+	kp = (kp - dv * kp.dot(dv)).normalized()
+	var ca := (lt * lt + dist * dist - ls * ls) / (2.0 * lt * dist)
+	var along := lt * clampf(ca, -1.0, 1.0)
+	var hgt := sqrt(maxf(0.0, lt * lt - along * along))
+	var knee := hip + dv * along + kp * hgt
+	var ankle_t := hip + dv * dist
+	_aim("thigh" + e, "calf" + e, knee, Vector3.BACK, kp)
+	_aim("calf" + e, "foot" + e, ankle_t, Vector3.BACK, kp)
+	# le collier de la chaussure suit le tibia (genou avancé, flexion de cheville)
+	var kd := (st.affine_inverse() * knee - ANKLE).normalized()
+	cuffs[s].basis = _frame(kd, Vector3.BACK) * _frame(Vector3.UP, Vector3.BACK).inverse()
+	_aim("foot" + e, "ball" + e, ankle_t + fwd * dims.foot_len - upv * dims.foot_drop, Vector3.UP, upv)
+
+# ------------------------------------------------------------------ chute
+var _off := false
+var _tips: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # pointes des bâtons (monde) : ils traînent au bout des dragonnes
+var _tips_on := false
+
+func _released(on: bool, doll: Ragdoll) -> void:
+	if on:
+		for s in 2: (skis[s].get_child(0) as Node3D).global_transform = doll.free_ski(s)
+	elif _off:
+		for s in 2: (skis[s].get_child(0) as Node3D).transform = Transform3D()
+	_off = on
+
+## corps désarticulé ; w = 1 : entièrement livré à la chute, 0 : pose normale (appeler pose() juste avant)
+func pose_doll(doll: Ragdoll, u: float, w: float, skis_off: bool, dt: float) -> void:
+	var inv := global_transform.affine_inverse(); var m := m2s.affine_inverse()
+	var pts := doll.points(u); var st: Array[Transform3D] = [doll.ski(0, pts), doll.ski(1, pts)]
+	var P: Array[Vector3] = []
+	for q in pts: P.append(inv * q)
+	for s in 2:
+		st[s] = inv * st[s]
+		var e := "_l" if s == 1 else "_r"
+		for k in [[Ragdoll.HIP, "thigh"], [Ragdoll.SHO, "upperarm"], [Ragdoll.ELB, "lowerarm"], [Ragdoll.WRI, "hand"], [Ragdoll.KNE, "calf"]]:
+			P[k[0] + s] = (m * _gpose(k[1] + e).origin).lerp(P[k[0] + s], w)
+		st[s] = skis[s].transform.interpolate_with(st[s].orthonormalized(), w)
+	P[Ragdoll.HEAD] = (m * _gpose("head").origin + Vector3(0, 0.02, 0.03)).lerp(P[Ragdoll.HEAD], w)
+	for i in P.size(): P[i] = m2s * P[i]
+	# bassin et buste : repères bâtis sur les hanches et les épaules
+	var hm := (P[0] + P[1]) * 0.5; var sm := (P[2] + P[3]) * 0.5; var up := (sm - hm).normalized()
+	var fr := func(left: Vector3) -> Basis: var z := left.cross(up).normalized(); return Basis(up.cross(z).normalized(), up, z)
+	var bh: Basis = fr.call(P[1] - P[0]); var bt: Basis = fr.call(P[3] - P[2])
+	var r0: Transform3D = rest["pelvis"]; var off := ((rest["thigh_l"] as Transform3D).origin + (rest["thigh_r"] as Transform3D).origin) * 0.5 - r0.origin
+	var pp := sk.get_bone_parent(bi["pelvis"]); var pinv := sk.get_bone_global_pose(pp).affine_inverse() if pp >= 0 else Transform3D()
+	sk.set_bone_pose_position(bi["pelvis"], pinv * (hm - bh * off))
+	_set_q("pelvis", bh * r0.basis)
+	var qh := bh.get_rotation_quaternion(); var qt := bt.get_rotation_quaternion()
+	for k in [["spine_01", 0.4], ["spine_02", 0.75], ["spine_03", 1.0]]: _set_q(k[0], Basis(qh.slerp(qt, k[1])) * (rest[k[0]] as Transform3D).basis)
+	var hu := (P[Ragdoll.HEAD] - sm).normalized(); var hz := (bt.z - hu * bt.z.dot(hu)).normalized()
+	var qn := (Basis(hu.cross(hz), hu, hz) * _rx(-0.30)).get_rotation_quaternion()
+	_set_q("neck_01", Basis(qt.slerp(qn, 0.5)) * (rest["neck_01"] as Transform3D).basis)
+	_set_q("head", Basis(qn) * (rest["head"] as Transform3D).basis)
+	for s in 2:
+		var e := "_l" if s == 1 else "_r"
+		var eb := P[Ragdoll.ELB + s] - (P[Ragdoll.SHO + s] + P[Ragdoll.WRI + s]) * 0.5
+		if eb.length() < 0.01: eb = -bt.z
+		_aim("upperarm" + e, "lowerarm" + e, P[Ragdoll.ELB + s], Vector3.FORWARD, eb)
+		_aim("lowerarm" + e, "hand" + e, _gpose("lowerarm" + e).origin + P[Ragdoll.WRI + s] - P[Ragdoll.ELB + s], Vector3.BACK, -eb)
+		skis[s].transform = st[s]
+		var ks := P[Ragdoll.KNE + s] - (P[Ragdoll.HIP + s] + m2s * (st[s] * ANKLE)) * 0.5
+		_leg(s, m2s * st[s], ks if ks.length() > 0.01 else bh.z)
+		_drag_pole(s, m * _gpose("hand" + e).origin, w, doll, dt)
+	_tips_on = true
+	_released(skis_off, doll)
+
+func _drag_pole(s: int, hand: Vector3, w: float, doll: Ragdoll, dt: float) -> void:
+	var h := global_transform * hand; var held := poles[s].transform
+	if not _tips_on or _tips[s].distance_to(h) > 4.0: _tips[s] = global_transform * (held * Vector3(0, -1.2, 0))
+	var tip := _tips[s] + Vector3(0, -3.0 * dt, 0); tip = h + (tip - h).normalized() * 1.2
+	var g := doll.hf.height(tip.x, tip.z) + 0.03
+	for i in 3:
+		if tip.y < g: tip.y = g; tip = h + (tip - h).normalized() * 1.2
+	_tips[s] = tip
+	var d := (global_transform.basis.inverse() * (tip - h)).normalized()
+	var z := held.basis.z - d * held.basis.z.dot(d)
+	if z.length() < 0.05: z = held.basis.x
+	z = z.normalized(); var y := -d
+	poles[s].transform = held.interpolate_with(Transform3D(Basis(y.cross(z), y, z).orthonormalized(), hand), w)

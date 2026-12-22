@@ -12,6 +12,15 @@ var _grid := {}
 var _hf: HeightField
 var _mms := []                      # [multimesh, niveau de détail, espèce] : pour changer de famille d'arbres en direct
 const GCELL := 8.0
+var _tiles := {}                    # carrés de 128 m, niveau de détail proche
+var _faded := {}
+var _mat: Material
+var _fade: ShaderMaterial
+const FADE := """uniform vec3 eye;
+uniform vec3 focus;
+void fragment() {
+	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - eye; vec3 d = focus - eye; float l = length(d); d /= l; float a = dot(w, d);
+	if (!IN_SHADOW_PASS && a < l + 0.4 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < 0.94 * (1.0 - smoothstep(0.9, 1.8, length(w - d * a)))) discard;"""
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
@@ -20,7 +29,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	xs.resize(count); zs.resize(count); hs.resize(count); rs.resize(count)
 	for i in count:
 		xs[i] = raw[i * 3]; zs[i] = raw[i * 3 + 1]; hs[i] = minf(raw[i * 3 + 2], 30.0)
-		rs[i] = 0.35 + minf(0.6, hs[i] * 0.03)
+		rs[i] = clampf(hs[i] * 0.14, 0.35, 1.3)          # tronc et branches basses serrées : là, on ne passe pas
 		var k := Vector2i(floori(xs[i] / GCELL), floori(zs[i] / GCELL))
 		if not _grid.has(k): _grid[k] = PackedInt32Array()
 		_grid[k].append(i)
@@ -46,7 +55,24 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 func restyle(meshes: Array) -> void:
 	for e in _mms: e[0].mesh = meshes[e[1] * 3 + e[2]]
 
+## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
+func see_through(eye: Vector3, focus: Vector3) -> void:
+	if _fade == null: return
+	_fade.set_shader_parameter("eye", eye); _fade.set_shader_parameter("focus", focus)
+	var want := {}
+	for p in [eye, focus, eye + (focus - eye).normalized() * -4.0, focus + Vector3(4, 0, 0), focus - Vector3(4, 0, 0), focus + Vector3(0, 0, 4), focus - Vector3(0, 0, 4)]:
+		want[Vector2i(floori((p.x + _hf.half) / 128.0), floori((p.z + _hf.half) / 128.0))] = true
+	for k in _faded:
+		if not want.has(k):
+			for m in _tiles.get(k, []): m.material_override = _mat
+	for k in want:
+		if not _faded.has(k):
+			for m in _tiles.get(k, []): m.material_override = _fade
+	_faded = want
+
 func build(mat: Material, meshes: Array) -> void:
+	_mat = mat; _fade = mat.duplicate(); var sh := Shader.new()
+	sh.code = (mat as ShaderMaterial).shader.code.replace("void fragment() {", FADE); _fade.shader = sh
 	_build(_hf, self, mat, [meshes.slice(0, 3), meshes.slice(3, 6), meshes.slice(6, 9)], [[0.0, 130.0], [130.0, 560.0], [560.0, 3200.0]])
 
 ## seuils des niveaux de détail mesurés au centre du carré ; même découpage pour tous (pas de doublons)
@@ -93,3 +119,7 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 			mmi.visibility_range_end = ranges[lod][1]
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ranges[lod][0] < 500.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mmi)
+			if lod == 0:
+				var kt := Vector2i(key.x, key.y)
+				if not _tiles.has(kt): _tiles[kt] = []
+				_tiles[kt].append(mmi)

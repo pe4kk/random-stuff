@@ -1,5 +1,5 @@
 ## Physique de glisse (portée du jeu web) : carving limité par l'adhérence, dérapage, frottements,
-## schuss, chasse-neige, sauts, chutes, collisions avec les sapins. Pas fixe de 1/120 s.
+## schuss, chasse-neige, sauts, chocs dosés (glisser, vaciller, tomber), chutes confiées à Ragdoll. Pas fixe de 1/120 s.
 ## Repère : X = est, Z = sud, Y = haut ; cap (yaw) = atan2(x, z).
 class_name Skier
 extends RefCounted
@@ -36,7 +36,15 @@ var _jump_held := false
 var _turn_sign := 0
 var _edge_loss := 0.0
 var _warned := false
-var tumble := Vector3.ZERO
+const RISE := 1.0              # durée du relevé
+var doll: Ragdoll = null       # le corps, pendant une chute
+var rising := false
+var wobble := 0.0              # déséquilibre 0..1
+var safe := 0.0                # un instant sans nouvelle chute après s'être relevé
+var force := 1.0               # violence de la dernière chute 0..1
+var thud := 0.0
+var _skip := false
+var _branch := 0.0
 var over := 0.0               # braquage forcé trop longtemps à haute vitesse : la carre dérape
 var takeoff := Vector3.ZERO
 var spin := 0.0
@@ -58,15 +66,56 @@ func place(x: float, z: float, y_aw: float) -> void:
 	yaw = y_aw
 	grounded = true
 	crash_t = 0.0
-	tumble = Vector3.ZERO
+	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
 
-func _crash(msg: String) -> void:
+## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
+func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
 	if crash_t > 0.0: return
-	crash_t = 1.7
-	crash_msg = msg
+	if v == Vector3.INF: v = vel
+	crash_t = RISE; crash_msg = msg; wobble = 0.0; rising = false; _skip = false
+	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
+	force = clampf((v.length() + high.length() + low.length()) / 22.0, 0.25, 1.0)
+	doll = Ragdoll.new(hf, pos, Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * 0.8), v)
+	doll.push(high, low)
+	if v.length() > 13.0: doll.release()              # au-dessus de 47 km/h, les fixations lâchent
 	events.append("crash")
+
+## déséquilibre : on perd de la vitesse et de la précision un instant, puis on se rattrape
+func _stagger(k: float) -> void:
+	if wobble < 0.35: events.append("stagger")
+	wobble = maxf(wobble, clampf(k, 0.3, 1.0))
+
+func _fall(dt: float, inp: Dictionary) -> void:
+	grounded = true; skid = minf(1.0, speed() / 8.0); carve = 0.0; tuck = 0.0; brake = 0.0; push = 0.0; compress = 0.0; over = 0.0
+	if not rising:
+		doll.step(dt, self)
+		vel = doll.vel; pos = Vector3(doll.com.x, 0, doll.com.z)
+		var g := hf.height(pos.x, pos.z); pos.y = maxf(g, doll.com.y - 0.95); normal = hf.normal(pos.x, pos.z)
+		if doll.thud > 3.0 and doll.t > 0.15: thud = doll.thud; events.append("thud")
+		doll.thud = 0.0
+		# une nouvelle pression sur Espace ou schuss, une fois ralenti, abrège l'attente
+		var key: bool = inp.jump or inp.push > 0.5
+		if not key: _skip = true
+		var hurry: bool = _skip and key and doll.t > 0.9 and vel.length() < 9.0
+		if doll.calm > 0.3 or hurry or (doll.t > 4.5 and vel.length() < 4.0) or doll.t > 7.0:
+			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; yaw = _way_out(); safe = 1.2; events.append("rise")
+		return
+	crash_t -= dt * (1.5 if inp.push > 0.5 or inp.jump else 1.0)
+	if crash_t <= 0.0:
+		crash_t = 0.0; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
+
+## se relève tourné vers la pente, ou vers le passage libre le plus proche
+func _way_out() -> float:
+	var base := atan2(normal.x, normal.z) if normal.y < 0.998 else yaw
+	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
+		var ok := true
+		for d in [1.5, 3.0, 5.0]:
+			var x: float = pos.x + sin(base + o) * d; var z: float = pos.z + cos(base + o) * d
+			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (station != null and station.hit(Vector2(x, z), 0.8).size() > 0): ok = false
+		if ok: return base + o
+	return base
 
 ## inp : steer (-1 gauche … 1 droite), tuck, brake, push (0..1), jump (bool)
 func step(dt: float, inp: Dictionary) -> void:
@@ -76,29 +125,13 @@ func step(dt: float, inp: Dictionary) -> void:
 	brake += (inp.brake - brake) * minf(1.0, dt * 8.0)
 	push += ((1.0 if inp.push > 0.0 and speed() < 11.0 else 0.0) - push) * minf(1.0, dt * 5.0)
 
-	if crash_t > 0.0:
-		crash_t -= dt
-		normal = hf.normal(pos.x, pos.z)
-		var a := Vector3(0, -G, 0) + normal * (G * normal.y)
-		vel += a * dt * 0.4
-		vel *= exp(-dt * 2.5)
-		vel -= normal * vel.dot(normal)
-		pos += vel * dt
-		pos.y = hf.height(pos.x, pos.z)
-		_collide(true)
-		var sp := speed()
-		tumble.x += dt * sp * 1.2; tumble.z += dt * sp * 0.7
-		if crash_t <= 0.0:
-			tumble = Vector3.ZERO
-			if sp > 0.3: yaw = atan2(vel.x, vel.z)
-			vel *= 0.2
-			grounded = true
-		skid = minf(1.0, sp / 8.0); carve = 0.0
-		return
+	wobble = maxf(0.0, wobble - dt / 0.9)
+	safe = maxf(0.0, safe - dt)
+	if crash_t > 0.0: _fall(dt, inp); return
 
 	var on_p := mask.piste(pos.x, pos.z)
 	on_piste = on_p
-	var steer: float = inp.steer
+	var steer: float = inp.steer * (1.0 - 0.35 * wobble)
 
 	if grounded:
 		var n := hf.normal(pos.x, pos.z)
@@ -161,7 +194,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if _edge_loss > 0.08: lean += (randf() - 0.5) * 0.12
 		if _edge_loss == 0.0: _warned = false
 		if _edge_loss > 1.6 and n.y < 0.975:
-			_edge_loss = 0.0; _warned = false; _crash("Perte de carre !")
+			_edge_loss = 0.0; _warned = false; _crash("Perte de carre !", vel, -n.cross(d) * signf(lean) * 1.5, Vector3.ZERO)
 		var lat_acc := vf * yaw_rate
 		var target_lean := clampf(atan2(lat_acc, G), -0.95, 0.95)
 		lean += (target_lean - lean) * minf(1.0, dt * 8.0)
@@ -213,7 +246,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
 			if impact > 15.0 or (hs > 9.0 and align < 0.35 and air_time > 1.0):
-				_crash("Réception trop violente" if impact > 15.0 else "Réception de travers")
+				var f := vel; _crash("Réception trop violente" if impact > 15.0 else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
@@ -222,8 +255,9 @@ func step(dt: float, inp: Dictionary) -> void:
 					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
 					events.append("jumped")
-				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0        # presque de travers : gros dérapage, pas une chute
+				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
 				if impact > 3.0: events.append("land")
+				if impact > 10.5: _stagger((impact - 8.0) / 7.0)
 				if hs > 2.0 and align > 0.4:
 					var target := atan2(hv.x, hv.z)
 					var fwd := target if d.dot(hv) >= 0.0 else target + PI
@@ -243,7 +277,8 @@ func step(dt: float, inp: Dictionary) -> void:
 		var dn := Vector3(normal.x, 0, normal.z)
 		if dn.length() > 0.03:
 			yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
-	_collide(false)
+	_branch = maxf(0.0, _branch - dt)
+	_collide(dt)
 	compress += (0.0 - compress) * minf(1.0, dt * 4.0)
 
 ## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
@@ -266,42 +301,51 @@ func _pop(n: Vector3) -> void:
 func _take_off() -> void:
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 
-func _collide(crashed: bool) -> void:
+func _collide(dt: float) -> void:
 	var lim := hf.half - 40.0
 	if absf(pos.x) > lim or absf(pos.z) > lim:
 		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
 		vel *= 0.3
 		pos.y = hf.height(pos.x, pos.z)
 	if _free > 0.0: return
-	_hit(forest, 2.0, "Sapin !", crashed)
-	if rocks != null: _hit(rocks, 6.0, "Rocher !", crashed)
+	# sapin : le tronc arrête, les branches basses freinent et secouent
+	var tr := forest.nearest(pos.x, pos.z, 4.0)
+	if tr.i >= 0:
+		var h: float = forest.hs[tr.i]; var g := hf.height(pos.x, pos.z)
+		var o := Vector2(pos.x - forest.xs[tr.i], pos.z - forest.zs[tr.i]); var l := maxf(0.001, o.length())
+		if l < tr.rad and pos.y < g + h * 0.9: _impact(o / l, tr.rad - l, "Sapin !")
+		elif l < maxf(tr.rad + 0.3, minf(2.8, h * 0.27)) and pos.y < g + h * 0.35 and speed() > 2.0:
+			vel -= Vector3(vel.x, 0, vel.z) * 1.1 * dt
+			if _branch <= 0.0: _branch = 0.5; events.append("branch")
+			if speed() > 9.0: wobble = maxf(wobble, 0.35)
+	if crash_t > 0.0: return
+	if rocks != null:
+		var up := 0.35 if grounded else 0.05
+		var e := rocks.probe(pos + Vector3(0, up, 0), 0.3)
+		if e == Vector3.ZERO: e = rocks.probe(pos + Vector3(0, up + 0.6, 0), 0.3)
+		if e != Vector3.ZERO: var m := e.length(); _impact(Vector2(e.x, e.z) / m, m, "Rocher !")
+	if crash_t > 0.0: return
 	if station != null:
 		var h := station.hit(Vector2(pos.x, pos.z), 0.35)
-		if h.size() > 0:
-			var sp := speed()
-			var n: Vector2 = h[1]
-			var vn := vel.x * n.x + vel.z * n.y
-			pos.x = h[0].x; pos.z = h[0].y
-			if vn < 0.0: vel.x -= vn * n.x * 1.3; vel.z -= vn * n.y * 1.3      # on glisse le long du mur, on n'y reste jamais collé
-			if not crashed and sp > 6.0 and vn < -3.0: _crash(h[2])
-			if grounded: pos.y = hf.height(pos.x, pos.z)
+		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2])
 
-func _hit(what, reach: float, msg: String, crashed: bool) -> void:
-	var near: Dictionary = what.nearest(pos.x, pos.z, reach)
-	if near.i >= 0:
-		var h: float = what.hs[near.i]
-		var r: float = near.rad
-		if near.d < r and pos.y < hf.height(pos.x, pos.z) + h * 0.9:
-			var ox: float = what.xs[near.i]
-			var oz: float = what.zs[near.i]
-			var dx := pos.x - ox
-			var dz := pos.z - oz
-			var l := maxf(0.001, sqrt(dx * dx + dz * dz))
-			pos.x = ox + dx / l * r
-			pos.z = oz + dz / l * r
-			var sp := speed()
-			var vn := (vel.x * dx + vel.z * dz) / l
-			if vn < 0.0:
-				vel.x -= vn * dx / l * 1.3; vel.z -= vn * dz / l * 1.3
-			if not crashed and sp > 6.0 and vn < -3.0: _crash(msg)
-			vel *= 0.985
+## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.
+func _impact(n: Vector2, depth: float, msg: String) -> void:
+	var u := Vector3(n.x, 0, n.y)
+	pos += u * (depth if depth < 0.6 else 0.10)
+	if grounded: pos.y = hf.height(pos.x, pos.z)
+	var c := -vel.dot(u)
+	if c <= 0.0: return
+	var before := vel
+	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
+	if c > 6.5 and safe <= 0.0: _crash(msg, before * 0.92); return
+	vel *= 1.0 - minf(0.35, c * 0.05)
+	if c > 1.8: _stagger(c / 6.5)
+
+## choc avec un autre skieur : c'est l'élan échangé qui décide ; dv = ce qu'il nous donne
+func bumped(dv: Vector3) -> void:
+	if crash_t > 0.0: return
+	var k := dv.length()
+	if k > 5.5 and safe <= 0.0: _crash("Collision !", vel + dv * 0.7, dv * 0.6); return
+	vel += dv
+	if k > 0.5: _stagger(0.3 + k / 5.0)
