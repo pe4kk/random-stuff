@@ -79,13 +79,13 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	core = HeightField.new("res://data/core_low.f32", 2048, 2048.0)
+	core = HeightField.new("res://data/core_low.f32", 2048, 2048.0); core.add_bumps("res://data/moguls.bin")
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
 	var tex := {
 		"core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
-		"groom": _groom_texture(),
+		"groom": _groom_texture(), "mogul": core.bumps,
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
@@ -631,6 +631,8 @@ func _shed(i: int, force: float) -> void:
 
 var shed: GPUParticles3D
 var _vu := 1.0
+var _pitch := 0.0
+var _lift := 0.0                 # skis posés sur les crêtes : ils ne traversent pas la bosse
 func _bump() -> void:
 	if skier.crash_t > 0.0: return
 	var dv := crowd.bump(skier.pos, skier.vel)
@@ -657,7 +659,24 @@ func _update_body(dt: float) -> void:
 	var p := v_pos
 	body.global_transform = Transform3D(b, p)
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
-	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (16.0 if skier.compress < -0.15 else 8.0))
+	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
+	var mog := core.bumpy(p.x, p.z) if skier.grounded and skier.crash_t <= 0.0 else 0.0
+	ct += (core.bump(p.x, p.z) - 0.26) * 1.7 * mog
+	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (30.0 if mog > 0.2 else (16.0 if skier.compress < -0.15 else 8.0)))
+	var pitch := 0.0
+	if mog > 0.05:                              # les skis suivent la neige, pas le corps
+		var hd := Vector3(fwd.x, 0, fwd.z); var q0 := p - hd * 0.6; var q1 := p + hd * 0.6
+		pitch = clampf(atan2(core.height(q1.x, q1.z) - core.height(q0.x, q0.z), 1.2) - asin(clampf(fwd.y, -1.0, 1.0)), -0.45, 0.45)
+	_pitch = lerpf(_pitch, pitch, minf(1.0, dt * 25.0)); body.ski_pitch = _pitch
+	var lift := 0.0
+	if mog > 0.05:
+		var hd2 := Vector2(fwd.x, fwd.z).normalized(); var side := Vector2(-hd2.y, hd2.x) * 0.13
+		var tan_s := tan(asin(clampf(fwd.y, -1.0, 1.0)) + _pitch)
+		for d: float in [-0.7, -0.35, 0.0, 0.35, 0.7, 0.95]:
+			for sd: float in [-1.0, 1.0]:
+				lift = maxf(lift, core.height(p.x + hd2.x * d + side.x * sd, p.z + hd2.y * d + side.y * sd) - p.y - tan_s * d)
+	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
+	if _lift > 0.002: body.global_position.y += _lift
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
 	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
@@ -668,6 +687,7 @@ func _update_body(dt: float) -> void:
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
+	if skier.grounded and cam_mode != 2: p.y -= core.bump(p.x, p.z) * 0.8      # la caméra ne saute pas à chaque bosse
 	if menu.page == "home" or (menu.page == "options" and menu._from == "home"):      # affiche : skieur de trois quarts, soleil et vallée derrière lui
 		var a := deg_to_rad(Mood.M[int(args.get("mood", menu.opts.mood))].az + 34.0); var to := Vector3(sin(a), 0, -cos(a)); var rt := Vector3(-to.z, 0, to.x)
 		skier.yaw = atan2(-to.x, -to.z) - 0.75; v_yaw = skier.yaw

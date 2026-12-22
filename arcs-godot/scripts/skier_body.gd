@@ -172,6 +172,7 @@ func eye_position() -> Vector3:
 	var h := m2s.affine_inverse() * sk.get_bone_global_pose(bi["head"]).origin
 	return global_transform * (h + Vector3(0, 0.08, 0.06))
 
+var ski_pitch := 0.0                # skis inclinés par rapport au corps (bosses)
 func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, wobble: float, air := 0.0) -> void:
 	if _tips_on: _tips_on = false
 	var a := (0.42 + crouch * 0.6 + tuck * 0.45) * (1.0 - 0.38 * minf(1.0, absf(lean)))      # en virage, la jambe extérieure s'allonge
@@ -198,6 +199,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var inner := maxf(0.0, -lean if s == 0 else lean)        # ski intérieur : un peu avancé, jambe moins repliée
 		# chaque ski pivote sur sa propre carre, au niveau de la neige
 		var tr := Transform3D(lean_t.basis * Basis(Vector3.UP, plough if s == 0 else -plough), Vector3(sx, absf(sin(lean)) * 0.035, inner * 0.16))
+		if absf(ski_pitch) > 0.002: tr.basis = tr.basis * _rx(-ski_pitch)
 		ski_t.append(tr)
 		skis[s].transform = tr
 	var swing := sin(t * 5.0) * push

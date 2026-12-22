@@ -13,6 +13,7 @@ var forest: Forest
 var rocks: Rocks
 var station: Station
 var solids: Solids
+var mogul := 0.0              # champ de bosses sous les skis (0..1)
 var on_rock := 0               # matière sous les skis : 0 neige, 1 roche, 2 toit enneigé, 3 dessus d'un objet
 var pos := Vector3.ZERO
 var vel := Vector3.ZERO
@@ -78,7 +79,9 @@ func _n() -> Vector3:
 			on_rock = g[1]; var e := 0.35; var lim := 0.6
 			var f := func(x: float, z: float) -> float: return clampf(_h(x, z), g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
 			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
-	return hf.normal(pos.x, pos.z)
+	mogul = hf.bumpy(pos.x, pos.z)
+	if mogul <= 0.02: return hf.normal(pos.x, pos.z)
+	return hf.base_normal(pos.x, pos.z).lerp(hf.normal(pos.x, pos.z, 0.9), 1.0 - 0.6 * mogul).normalized()      # les jambes avalent une partie de la bosse
 
 func speed() -> float:
 	return vel.length()
@@ -195,8 +198,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		a += l * a_lat
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
 		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
+		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
-		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * (0.01 * sp * sp + 0.25 * sp)
+		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * (0.01 * sp * sp + 0.25 * sp) * (1.0 - mogul) + mg * 0.011 * sp * sp      # chaque bosse avalée coûte de l'élan
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
 		if inp.push > 0.0 and sp < 11.0:
@@ -316,6 +320,12 @@ func step(dt: float, inp: Dictionary) -> void:
 
 ## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
 func _lifts_off(sp: float) -> bool:
+	# dans les bosses, les jambes gardent les skis au sol ; au-delà de 54 km/h elles ne suffisent plus et on décolle des crêtes
+	if mogul > 0.2 and on_rock == 0:
+		if sp < 15.0 or hf.bump(pos.x, pos.z) < 0.5: return false
+		var nx := 1.6 / sp
+		if hf.bump(pos.x + vel.x * nx, pos.z + vel.z * nx) > hf.bump(pos.x, pos.z) - 0.2: return false
+		vel.y += minf(1.6, (sp - 15.0) * 0.25); return true
 	var h0 := _h(pos.x, pos.z)
 	var b := 1.2 / sp
 	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
