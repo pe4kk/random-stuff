@@ -5,11 +5,13 @@ const val = n => $(`[name=${n}]:checked`).value;
 /* ---- À tenir à jour par la boutique ---- */
 // Horaires par jour (0 = dimanche), en minutes depuis minuit.
 const H = { 4: [690, 1170], 5: [690, 1170], 6: [660, 1080] };
+// Période aux horaires particuliers : remplace le statut calculé, dates comprises.
+const AVIS = { du: '2026-12-22', au: '2026-12-24', court: 'Horaires de Noël', long: 'Du 22 au 24 décembre, horaires et retraits de Noël sont annoncés dans les stories de <a href="https://www.instagram.com/kkot.paris/">@kkot.paris</a>.' };
 const TONS = {
-  abricot: { nom: 'Abricot et corail', c: ['#f4a072', '#f6cdaa', '#e2553a', '#f6cf57'], txt: 'dans les tons abricot et corail' },
-  blanc: { nom: 'Blanc et vert', c: ['#fbf8ee', '#fbf8ee', '#93ab98', '#5f8248'], txt: 'en blanc et vert' },
-  rose: { nom: 'Rose et violet', c: ['#f2b3c3', '#eec2d0', '#c3aede', '#7b4fa0'], txt: 'dans les tons rose et violet' },
-  feu: { nom: 'Rouge et ocre', c: ['#cf8432', '#d8576a', '#b8201c', '#f6cf57'], txt: 'dans les tons rouge et ocre' },
+  blanc: { nom: 'Blanc et crème', c: ['#ffffff', '#fbf8ee', '#e9edcf', '#8fa35a'], txt: 'en blanc et crème', fl: 'callas, orchidées, hortensias' },
+  feu: { nom: 'Rouge et orangé', c: ['#f08a2c', '#c5461c', '#8f1626', '#f3b4c4'], txt: 'dans les tons rouge et orangé', fl: 'callas, célosies, nérines' },
+  rose: { nom: 'Rose et pêche', c: ['#d0629a', '#f0a9b4', '#edc7a4', '#7f1a34'], txt: 'dans les tons rose et pêche', fl: 'dahlias, callas, amarante' },
+  prune: { nom: 'Prune et vert', c: ['#5a1a38', '#a81a22', '#8757a8', '#3a6a34'], txt: 'dans les tons prune et vert', fl: 'orchidées, anthuriums, ail d’ornement' },
 };
 const MOIS = [
   ['Mimosa', '미모사', 'mimosa', 'Vaporisez les pompons pour qu’ils restent duveteux.'],
@@ -18,11 +20,11 @@ const MOIS = [
   ['Pavot d’Islande', '꽃양귀비', 'kkot-yanggwibi', 'Choisissez-le en bouton, il éclot en un jour ou deux.'],
   ['Pivoine', '작약', 'jakyak', 'Recoupez la tige en biais tous les deux jours.'],
   ['Iris', '붓꽃', 'butkkot, « fleur pinceau »', 'Retirez la fleur fanée, une autre suit souvent.'],
-  ['Cosmos', '코스모스', 'koseumoseu', 'Laissez-lui de l’espace, il danse au moindre souffle.'],
+  ['Hortensia', '수국', 'suguk', 'S’il fane, plongez la tête dans l’eau : il repart souvent.'],
   ['Tournesol', '해바라기', 'haebaragi', 'Il boit beaucoup : vérifiez l’eau chaque matin.'],
   ['Dahlia', '달리아', 'dallia', 'Changez l’eau tous les jours, il y est sensible.'],
-  ['Chrysanthème', '국화', 'gukhwa', 'L’un des plus endurants, jusqu’à deux semaines en vase.'],
-  ['Houx d’hiver', '낙상홍', 'naksanghong', 'Des branches nues et des baies qui tiennent des semaines.'],
+  ['Célosie', '맨드라미', 'maendeurami', 'Son velours sèche très bien, tête en bas.'],
+  ['Nérine', '네리네', 'nerine', 'Les boutons s’ouvrent l’un après l’autre, deux semaines durant.'],
   ['Amaryllis', '아마릴리스', 'amarilliseu', 'Tige creuse et fleurs lourdes : prenez un vase haut.'],
 ];
 const ATELIERS = [
@@ -38,6 +40,7 @@ const NM = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'a
 const heure = m => `${m / 60 | 0} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
 // Heure de Paris, où que soit le visiteur.
 const paris = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 function ferie(d) {
   const a = d.getFullYear(), k = `${d.getDate()}/${d.getMonth() + 1}`;
@@ -57,8 +60,10 @@ function etat() {
     const d = plus(n, i), q = i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : i < 7 ? JOURS[d.getDay()] : `${JOURS[d.getDay()]} ${d.getDate()} ${NM[d.getMonth()]}`;
     t = `Ouvre ${q} à ${heure(H[d.getDay()][0])}`;
   }
-  $('[data-etat]').textContent = t; $('.etat').classList.toggle('on', !!on);
-  $('[data-long]').textContent = on ? t + '.' : `${ferie(n) ? 'Jour férié. ' : 'Fermé pour le moment. '}${t}.`;
+  const j = iso(n), noel = j >= AVIS.du && j <= AVIS.au;
+  $('#avis').hidden = !noel; if (noel) $('#avis').innerHTML = AVIS.long;
+  $('[data-etat]').textContent = noel ? AVIS.court : t; $('.etat').classList.toggle('on', !!on); $('.etat').classList.toggle('noel', noel);
+  $('[data-long]').textContent = noel ? AVIS.court + '.' : on ? t + '.' : `${ferie(n) ? 'Jour férié. ' : 'Fermé pour le moment. '}${t}.`;
 }
 etat(); setInterval(etat, 60000);
 $('#heures tbody').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(j => `<tr${paris().getDay() === j ? ' class="auj"' : ''}><td>${JOURS[j][0].toUpperCase() + JOURS[j].slice(1)}</td><td>${H[j] ? H[j].map(heure).join(' – ') : 'Fermé'}</td></tr>`).join('');
@@ -78,7 +83,6 @@ for (let i = 0; jours.length < 5; i++) {
 }
 const dit = d => `${JOURS[d.getDay()]} ${d.getDate() === 1 ? '1er' : d.getDate()} ${NM[d.getMonth()]}`;
 $('#jours').innerHTML = jours.map((d, i) => `<label><input type="radio" name="jour" id="j-${i}" value="${i}"${i ? '' : ' checked'}><span>${dit(d)}</span></label>`).join('') + '<label><input type="radio" name="jour" id="j-x" value="x"><span>Autre date</span></label>';
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 $('#date').min = iso(paris());
 
 const vues = {};
@@ -90,8 +94,8 @@ function montre(cle) {
 function bouquet() {
   const st = val('style'), ton = TONS[val('ton')], mode = val('mode'), j = val('jour');
   montre(`${val('ton')}-${st}`);
-  const leg = `${st === 'aere' ? 'Aéré' : 'Généreux'}, ${ton.nom.toLowerCase()}`;
-  $('#legende').textContent = leg; $('#scene').setAttribute('aria-label', 'Aperçu du bouquet : ' + leg);
+  const leg = `<span>${ton.nom} : </span>${ton.fl}`;
+  $('#legende').innerHTML = leg; $('#scene').setAttribute('aria-label', 'Aperçu du bouquet : ' + $('#legende').textContent);
   $('#autre').hidden = j !== 'x'; $('#ladr').hidden = mode !== 'livraison';
   let q = '', note = '';
   if (j === 'x') {
@@ -104,9 +108,9 @@ function bouquet() {
   } else q = ` pour le ${dit(jours[j])}`;
   $('#nj').textContent = note;
   const occ = $('#occ').value, bud = $('#bud').value, cp = $('#cp').value.trim(), nom = $('#nom').value.trim(), mot = $('#mot').value.trim();
-  $('#lb').textContent = `Bonjour, je voudrais un bouquet ${st === 'aere' ? 'aéré, à la coréenne' : 'généreux, à la française'}, ${ton.txt}${q}${occ ? `. C’est pour ${occ}` : ''}. ` +
+  $('#lb').textContent = `Bonjour, je voudrais ${st === 'offrir' ? 'un bouquet à offrir' : 'une composition pour un vase'}, ${ton.txt}${q}${occ ? `. C’est pour ${occ}` : ''}. ` +
     (bud > 0 ? `Mon budget est d’environ ${bud} €. ` : 'Pouvez-vous m’indiquer un prix ? ') +
-    (mode === 'retrait' ? 'Je passerai le chercher rue Rodier. ' : `Est-il possible de le livrer${cp ? ` au ${cp}` : ''} ? `) +
+    (mode === 'retrait' ? 'Je passerai le chercher à l’atelier. ' : `Est-il possible de le livrer${cp ? ` au ${cp}` : ''} ? `) +
     (mot ? `Sur la carte : « ${mot} ». ` : '') + `Merci !${nom ? ' ' + nom : ''}`;
 }
 for (const e of ['input', 'change']) $('#fb').addEventListener(e, bouquet);
