@@ -46,6 +46,15 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 func world_to_screen(w: Vector2) -> Vector2: return size / 2.0 + (w - center) / mpp
 func screen_to_world(s: Vector2) -> Vector2: return center + (s - size / 2.0) * mpp
 
+## couloirs en forêt : pointillés verts
+const GLADE := Color(0.25, 0.85, 0.45)
+func _glades(rad: float) -> void:
+	for l in lifts:
+		if not l.has("line"): continue
+		for q in l.line:
+			var p := world_to_screen(q)
+			if p.distance_to(size / 2.0) < rad: draw_circle(p, 2.6 if mini else 3.4, GLADE)
+
 func _draw() -> void:
 	if not mini:                      # la carte remplit toujours l'écran
 		mpp = minf(mpp, 2.0 * half / maxf(size.x, 1.0))
@@ -79,16 +88,18 @@ func _draw() -> void:
 			var k := dst.size / (s1 - s0)
 			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
 		draw_arc(size / 2.0, rad - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
+		_glades(size.x / 2.0 - 8.0)
 	else:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
 		var w0 := world_to_screen(Vector2(-half, -half)); var w1 := world_to_screen(Vector2(half, half))
 		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
+		_glades(1e6)
 		var busy: Array[Rect2] = [Rect2(0, 0, size.x, 84)]
 		for i in lifts.size():
 			var l: Dictionary = lifts[i]
 			var p := world_to_screen(l.top)
 			var on := i == sel
-			draw_circle(p, 15.0 if on else 11.0, Color(1.0, 0.48, 0.12) if on else Color(1, 1, 1))
+			draw_circle(p, 15.0 if on else 11.0, Color(1.0, 0.48, 0.12) if on else (GLADE if l.has("line") else Color(1, 1, 1)))
 			draw_arc(p, 15.0 if on else 11.0, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0)
 			var fs := 30 if on else 25
 			var tw := font.get_string_size(l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -100,7 +111,7 @@ func _draw() -> void:
 				draw_string(font, p + o, l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.09, 0.15))
 				break
 		draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-		draw_string(font, Vector2(36, 49), "Clique sur un rond blanc : tu pars de là    (clavier : flèches puis Entrée)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+		draw_string(font, Vector2(36, 49), "Clique sur un rond : tu pars de là (vert : couloir en forêt)    (clavier : flèches puis Entrée)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
 	# joueur : flèche orientée
 	var pp := world_to_screen(Vector2(player.x, player.z))
 	var f := Vector2(sin(player_yaw), cos(player_yaw))

@@ -4,7 +4,8 @@ func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); m.menu.close(); var s: Skier = m.skier; var bad := 0
 	for i in m.lifts.size():
-		m._spawn_at_lift(i); var p0 := s.pos; var v0 := s.speed(); var falls := 0; var ps: Array = m._piste_at(p0.x, p0.z)
+		if m.lifts[i].has("line"): continue      # départs en forêt : il faut tourner, voir couloirs.gd
+		m._spawn_at_lift(i); s.events.clear(); var p0 := s.pos; var v0 := s.speed(); var falls := 0; var ps: Array = m._piste_at(p0.x, p0.z)
 		for k in 1200:
 			s.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})
 			if k == 479 or s.events.has("crash"): if s.events.has("crash"): falls += 1; break

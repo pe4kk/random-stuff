@@ -99,7 +99,7 @@ func _ready() -> void:
 	terrain = Terrain.new(core, mid, far, tex)
 	add_child(terrain)
 	mask = Mask.new("res://data/core_mask_low.png")
-	forest = Forest.new("res://data/trees.f32", core, mask)
+	forest = Forest.new("res://data/forest.f32", core, mask)
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
 	solids = Solids.new(core); _nature()
@@ -310,8 +310,14 @@ func _nature() -> void:
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
 	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
 	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
-	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n + "_" + l]))
-	_tree_mat = tree_mat; _saplings = _trees[0].slice(3, 6)
+	var g2: Node3D = load("res://models/sapins.glb").instantiate()
+	for mi in g2.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
+	g2.free(); var real := []
+	for l in ["Tuile", "Loin", "Tres", "Pres", "Moyen"]:
+		for n in ["Poudre", "Charge", "Cembro", "Meleze"]: real.append(kit[l + n])
+	_trees.append(real)
+	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Sapin0", "Loin0", "Loin1", "Loin2", "Loin0", "Tres0", "Tres1", "Tres2", "Tres0"].map(func(n): return kit[n + "_" + l]))
+	_tree_mat = tree_mat; _saplings = _trees[0].slice(4, 7)
 	forest.build(tree_mat, _trees[0])
 	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
@@ -333,8 +339,8 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material)
-	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 4)
-	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(3, 6))
+	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
+	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(4, 7))
 	var q := int(menu.opts.quality)
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 2 else Viewport.SCALING_3D_MODE_BILINEAR
@@ -856,12 +862,14 @@ func _make_cloud() -> GPUParticles3D:
 	return p
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
+var _clear := 1.0
 func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var sp := skier.speed(); var e := skier.deep * smoothstep(5.0, 15.0, sp) if on else 0.0
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.35 + 0.65 * turn), 0.1, 1.0)
+	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
 	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * 0.7 + Vector3(0, 0.25, 0))
 	var side := -ob.x * out * (0.5 + 1.1 * turn)
@@ -968,6 +976,10 @@ func _build_ui() -> void:
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
 	var maptex: Texture2D = load("res://data/map.png")
+	var glades = JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json"))      # couloirs en forêt (tools/make_glades.py)
+	for i in glades.size():
+		var l := PackedVector2Array(); for q in glades[i].pts: l.append(Vector2(q[0], q[1]))
+		var dir := l[1] - l[0]; lifts.append({"name": "Forêt %d" % (i + 1), "top": l[0], "bottom": l[-1], "line": l, "yaw": atan2(dir.x, dir.y)})
 	mini_map = MapView.new(maptex, lifts, true)
 	mini_map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mini_map.offset_left = 36; mini_map.offset_right = 276; mini_map.offset_top = -276; mini_map.offset_bottom = -36
 	mini_map.mpp = 2.2
@@ -1057,7 +1069,7 @@ func _depart(p: Vector3, yaw: float) -> void:
 
 func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
-	var st := _start_near(top, str(lifts[i].name))
+	var st: Array = [Vector3(top.x, 0, top.y), lifts[i].yaw] if lifts[i].has("yaw") else _start_near(top, str(lifts[i].name))
 	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name), "départ " + str(lifts[i].name)]      # le troisième sert de clé aux records
 	slalom.stop(); _toggle_map(false)
 	_depart(st[0], st[1])

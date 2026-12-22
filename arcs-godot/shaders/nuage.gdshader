@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, unshaded;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
+uniform float clear_sky = 1.0;             // 0 : à l'ombre des arbres
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
 uniform vec3 sun_col : source_color = vec3(1.0);
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
@@ -15,7 +16,7 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
 	v_seed = fract(float(INSTANCE_ID) * 0.6180339) * 50.0; v_a = COLOR.a;
-	v_lit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (MODEL_MATRIX[3].xz + 2048.0) / 4096.0, 0.0).rgb, g_mood));
+	v_lit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (MODEL_MATRIX[3].xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)) * clear_sky;
 	v_z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; v_sun = normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xy + 1e-4);
 }
 void fragment() {

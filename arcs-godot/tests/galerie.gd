@@ -22,7 +22,7 @@ func _initialize() -> void:
 		spots.append([-back * 9.0 + rt * 6.5, 10.0, 2.0]); spots.append([-back * 15.0 - rt * 6.0, 16.0, 4.0]); spots.append([-back * 24.0 + rt * 1.5, 13.0, 1.0]); mm.instance_count = spots.size()
 		for i in spots.size():
 			var p: Vector3 = Vector3(x, 0, z) + spots[i][0]; p.y = c.height(p.x, p.z) - 0.35; var h: float = spots[i][1]
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, spots[i][2]).scaled(Vector3(h * 0.58, h, h * 0.58)), p)); mm.set_instance_custom_data(i, Color(1, 1, 1, 1))
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, spots[i][2]).scaled(Vector3(h * 0.58, h, h * 0.58)), p)); mm.set_instance_custom_data(i, Color(1, 0, 0, 1))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m.forest._mat; root.add_child(mi)
 		var sp := Vector3(x, 0, z) + back * 3.0 - rt * 3.4; m.skier.place(sp.x, sp.z, atan2(-back.x, -back.z) + 0.5); m._sync_view(1.0); m._update_body(1.0)
 		for v in 2:
