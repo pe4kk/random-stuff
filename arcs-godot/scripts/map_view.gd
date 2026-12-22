@@ -1,9 +1,10 @@
 ## Plan des pistes plein écran (M) et mini-carte. Le fond est data/map.png (2 m/px, ±2048 m).
-## Molette : zoom ; glisser : déplacer ; clic sur un sommet de remontée : téléportation.
+## Molette : zoom ; glisser : déplacer ; clic : téléportation, n'importe où (les ronds sont des départs tout prêts).
 class_name MapView
 extends Control
 
 signal teleport(lift_index: int)
+signal teleport_at(world: Vector2)      # clic n'importe où sur la carte
 signal closed
 
 var tex: Texture2D
@@ -19,6 +20,9 @@ var _drag_from := Vector2.ZERO
 var _drag_center := Vector2.ZERO
 var _moved := false
 var font: Font
+var info: Callable                # (monde) -> texte affiché sous la souris
+var _hover := Vector2(-1, -1)
+const BAR := 74.0                # bandeau du haut
 var sel := -1                    # sommet choisi au clavier ou à la manette
 
 ## sommet suivant dans une direction de l'écran
@@ -59,7 +63,7 @@ func _draw() -> void:
 	if not mini:                      # la carte remplit toujours l'écran
 		mpp = minf(mpp, 2.0 * half / maxf(size.x, 1.0))
 		var lim := Vector2(half, half) - size * mpp / 2.0
-		center = center.clamp(-lim, lim)
+		center = center.clamp(-lim - Vector2(0, BAR * mpp), lim)      # le haut du terrain reste visible sous le bandeau
 	var r := Rect2(Vector2.ZERO, size)
 	if mini:
 		draw_circle(size / 2.0, size.x / 2.0, Color(0.045, 0.085, 0.14, 0.9))
@@ -111,13 +115,25 @@ func _draw() -> void:
 				draw_string(font, p + o, l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.09, 0.15))
 				break
 		draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-		draw_string(font, Vector2(36, 49), "Clique sur un rond : tu pars de là (vert : couloir en forêt)    (clavier : flèches puis Entrée)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+		draw_string(font, Vector2(36, 49), "Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : couloirs en forêt)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+		if _hover.y > BAR and not _drag and _dot(_hover) < 0:      # viseur
+			draw_arc(_hover, 13.0, 0, TAU, 28, Color(0.05, 0.09, 0.15), 6.0, true); draw_arc(_hover, 13.0, 0, TAU, 28, Color(1.0, 0.48, 0.12), 3.0, true); draw_circle(_hover, 3.0, Color(1.0, 0.48, 0.12))
+			var t: String = info.call(screen_to_world(_hover)) if info.is_valid() else ""
+			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+			var o := _hover + Vector2(24 if _hover.x + w + 50.0 < size.x else -36.0 - w, 9)
+			draw_rect(Rect2(o - Vector2(8, 26), Vector2(w + 16, 36)), Color(0.045, 0.085, 0.14, 0.92)); draw_string(font, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
 	# joueur : flèche orientée
 	var pp := world_to_screen(Vector2(player.x, player.z))
 	var f := Vector2(sin(player_yaw), cos(player_yaw))
 	var sd := Vector2(-f.y, f.x)
 	var k := 9.0 if mini else 12.0
 	draw_colored_polygon(PackedVector2Array([pp + f * k * 1.4, pp - f * k * 0.8 + sd * k * 0.8, pp - f * k * 0.4, pp - f * k * 0.8 - sd * k * 0.8]), Color(0.95, 0.15, 0.1))
+
+## rond sous ce point de l'écran, ou -1
+func _dot(p: Vector2) -> int:
+	for i in lifts.size():
+		if world_to_screen(lifts[i].top).distance_to(p) < 18.0: return i
+	return -1
 
 func _gui_input(e: InputEvent) -> void:
 	if mini: return
@@ -135,10 +151,12 @@ func _gui_input(e: InputEvent) -> void:
 			else:
 				_drag = false
 				if not _moved:
-					for i in lifts.size():
-						if world_to_screen(lifts[i].top).distance_to(mb.position) < 22.0:
-							teleport.emit(i); return
-	elif e is InputEventMouseMotion and _drag:
+					var i := _dot(mb.position)
+					if i >= 0: teleport.emit(i)
+					elif mb.position.y > BAR: teleport_at.emit(screen_to_world(mb.position))
+	elif e is InputEventMouseMotion and not _drag:
+		_hover = (e as InputEventMouseMotion).position; queue_redraw()
+	elif e is InputEventMouseMotion:
 		var mm := e as InputEventMouseMotion
 		if mm.position.distance_to(_drag_from) > 4.0: _moved = true
 		center = _drag_center - (mm.position - _drag_from) * mpp

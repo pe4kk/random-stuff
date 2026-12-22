@@ -11,7 +11,6 @@ var bold: Font
 var _box: VBoxContainer
 var _shade: TextureRect
 var _from := "home"
-var _opened := 0
 const OPTS := "user://options.json"
 
 func _init(font: Font, font_bold: Font) -> void:
@@ -44,14 +43,13 @@ func label(t: String, size: int, col := Color.WHITE, f: Font = null) -> Label:
 func button(t: String, id: String) -> Button:
 	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(520, 0)
 	b.pressed.connect(func():
-		if page in ["run", "result"] and Time.get_ticks_msec() - _opened < 700: return      # Espace sert aussi à sauter
 		action.emit(id)); _box.add_child(b); return b
 
 func close() -> void:
 	visible = false; page = ""
 
 func open(p: String, data := {}) -> void:
-	page = p; visible = true; _opened = Time.get_ticks_msec()
+	page = p; visible = true;
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button
 	match p:
@@ -74,27 +72,6 @@ func open(p: String, data := {}) -> void:
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_cycle("Secousses de caméra", ["Non", "Oui"], "shake")
 			_gap(12); button("Retour", "back")
-		"run":
-			_from = "pause"
-			label("En bas !", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
-			label("Vitesse maximale   %d km/h\nDistance   %.1f km      Dénivelé   %d m\nSauts   %d      Plus long   %d m" % [data.vmax, data.dist / 1000.0, data.drop, data.jumps, data.best_jump], 32, Color(1, 1, 1, 0.92))
-			if int(data.get("style", 0)) > 0: label("Figures   %d points      Meilleure   %s  (%d)" % [data.style, data.best_trick, data.best_pts], 32, ACCENT)
-			if data.get("records", []).size() > 0: label("\n".join(PackedStringArray(data.records)), 30, ACCENT)
-			elif data.get("best", 0.0) > 0.0: label("Record sur cette descente : " + fmt(data.best), 28, Color(1, 1, 1, 0.75))
-			if data.falls > 0: label("Chutes   %d" % data.falls, 28, Color(1, 1, 1, 0.7))
-			else: label("Aucune chute", 28, ACCENT)
-			_gap(18); first = button("Refaire · " + str(data.get("start", "")), "restart"); button("Partir d'ailleurs (plan)", "map"); button("Slalom chronométré · Cachette", "slalom"); button("Continuer d'ici", "resume")
-		"result":
-			label("Arrivée", 60, Color(1, 1, 1, 0.8), bold); label(fmt(data.time), 128, Color.WHITE, bold)
-			var medal: String = data.medal
-			if medal != "": label("MÉDAILLE D'" + medal if medal != "BRONZE" else "MÉDAILLE DE BRONZE", 40, {"OR": Color(1, 0.8, 0.25), "ARGENT": Color(0.82, 0.87, 0.93), "BRONZE": Color(0.88, 0.56, 0.32)}[medal], bold)
-			if data.record: label("Nouveau record !" + ("" if data.old <= 0.0 else "  (%.2f s de mieux)" % (data.old - data.time)), 32, ACCENT)
-			else: label("Record : %s  (+%.2f s)" % [fmt(data.best), data.time - data.best], 30, Color(1, 1, 1, 0.8))
-			label("Portes manquées : %d" % data.missed if data.missed > 0 else "Aucune porte manquée", 28, Color(1, 1, 1, 0.8))
-			var goal := Slalom.next_goal(data.time, data.missed)
-			if goal != "": label(goal, 30, Color(1, 1, 1, 0.9))
-			if data.missed > Slalom.MAX_MISSED: label("Pas de médaille au-delà de %d portes manquées" % Slalom.MAX_MISSED, 26, Color(1, 1, 1, 0.65))
-			_gap(18); first = button("Recommencer", "restart"); button("Continuer à skier", "leave"); button("Descente libre", "free"); button("Écran d'accueil", "home")
 	if first: first.grab_focus.call_deferred()
 
 ## la crête des Arcs, au trait, au-dessus du titre

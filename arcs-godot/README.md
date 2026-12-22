@@ -34,10 +34,15 @@ Menu → Réglages → Sapins : cinq familles d'arbres (Épicéas par défaut).
 | Caméra (proche, large, première personne) | C | Y |
 | Regarder autour | clic droit maintenu | stick droit |
 | Zoom | molette | |
-| Plan des pistes (clic sur un rond blanc : partir de là) | M | Select |
+| Plan des pistes (clic n'importe où : partir de là) | M | Select |
 | Couper / remettre le son | N | |
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
+
+## Chrono
+
+Chaque piste a une ligne verte peinte en haut et un damier en bas. Le chrono part et s'arrête tout seul ; le panneau en haut à
+droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
 
 ## Données et licences
 
