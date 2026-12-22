@@ -19,6 +19,8 @@ Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
 
 Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut) ou **Crépuscule**.
 
+Menu → Réglages → Sapins : cinq familles d'arbres (Épicéas par défaut).
+
 ## Commandes
 
 | Action | Clavier / souris | Manette |
@@ -27,12 +29,12 @@ Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut)
 | Schuss / pousser sur les bâtons | ↑ (ou Z) | gâchette droite |
 | Freiner (chasse-neige) | ↓ (ou S) | gâchette gauche ou B |
 | Sauter (maintenir puis relâcher) | Espace | A |
-| Recommencer au dernier sommet | R | X |
+| Recommencer d'en haut (dernier départ choisi) | R | X |
 | Revenir sur la piste | T | LB |
 | Caméra (proche, large, première personne) | C | Y |
 | Regarder autour | clic droit maintenu | stick droit |
 | Zoom | molette | |
-| Plan des pistes (clic sur un sommet : s'y rendre) | M | Select |
+| Plan des pistes (clic sur un rond blanc : partir de là) | M | Select |
 | Couper / remettre le son | N | |
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |

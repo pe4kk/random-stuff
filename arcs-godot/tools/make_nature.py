@@ -46,8 +46,68 @@ def conifer(name, seed, tiers, sides, width, green, snow=0.62, bare=0.10, shape=
             if not simple: T.append((under, b, a, tuple(x * .38 for x in green)))
     build(name, T)
 G1, G2, G3 = (0.045, 0.135, 0.105), (0.06, 0.155, 0.09), (0.035, 0.105, 0.10)
-conifer("Sapin0", 3, 7, 6, 0.40, G1, .63); conifer("Sapin1", 8, 8, 5, 0.34, G3, .56, .07, .9); conifer("Sapin2", 21, 4, 6, 0.42, G2, .60, .15, .8)
-conifer("Loin0", 3, 3, 3, 0.40, G1, .63, simple=True); conifer("Loin1", 8, 4, 3, 0.34, G3, .56, .07, .9, True); conifer("Loin2", 21, 3, 3, 0.42, G2, .58, .15, .8, True)
+def trunk(r, bare, q=.022):
+    T = []
+    for i in range(5):
+        a, b = 2 * math.pi * i / 5, 2 * math.pi * (i + 1) / 5; A, B = Vector((math.cos(a), math.sin(a), 0)) * q, Vector((math.cos(b), math.sin(b), 0)) * q; up = Vector((0, 0, bare + .12))
+        T += [(A, B, B * .7 + up, tint(BARK, r)), (A, B * .7 + up, A * .7 + up, tint(BARK, r))]
+    return T
+def cones(name, seed, tiers, sides, width, green, cap, bare=.09, over=.9, wave=.0, taper=1.0, droop=.0, under=True):
+    """étages en cônes nets : la neige coiffe chaque étage (cap = part enneigée), lisière régulière"""
+    r = random.Random(seed); T = trunk(r, bare); lean = Vector((r.uniform(-.012, .012), r.uniform(-.012, .012), 0))
+    for t in range(tiers):
+        f = t / tiers; zb = bare + (1 - bare) * f; zt = min(1.0, zb + (1 - bare) / tiers * (1 + over)) if t < tiers - 1 else 1.0
+        R = width * (1 - f) ** taper + .018; rot = t * 1.1 + r.uniform(0, .5); c = lean * zb; ap = Vector((c.x, c.y, zt)); ring = []
+        for i in range(sides):
+            a = rot + 2 * math.pi * i / sides; q = R * (1 + r.uniform(-.05, .05)); ring.append(Vector((c.x + q * math.cos(a), c.y + q * math.sin(a), zb - droop * R + wave * (i % 2) * (1 - f))))
+        g0 = tuple(x * (.78 + .40 * f) for x in green); ku = [min(.95, max(.12, cap + r.uniform(-.07, .07))) for _ in ring]; un = Vector((c.x, c.y, zb + .03))
+        for i in range(sides):
+            b = (i + 1) % sides; ma, mb = ap.lerp(ring[i], ku[i]), ap.lerp(ring[b], ku[b]); g = tint(g0, r, .10)
+            T += [(ma, ring[i], ring[b], g), (ma, ring[b], mb, g), (ap, ma, mb, tint(SNOW, r, .02))]
+            if under: T.append((un, ring[b], ring[i], tuple(x * .36 for x in green)))
+    build(name, T)
+def boughs(name, seed, whorls, per, width, green, snowy, bare=.08, droop=.34, taper=.9):
+    """vraies branches : à chaque étage, des palmes qui retombent, neige sur le dos, pointe verte"""
+    r = random.Random(seed); T = trunk(r, .30, .020); n = 5                      # cœur sombre : on ne voit pas au travers
+    for i in range(n):
+        a, b = 6.2832 * i / n, 6.2832 * (i + 1) / n; q = width * .34; T.append((Vector((0, 0, .97)), Vector((q * math.cos(a), q * math.sin(a), bare + .05)), Vector((q * math.cos(b), q * math.sin(b), bare + .05)), tuple(x * .45 for x in green)))
+    for w in range(whorls):
+        f = w / whorls; z = bare + (1 - bare) * (f ** .92) + .055; R = width * (1 - f) ** taper + .03; k = max(4, round(per * (1 - f * .45))); rot = w * 2.4 + r.uniform(0, 1)
+        for i in range(k):
+            a = rot + 6.2832 * (i + r.uniform(-.16, .16)) / k; L = R * r.uniform(.82, 1.12); u = Vector((math.cos(a), math.sin(a), 0)); v = Vector((-u.y, u.x, 0)); dz = L * (droop + r.uniform(-.07, .07)); wd = L * r.uniform(.30, .38) + .012; z0 = z + r.uniform(-.010, .010)
+            o = Vector((0, 0, z0 + .030)); m = u * L * .56 + Vector((0, 0, z0 + .018 - dz * .38)); tip = u * L + Vector((0, 0, z0 - dz)); A = u * L * .60 + v * wd + Vector((0, 0, z0 - dz * .62 - .010)); B = u * L * .60 - v * wd + Vector((0, 0, z0 - dz * .62 - .010))
+            g = tint(tuple(x * (.80 + .45 * f) for x in green), r, .14); sn = r.random() < snowy; c1 = tint(SNOW, r, .03) if sn else g
+            T += [(o, B, m, c1), (o, m, A, c1), (m, B, tip, g), (m, tip, A, tuple(x * 1.14 for x in g)), (o, A, B, tuple(x * .40 for x in green)), (B, A, tip, tuple(x * .40 for x in green))]
+    for q0, z0, z1 in ((.050, .84, .95), (.032, .90, 1.0)):
+        for i in range(5):
+            a, b = 6.2832 * i / 5 + z0, 6.2832 * (i + 1) / 5 + z0; T.append((Vector((0, 0, z1)), Vector((q0 * math.cos(a), q0 * math.sin(a), z0)), Vector((q0 * math.cos(b), q0 * math.sin(b), z0)), tint(SNOW if (i % 5) / 5 < snowy - .25 else tuple(x * 1.2 for x in green), r, .06)))
+    build(name, T)
+def far_tree(name, g, w, k):
+    r = random.Random(1); T = []; top = Vector((0, 0, 1))
+    for lo, hi, q in ((.08, .62, 1.0), (.42, 1.0, .66)):
+        R = [Vector((w * q * math.cos(a), w * q * math.sin(a), lo)) for a in (0.3, 2.4, 4.5)]; ap = Vector((0, 0, hi))
+        for i in range(3):
+            a, b = R[i], R[(i + 1) % 3]; ma, mb = ap.lerp(a, k), ap.lerp(b, k); T += [(ma, a, b, tint(g, r)), (ma, b, mb, tint(g, r)), (ap, ma, mb, SNOW)]
+    build(name, T)
+# cinq familles d'arbres, au choix dans Réglages ; chacune donne trois espèces et trois niveaux de détail
+D1, D2, D3 = (0.030, 0.105, 0.075), (0.045, 0.125, 0.070), (0.026, 0.085, 0.078)
+for STYLE in "ABCDE":
+    if STYLE == "A":      # jupes en étoile
+        conifer("Sapin0_" + STYLE, 3, 7, 6, 0.40, G1, .63); conifer("Sapin1_" + STYLE, 8, 8, 5, 0.34, G3, .56, .07, .9); conifer("Sapin2_" + STYLE, 21, 4, 6, 0.42, G2, .60, .15, .8)
+        conifer("Loin0_" + STYLE, 3, 3, 3, 0.40, G1, .63, simple=True); conifer("Loin1_" + STYLE, 8, 4, 3, 0.34, G3, .56, .07, .9, True); conifer("Loin2_" + STYLE, 21, 3, 3, 0.42, G2, .58, .15, .8, True); FAR = ((G1, .36, .62), (G3, .30, .57), (G2, .38, .60))
+    elif STYLE == "B":    # cônes nets et graphiques
+        cones("Sapin0_" + STYLE, 3, 5, 8, .37, G1, .50); cones("Sapin1_" + STYLE, 8, 6, 7, .31, G3, .46); cones("Sapin2_" + STYLE, 21, 4, 8, .37, G2, .48, .13)
+        cones("Loin0_" + STYLE, 3, 5, 5, .37, G1, .50, under=False); cones("Loin1_" + STYLE, 8, 5, 5, .31, G3, .46, under=False); cones("Loin2_" + STYLE, 21, 4, 5, .37, G2, .48, .13, under=False); FAR = ((G1, .34, .52), (G3, .29, .48), (G2, .35, .50))
+    elif STYLE == "C":    # épicéas de montagne, branches qui retombent
+        boughs("Sapin0_" + STYLE, 3, 11, 8, .33, D1, .62); boughs("Sapin1_" + STYLE, 8, 13, 7, .27, D3, .55); boughs("Sapin2_" + STYLE, 21, 8, 8, .36, D2, .60, .10)
+        conifer("Loin0_" + STYLE, 3, 6, 4, .33, D1, .50, .08, .9, True); conifer("Loin1_" + STYLE, 8, 7, 4, .27, D3, .46, .07, .9, True); conifer("Loin2_" + STYLE, 21, 5, 4, .36, D2, .48, .10, .9, True); FAR = ((D1, .29, .50), (D3, .24, .46), (D2, .32, .48))
+    elif STYLE == "D":    # flèches élancées et sombres, peu de neige
+        cones("Sapin0_" + STYLE, 3, 10, 7, .25, D1, .34, over=.75, wave=.012, droop=.16, taper=.85); cones("Sapin1_" + STYLE, 8, 12, 6, .20, D3, .30, over=.75, wave=.012, droop=.16, taper=.8); cones("Sapin2_" + STYLE, 21, 8, 7, .28, D2, .34, over=.75, wave=.012, droop=.16)
+        cones("Loin0_" + STYLE, 3, 6, 5, .24, D1, .34, under=False, taper=.85); cones("Loin1_" + STYLE, 8, 7, 5, .20, D3, .30, under=False, taper=.8); cones("Loin2_" + STYLE, 21, 5, 5, .27, D2, .34, under=False); FAR = ((D1, .22, .32), (D3, .18, .28), (D2, .25, .32))
+    else:                 # E : branches chargées de neige fraîche
+        boughs("Sapin0_" + STYLE, 3, 9, 8, .36, G1, .94, droop=.46); boughs("Sapin1_" + STYLE, 8, 11, 7, .30, G3, .92, droop=.46); boughs("Sapin2_" + STYLE, 21, 7, 8, .38, G2, .93, .10, droop=.42)
+        conifer("Loin0_" + STYLE, 3, 5, 4, .36, G1, .68, .08, .9, True); conifer("Loin1_" + STYLE, 8, 6, 4, .30, G3, .66, .07, .9, True); conifer("Loin2_" + STYLE, 21, 4, 4, .38, G2, .66, .10, .9, True); FAR = ((G1, .32, .68), (G3, .27, .66), (G2, .34, .66))
+    for i, q in enumerate(FAR): far_tree("Tres%d_%s" % (i, STYLE), *q)
 
 def shard(r, c, w, h, lean, tip=0.16, n=5, steps=()):
     """éclat de roche : base anguleuse, sommet pointu ou en biseau, arêtes vives"""
@@ -97,14 +157,5 @@ pair(1, lambda: block((0, 0, 0), (.62, .55), 1.45, (.20, 0, 0), .30) + shard(r, 
 pair(2, lambda: block((0, 0, 0), (1.10, .62), .66, (.35, .1, 0), .55) + shard(r, (-.75, .35, 0), (.45, .45), .62, (.2, 0, 0), .5))
 pair(3, lambda: block((0, 0, 0), (.85, .6), 1.05, (.22, .05, 0), .45) + shard(r, (.2, -.65, -.12), (.42, .38), .42, (.3, 0, 0), .5))
 build("Talus", drift(1.0, 1.2, 9))
-# très loin : trois pans
-def far_tree(name, g, w, k):
-    r = random.Random(1); T = []; top = Vector((0, 0, 1))
-    for lo, hi, q in ((.08, .62, 1.0), (.42, 1.0, .66)):
-        R = [Vector((w * q * math.cos(a), w * q * math.sin(a), lo)) for a in (0.3, 2.4, 4.5)]; ap = Vector((0, 0, hi))
-        for i in range(3):
-            a, b = R[i], R[(i + 1) % 3]; ma, mb = ap.lerp(a, k), ap.lerp(b, k); T += [(ma, a, b, tint(g, r)), (ma, b, mb, tint(g, r)), (ap, ma, mb, SNOW)]
-    build(name, T)
-far_tree("Tres0", G1, .36, .62); far_tree("Tres1", G3, .30, .57); far_tree("Tres2", G2, .38, .60)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)
+bpy.ops.export_scene.gltf(filepath=sys.argv[1], export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_animations=False)

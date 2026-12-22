@@ -105,7 +105,7 @@ func _ready() -> void:
 	slalom = Slalom.new(features, core, station, font_bold); add_child(slalom)
 	station.saplings(_saplings, _tree_mat)
 	_find_spawn(); _finish_lines()
-	home_spot = [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc"]
+	home_spot = [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc", "départ Belvédère"]
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
 	add_child(body)
@@ -198,7 +198,7 @@ func _ready() -> void:
 				skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
 	station.update(0.0, camera.position)
 	terrain.update(camera.position)
-	if args.has("page"): menu.open(args["page"], {"vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
+	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"): _toggle_map(true); map_view.move_sel(Vector2.LEFT)
 	elif not (args.has("shot") or args.has("sim") or args.has("cam")): _menu("home")
 
@@ -266,6 +266,8 @@ func _environment() -> void:
 
 ## sapins et rochers à facettes (models/nature.glb)
 var _saplings := []
+var _trees := []                    # familles d'arbres, dans l'ordre du réglage « Sapins »
+var _tree_i := 0
 var _tree_mat: Material
 func _nature() -> void:
 	var kit := {}
@@ -275,8 +277,9 @@ func _nature() -> void:
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
 	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
 	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
-	_tree_mat = tree_mat; _saplings = [kit["Loin0"], kit["Loin1"], kit["Loin2"]]
-	forest.build(tree_mat, ["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n]))
+	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Loin0", "Loin1", "Loin2", "Tres0", "Tres1", "Tres2"].map(func(n): return kit[n + "_" + l]))
+	_tree_mat = tree_mat; _saplings = _trees[0].slice(3, 6)
+	forest.build(tree_mat, _trees[0])
 	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
 	_cliffs(rock_mat)
@@ -297,6 +300,8 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material)
+	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 4)
+	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(3, 6))
 	var q := int(menu.opts.quality)
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 2 else Viewport.SCALING_3D_MODE_BILINEAR
@@ -801,7 +806,7 @@ func _build_ui() -> void:
 	_apply_options()
 
 func _open_pause() -> void:
-	menu.open("pause", {"slalom": slalom.state != "off"})
+	menu.open("pause", {"slalom": slalom.state != "off", "start": home_spot[3]})
 
 func _menu(id: String) -> void:
 	match id:
@@ -812,7 +817,7 @@ func _menu(id: String) -> void:
 		"restart": menu.close(); _restart()
 		"map": menu.close(); _toggle_map(true)
 		"options": menu.open("options")
-		"back": menu.open(menu._from, {"slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"back": menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
@@ -857,7 +862,7 @@ func _restart() -> void:
 	if slalom.state != "off": _start_slalom(); return
 	_hint_t = 8.0 if _first_run else 0.0; _first_run = false
 	_depart(home_spot[0], home_spot[1])
-	_message(home_spot[2], 4.0)
+	_message("D" + String(home_spot[3]).substr(1), 4.0)
 
 func _depart(p: Vector3, yaw: float) -> void:
 	skier.place(p.x, p.z, yaw)
@@ -868,10 +873,10 @@ func _depart(p: Vector3, yaw: float) -> void:
 func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
 	var st := _start_near(top, str(lifts[i].name))
-	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name)]
+	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name), "départ " + str(lifts[i].name)]      # le troisième sert de clé aux records
 	slalom.stop(); _toggle_map(false)
 	_depart(st[0], st[1])
-	_message(home_spot[2], 2.0)
+	_message("D" + String(home_spot[3]).substr(1), 3.0)
 
 ## T : remis debout sur la piste la plus proche, sans perdre sa descente
 func _replace_here() -> void:
@@ -934,7 +939,7 @@ func _track_run(dt: float) -> void:
 		if skier.vel.x * a[1].x + skier.vel.z * a[1].y > 0.0 and absf(q.dot(Vector2(-a[1].y, a[1].x))) < a[3] and q.dot(a[1]) > 0.0 and q.dot(a[1]) < 15.0:
 			run.on = false; audio.play("medal", 0.6)
 			var rec := _records(str(home_spot[2]) + " > " + str(a[2]), run)
-			menu.open("run", {"records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
+			menu.open("run", {"start": home_spot[3], "records": rec.records, "best": rec.best, "time": run.time, "vmax": roundi(run.vmax), "dist": run.dist, "drop": roundi(run.top - skier.pos.y), "jumps": run.jumps, "best_jump": roundi(run.best_jump), "falls": run.falls})
 
 ## nuage d'éclats : choc, réception, jeune sapin traversé
 func _puff(force: float) -> void:

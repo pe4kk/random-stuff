@@ -96,7 +96,7 @@ func _draw() -> void:
 				draw_string(font, p + o, l.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.09, 0.15))
 				break
 		draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-		draw_string(font, Vector2(36, 49), "Plan des pistes    clic (ou flèches puis Entrée) : partir d'un sommet    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+		draw_string(font, Vector2(36, 49), "Clique sur un rond blanc : tu pars de là    (clavier : flèches puis Entrée)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
 	# joueur : flèche orientée
 	var pp := world_to_screen(Vector2(player.x, player.z))
 	var f := Vector2(sin(player_yaw), cos(player_yaw))

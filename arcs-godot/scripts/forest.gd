@@ -10,6 +10,7 @@ var rs := PackedFloat32Array()
 var count := 0
 var _grid := {}
 var _hf: HeightField
+var _mms := []                      # [multimesh, niveau de détail, espèce] : pour changer de famille d'arbres en direct
 const GCELL := 8.0
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
@@ -40,6 +41,10 @@ func nearest(x: float, z: float, r: float) -> Dictionary:
 				if score < bscore:
 					bscore = score; best = id; bd = d; brad = rs[id]
 	return {"i": best, "d": bd, "rad": brad}
+
+## change la famille d'arbres sans rien reconstruire (neuf modèles : trois niveaux de détail x trois espèces)
+func restyle(meshes: Array) -> void:
+	for e in _mms: e[0].mesh = meshes[e[1] * 3 + e[2]]
 
 func build(mat: Material, meshes: Array) -> void:
 	_build(_hf, self, mat, [meshes.slice(0, 3), meshes.slice(3, 6), meshes.slice(6, 9)], [[0.0, 130.0], [130.0, 560.0], [560.0, 3200.0]])
@@ -79,6 +84,7 @@ func _build(hf: HeightField, root: Node3D, mat: Material, lods: Array, ranges: A
 				mm.set_instance_transform(k, Transform3D(b, p))
 				var v := 0.82 + float((id * 104729) % 100) / 100.0 * 0.32
 				mm.set_instance_custom_data(k, Color(v, v * (0.95 + float((id * 13) % 10) / 90.0), v * 0.98, 1.0))
+			_mms.append([mm, lod, key.z])
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.material_override = mat
