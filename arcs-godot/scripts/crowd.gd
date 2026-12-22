@@ -2,7 +2,9 @@
 class_name Crowd
 extends Node3D
 
-const COUNT := 34
+const COUNT := 24
+# skieurs en même temps autour du joueur, au plus, par couleur de piste : du monde sur les vertes et bleues, peu sur les rouges, presque personne sur les noires
+const MOST := {"novice": 24, "easy": 24, "intermediate": 8, "advanced": 2, "expert": 2, "freeride": 2}
 var hf: HeightField
 var paths: Array = []           # {pts, cum, len}
 var who: Array = []
@@ -23,13 +25,13 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 		if hf.height(pts[0].x, pts[0].y) < hf.height(pts[-1].x, pts[-1].y): pts.reverse()
 		var cum := PackedFloat32Array([0.0])
 		for i in range(1, pts.size()): cum.append(cum[i - 1] + pts[i].distance_to(pts[i - 1]))
-		if cum[-1] > 200.0: paths.append({"pts": pts, "cum": cum, "len": cum[-1], "name": String(p["name"])})
+		if cum[-1] > 200.0: paths.append({"pts": pts, "cum": cum, "len": cum[-1], "name": String(p["name"]), "kind": _kind(p["diff"])})
 	for i in COUNT:
 		var mi := MeshInstance3D.new()
 		mi.mesh = station.kit["Skieur%d" % (i % 4)]; mi.material_override = station.mat; mi.visibility_range_end = 900.0
 		add_child(mi)
 		who.append({"n": mi, "path": -1, "s": 0.0, "v": 0.0, "amp": 0.0, "wl": 1.0, "off": 0.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "fall": 0.0, "yaw": 0.0,
-			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO})
+			"ft": 0.0, "fv": Vector3.ZERO, "calm": 0.0, "side": 1.0, "spin": 0.0, "lean0": 0.0, "cool": 0.0, "wait": 0.0, "slow": 1.0, "sway": 0.0, "shift": Vector2.ZERO})
 
 ## largeur libre à gauche et à droite de l'axe, tous les 4 m : les autres skieurs contournent sapins, rochers, murs et pylônes
 var forest: Forest
@@ -72,11 +74,20 @@ func _at(path: Dictionary, s: float) -> Array:
 	var a: Vector2 = path.pts[i]; var b: Vector2 = path.pts[i + 1]
 	return [a.lerp(b, clampf((s - path.cum[i]) / maxf(0.01, path.cum[i + 1] - path.cum[i]), 0.0, 1.0)), (b - a).normalized()]
 
+static func _kind(d: String) -> String: return {"novice": "easy", "expert": "advanced", "freeride": "advanced"}.get(d, d)
+
+func _room(k: int) -> bool:
+	var n := 0; var kind: String = paths[k].kind
+	for w in who:
+		if w.path >= 0 and paths[w.path].kind == kind: n += 1
+	return n < int(MOST.get(kind, 2))
+
 func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
+	w.path = -1; w.wait = 1.0
 	var idx := who.find(w)
 	if idx % 3 != 0 and _rng.randf() < 0.8:      # petits groupes : deux amis suivent le premier
 		var l: Dictionary = who[idx - idx % 3]
-		if l.path >= 0:
+		if l.path >= 0 and _room(l.path):
 			var gs: float = l.s + _rng.randf_range(5.0, 11.0) * (1.0 if idx % 3 == 1 else -1.0)
 			if gs > 5.0 and gs < paths[l.path].len - 40.0 and _at(paths[l.path], gs)[0].distance_to(Vector2(me.x, me.z)) > (25.0 if first else 100.0):
 				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp; w.wl = l.wl; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.fall = 0.0; w.slow = 1.0; w.shift = Vector2.ZERO; w.n.visible = true; return
@@ -87,7 +98,7 @@ func _respawn(w: Dictionary, me: Vector3, first: bool) -> void:
 		if ahead and tries < 6:                  # devant, sur la même piste : on les rattrape
 			k = _mine[0]; s = _mine[1] + _rng.randf_range(28.0 if first else 105.0, 210.0)
 			if s > paths[k].len - 40.0: continue
-		if quiet and paths[k].name == "Cachette": continue
+		if (quiet and paths[k].name == "Cachette") or not _room(k): continue
 		var q: Vector2 = _at(paths[k], s)[0]
 		var d := q.distance_to(Vector2(me.x, me.z))
 		if d > (25.0 if first else 100.0) and d < 450.0:
@@ -110,7 +121,8 @@ func update(dt: float, me: Vector3) -> void:
 	_mine_t -= dt
 	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
 	for w in who:
-		if w.path < 0 or w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette"): _respawn(w, me, w.pos == Vector3.ZERO)
+		w.wait -= dt
+		if (w.path < 0 and w.wait <= 0.0) or w.path >= 0 and (w.pos.distance_to(me) > 480.0 or (quiet and paths[w.path].name == "Cachette")): _respawn(w, me, w.pos == Vector3.ZERO)
 		if w.path < 0: continue
 		w.cool = maxf(0.0, w.cool - dt)
 		if w.fall > 0.0: _tumble(w, dt); continue

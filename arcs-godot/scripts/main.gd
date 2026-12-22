@@ -46,7 +46,6 @@ var _cam_off := Vector3.ZERO        # la caméra suit un écart lissé, jamais u
 var _look_off3 := Vector3.ZERO
 var hands := []
 var burst: GPUParticles3D
-var _tip := 0                       # conseils de tremplin déjà donnés
 var _kicks: Array = []
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
@@ -412,7 +411,6 @@ func _process(dt: float) -> void:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", clampf(skier.speed() / 25.0, 0.3, 1.0)); _whoosh_t = 0.35
 		_objects(dt)
-		if _tip < 2 and slalom.state == "off" and skier.grounded and not frozen and skier.speed() > 8.0: _kick_tip()
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
@@ -714,7 +712,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
 		var dist := ((6.6 - 0.5 * fast) if cam_mode == 0 else 16.0) * cam_zoom
-		var height := ((3.3 - 1.15 * fast) if cam_mode == 0 else 8.5) * cam_zoom
+		var height := ((4.0 - 1.1 * fast) if cam_mode == 0 else 9.6) * cam_zoom
 		var back := cam_dir.rotated(Vector3.UP, look_off.x)
 		# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans
 		for q in [1.0, 0.72, 0.48, 0.3]:
@@ -1016,15 +1014,6 @@ func _puff(force: float) -> void:
 	(burst.process_material as ParticleProcessMaterial).direction = (skier.vel * 0.12 + Vector3.UP).normalized()
 	burst.amount_ratio = force; burst.restart()
 
-## à l'approche des deux premiers tremplins, rappelle le geste
-func _kick_tip() -> void:
-	var d := Vector2(skier.vel.x, skier.vel.z).normalized()
-	for k in _kicks:
-		var q := Vector2(k.x - skier.pos.x, k.z - skier.pos.z)
-		var a := q.dot(d)
-		if a > 25.0 and a < 60.0 and absf(q.cross(d)) < 14.0:
-			_tip += 1; _message("Tremplin !  Tiens Espace, relâche sur la bande orange", 3.0); return
-
 const RECORDS := "user://descentes.json"
 ## records par départ et par arrivée ; renvoie les lignes à afficher
 func _records(key: String, r: Dictionary) -> Dictionary:
@@ -1044,7 +1033,6 @@ func _records(key: String, r: Dictionary) -> Dictionary:
 	return {"records": lines, "best": best}
 
 func _jumped(j: Dictionary) -> void:
-	_tip = 9
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
 	var turns := roundi(j.spin / TAU * 2.0) * 180
