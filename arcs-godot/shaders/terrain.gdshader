@@ -141,7 +141,7 @@ void fragment() {
 	float lim = in_core ? 0.325 : 0.235;
 	float rock = step(lim, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
 	bool near_cliff = in_core && dist < 3300.0;
-	if (near_cliff) rock *= step(lim + 0.13, slope);       // de près, les parois sont de vrais triangles (data/cliffs.bin) ; dessous, roche sombre dans les joints
+	if (near_cliff) rock *= step(lim + 0.24, slope);       // de près, les parois sont de vrais triangles (data/cliffs.bin) ; dessous, roche sombre dans les joints
 	vec3 rc = mix(rock_dark, rock_light, id);
 	float strata = fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3);
 	rc *= 0.90 + 0.16 * step(0.42, strata);

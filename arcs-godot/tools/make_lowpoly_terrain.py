@@ -31,13 +31,42 @@ def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0, keep_tris=False):
 load = lambda f, n: np.fromfile(os.path.join(d, f), np.float32).reshape(n, n).astype(np.float64)
 h = load("core_h.f32", 2048); m = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).astype(float) / 255
 feat = json.load(open(os.path.join(d, "features.json"))); N = 2048
+# --- terrassement : une piste est une plateforme presque plate en travers, taillée dans la pente, avec un talus net de chaque côté
+LIM = {"novice": 3.0, "easy": 3.5, "intermediate": 6.0, "advanced": 10.0, "expert": 14.0, "freeride": 90.0}      # dévers maximal (degrés)
+def bench(h):
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter1d as gf
+    H = lambda P: map_coordinates(h, [(P[:, 1] + 2048) / 2 - .5, (P[:, 0] + 2048) / 2 - .5], order=1, mode="nearest")
+    W = np.zeros((N, N)); T = np.zeros((N, N)); B = np.zeros((N, N)); HW = np.zeros((N, N))
+    for p in feat["pistes"]:
+        if p["area"] or len(p["pts"]) < 2 or p["diff"] == "freeride": continue
+        q = np.array(p["pts"], float); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
+        if L[-1] < 6: continue
+        s = np.linspace(0, L[-1], max(4, int(L[-1] / 2))); ds = s[1] - s[0]; sm = lambda a, m_: gf(a, m_ / ds, mode="nearest")
+        c = np.stack([sm(np.interp(s, L, q[:, k]), 5) for k in (0, 1)], 1); t = np.stack([sm(np.gradient(c[:, k]), 8) for k in (0, 1)], 1); t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]; n = np.stack([-t[:, 1], t[:, 0]], 1)
+        A = sm(H(c), 7); tn = sm((H(c + n * 13) - H(c - n * 13)) / 26, 10); lim = np.tan(np.radians(LIM.get(p["diff"], 6.0))); tp = lim * np.tanh(tn / lim); g = np.gradient(A, ds)
+        a = np.degrees(np.arctan(np.abs(tn))); hw = sm(20.0 - 5.0 * np.clip((a - 10) / 12, 0, 1), 12)
+        D = {sd: sm(H(c + n * (sd * hw)[:, None]) - (A + tp * sd * hw), 8) for sd in (-1, 1)}
+        wb = {sd: sm(np.clip(np.abs(D[sd]) / np.maximum(0.93 - np.abs(tn), 0.2), 4.0, 36.0), 8) for sd in (-1, 1)}      # talus à 43° au plus
+        i0, j0 = np.floor((c.min(0) - 60 + 2048) / 2).astype(int).clip(0, N - 1); i1, j1 = np.ceil((c.max(0) + 60 + 2048) / 2).astype(int).clip(1, N)
+        if i1 <= i0 or j1 <= j0: continue
+        J, I = np.mgrid[j0:j1, i0:i1]; P = np.stack([(I.ravel() + .5) * 2 - 2048, (J.ravel() + .5) * 2 - 2048], 1); dist, k = cKDTree(c).query(P, distance_upper_bound=58.0); ok = np.isfinite(dist); P, dist, k, J, I = P[ok], dist[ok], k[ok], J.ravel()[ok], I.ravel()[ok]
+        v = ((P - c[k]) * n[k]).sum(1); u = ((P - c[k]) * t[k]).sum(1); u = np.where((k == 0) | (k == len(c) - 1), u, 0); dn = np.where(v > 0, 1, -1)
+        w_ = np.where(dn > 0, wb[1][k], wb[-1][k]); b = np.clip(1 - (dist - hw[k]) / w_, 0, 1)
+        tt = A[k] + tp[k] * v + g[k] * u; ww = (b ** 2 + 1e-9) / (dist ** 2 + 9)
+        T[J, I] += tt * ww; W[J, I] += ww; HW[J, I] += hw[k] * ww; B[J, I] = np.maximum(B[J, I], b)
+    B *= np.clip(distance_transform_edt(m[..., 3] < .3) * 2.0 / 8 - .25, 0, 1); z = W > 0
+    # l'écart au relief naturel est lissé (~8 m) : le relief fin de la piste reste doux, seule la limite avec le hors-piste est franche
+    dl = np.zeros((N, N)); dl[z] = T[z] / W[z] - h[z]; q_ = z * 1.0; dl = gaussian_filter(dl * q_, 4) / np.maximum(gaussian_filter(q_, 4), 1e-9); o = h + dl * B * z; hw = np.full((N, N), 20.0); hw[z] = HW[z] / W[z]
+    print("terrassement : %.1f ha, déblai/remblai moyen %.2f m, max %.1f m" % ((np.abs(o - h) > .2).sum() * 4e-4, np.abs(o - h)[B > .5].mean(), np.abs(o - h).max())); return o, hw
+h, HWM = bench(h)
 # --- piste damée : ruban de ~40 m autour de l'axe (les surfaces OSM faisaient des boulevards de 100 m), bord un peu irrégulier
 im = Image.new("L", (N, N), 0); dr = ImageDraw.Draw(im)
 for p in feat["pistes"]:
     if not p["area"]: dr.line([((x + 2048) / 2, (z + 2048) / 2) for x, z in p["pts"]], fill=255, width=1)
 axis = distance_transform_edt(np.asarray(im) < 128) * 2.0
 wob = gaussian_filter(rng.standard_normal((N, N)), 9); wob = wob / wob.std() * 1.6
-keep = np.clip((20.0 + wob - axis) / 4.0 + 0.5, 0, 1); keep[(m[..., 1] < 0.05) & (m[..., 3] > 0.05)] = 1
+keep = np.clip((HWM + wob - axis) / 4.0 + 0.5, 0, 1); keep[(m[..., 1] < 0.05) & (m[..., 3] > 0.05)] = 1
 R = np.minimum(m[..., 0], keep)
 out = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).copy(); out[..., 0] = (R * 255).astype(np.uint8); Image.fromarray(out).save(os.path.join(d, "core_mask_low.png"))
 # --- tremplins sur le côté de la piste : élan de 13 m, lèvre franche
@@ -83,9 +112,9 @@ gz, gx = np.gradient(gaussian_filter(h, 3), 2.0); sl = np.hypot(gx, gz); no = la
 ph = ((h + no(22) * 4.5) / 19.0) % 1.0; patch = np.clip(no(28) - 0.25, 0, 1) * np.clip((sl - 0.18) / 0.1, 0, 1) * np.clip((0.75 - sl) / 0.15, 0, 1)
 ledge = 1.9 * np.where(ph > 0.10, (1 - ph) / 0.90, ph / 0.10) * patch
 c, tint = facets(h, 2.0, 5.0, 3.6, 0.6, 2.6, 0.30, True); c = c + ledge
-soft = np.maximum(R, (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord sur ~8 m
-w = np.clip(gaussian_filter(maximum_filter(soft, 3), 1.8) * 1.5, 0, 1); w = w * w * (3 - 2 * w)
-low = c * (1 - w) + h * w + add; low.astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
+soft = np.maximum(R, (m[..., 3] > .3) * 1.0)                      # pistes et bâtiments : relief d'origine, raccord court : la neige non damée est plus haute que la piste
+w = np.clip(gaussian_filter(maximum_filter(soft, 3), 1.0) * 1.35, 0, 1); w = w * w * (3 - 2 * w); far_ = distance_transform_edt(soft < .5) * 2.0; lip = 0.75 * (1 - w) * np.clip((38 - far_) / 26, 0, 1)
+low = c * (1 - w) + h * w + add + lip; low.astype(np.float32).tofile(os.path.join(d, "core_low.f32")); Image.fromarray(tint).save(os.path.join(d, "core_tint.png"))
 # parois : les triangles raides sont exportés tels quels (arêtes nettes), par blocs de 256 m
 tx, tz = CLIFF; ty = map_coordinates(low, [tz, tx], order=1); V = np.stack([(tx + .5) * 2 - 2048, ty, (tz + .5) * 2 - 2048], -1)
 nr = np.cross(V[:, 2] - V[:, 0], V[:, 1] - V[:, 0]); L = np.linalg.norm(nr, axis=1); nr /= np.maximum(L, 1e-6)[:, None]; nr *= np.sign(nr[:, 1])[:, None]
