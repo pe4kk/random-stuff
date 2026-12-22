@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Salle de bloc</title>
+<meta name="claude:search" content="Jeu 3D de création de salle d'escalade de bloc, en français. On pose et incline les murs, on choisit les couleurs de la salle, puis on ouvre des blocs en plaçant prises et volumes sur les murs, et on visite le résultat à pied. Vue 3D colorée à côté d'un panneau d'outils. Autres noms : simulateur d'ouverture, climbing gym builder, bouldering route setter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700;800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="vue">
+  <p id="attente">Chargement de la salle…</p>
+  <div id="haut">
+    <button id="annuler" aria-label="Annuler" title="Annuler (Ctrl+Z)">↶</button>
+    <button id="retablir" aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)">↷</button>
+    <button id="recadrer">Recadrer</button>
+    <button id="ouvrirSauve">Sauvegarde</button>
+  </div>
+  <p id="aide" role="status"></p>
+  <div id="barre" hidden></div>
+  <div id="pave" hidden>
+    <button data-k="av" aria-label="Avancer">▲</button><button data-k="ga" aria-label="Aller à gauche">◀</button><button data-k="ar" aria-label="Reculer">▼</button><button data-k="dr" aria-label="Aller à droite">▶</button>
+  </div>
+</main>
+<aside>
+  <h1>Salle de bloc</h1>
+  <nav>
+    <button data-mode="salle">Salle</button><button data-mode="ouverture">Ouverture</button><button data-mode="visite">Visite</button>
+  </nav>
+  <div id="panneau"></div>
+</aside>
+<dialog id="sauve">
+  <h2>Sauvegarde</h2>
+  <p>La salle est enregistrée toute seule dans ce navigateur. Pour la garder ailleurs ou l'envoyer à quelqu'un, copie ce code. Pour en charger une autre, colle son code ici.</p>
+  <textarea id="code" aria-label="Code de la salle" spellcheck="false"></textarea>
+  <p id="retour" role="status"></p>
+  <div><button id="copier" class="fort">Copier le code</button><button id="charger">Charger ce code</button></div>
+  <div><button id="neuve">Repartir d'une salle vide</button><button id="demo">Reprendre la salle d'exemple</button></div>
+  <button id="fermer">Fermer</button>
+</dialog>
+<script>
+addEventListener('error', () => { const a = document.getElementById('attente'); if (a) a.textContent = "La 3D n'a pas pu se charger. Vérifie ta connexion puis recharge la page."; }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
