@@ -43,6 +43,7 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--fort);displ
 .couls>*{min-height:0;aspect-ratio:1;padding:0;border-radius:50%;border:3px solid var(--fond);box-shadow:0 0 0 1px var(--trait);margin:0;overflow:hidden;position:relative}
 .couls>[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
 .couls .bois{background:repeating-linear-gradient(8deg,#dcb988 0 4px,#c99f6b 4px 6px)}
+.couls .noyer{background:repeating-linear-gradient(8deg,#54382a 0 4px,#3c261b 4px 6px)}
 .couls label{background:conic-gradient(#d92b3a,#f4c414,#1f9d55,#22a6c7,#7a3fb0,#d92b3a);cursor:pointer}
 .couls label input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .couls label:focus-within{outline:3px solid #00b8f0}

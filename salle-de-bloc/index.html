@@ -16,7 +16,7 @@
     <button id="annuler" aria-label="Annuler" title="Annuler (Ctrl+Z)">↶</button>
     <button id="retablir" aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)">↷</button>
     <button id="recadrer">Recadrer</button>
-    <button id="ouvrirSauve">Sauvegarde</button>
+    <button id="ouvrirSauve">Mes salles</button>
   </div>
   <p id="aide" role="status"></p>
   <div id="barre" hidden></div>
@@ -32,12 +32,14 @@
   <div id="panneau"></div>
 </aside>
 <dialog id="sauve">
-  <h2>Sauvegarde</h2>
+  <h2>Mes salles</h2>
+  <p>Ouvrir une salle remplace celle en cours. La flèche ↶ permet de revenir en arrière.</p>
+  <div><button class="fort" data-salle="buttes">Inspirée des Buttes-Chaumont</button><button data-salle="exemple">Petite salle d'exemple</button><button id="neuve">Salle vide</button></div>
+  <h3>Sauvegarde</h3>
   <p>La salle est enregistrée toute seule dans ce navigateur. Pour la garder ailleurs ou l'envoyer à quelqu'un, copie ce code. Pour en charger une autre, colle son code ici.</p>
   <textarea id="code" aria-label="Code de la salle" spellcheck="false"></textarea>
   <p id="retour" role="status"></p>
-  <div><button id="copier" class="fort">Copier le code</button><button id="charger">Charger ce code</button></div>
-  <div><button id="neuve">Repartir d'une salle vide</button><button id="demo">Reprendre la salle d'exemple</button></div>
+  <div><button id="copier">Copier le code</button><button id="charger">Charger ce code</button></div>
   <button id="fermer">Fermer</button>
 </dialog>
 <script>

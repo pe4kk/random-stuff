@@ -30,6 +30,7 @@ export const PRISES = [
   { id: 'pied-lame', nom: 'Lame', fam: 'pied', dim: [8, 3.2, 1.8], forme: 'reglette', carre: 3 },
   { id: 'macro-haricot', nom: 'Haricot', fam: 'macro', dim: [62, 30, 15], forme: 'haricot' },
   { id: 'macro-dune', nom: 'Dune', fam: 'macro', dim: [70, 34, 17], forme: 'reglette', carre: 2.3, courbe: .25 },
+  { id: 'macro-os', nom: 'Os', fam: 'macro', dim: [52, 34, 14], forme: 'os', carre: 2.6 },
   { id: 'macro-disque', nom: 'Disque', fam: 'macro', dim: [48, 48, 11], forme: 'dome', carre: 2, plat: 5 },
 ];
 
@@ -38,6 +39,8 @@ const rond = n => [...Array(n)].map((_, i) => [Math.cos(i / n * 2 * Math.PI) / 2
 export const VOLUMES = [
   { id: 'vol-pyramide', nom: 'Pyramide', dim: [90, 80, 32], base: [[-.5, -.45], [.5, -.45], [0, .5]], haut: [[0, -.1]] },
   { id: 'vol-diamant', nom: 'Diamant', dim: [70, 110, 28], base: [[0, -.5], [.5, .1], [0, .5], [-.5, .1]], haut: [[0, .1]] },
+  { id: 'vol-eclat', nom: 'Éclat', dim: [75, 85, 30], base: [[-.5, .3], [.1, -.5], [.5, .5]], haut: [[.12, .12]] },
+  { id: 'vol-poutre', nom: 'Poutre', dim: [18, 130, 14], base: [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], haut: [[-.38, -.46], [.38, -.46], [.38, .46], [-.38, .46]] },
   { id: 'vol-hexagone', nom: 'Hexagone', dim: [90, 80, 24], base: rond(6), haut: rond(6).map(p => p.map(c => c * .5)) },
   { id: 'vol-aile', nom: 'Aile', dim: [120, 50, 30], base: [[-.5, -.5], [.5, -.3], [.5, .3], [-.5, .5]], haut: [[-.35, .1], [.4, 0], [.4, .2], [-.35, .4]] },
   { id: 'vol-dome', nom: 'Dôme', dim: [80, 80, 26], base: rond(16), haut: rond(16).map(p => p.map(c => c * .45)) },
@@ -61,6 +64,7 @@ const FORMES = {
     h: (x, y) => (.62 + .38 * Math.cos(y * 4 + .5)) * (1 - .35 * Math.abs(x)),
     pli: p => { const y = p[1]; p[0] = p[0] * (.75 + .2 * Math.sin(y * 5)) + .4 * Math.sin(y * 2.2); },
   },
+  os: { h: x => .72 + .28 * x * x, pli: p => { p[1] *= 1 - .5 * (1 - Math.min(1, p[0] * p[0])); } },
   haricot: { h: (x, y) => 1 - .5 * cloche(x, .5) * cloche(y - .75, .5), pli: p => { p[1] += .45 * p[0] * p[0] - .2; } },
 };
 
@@ -72,7 +76,7 @@ export function geometrie(id) {
 
 function geoPrise(m) {
   const [L, H, P] = m.dim.map(c => c / 100), f = FORMES[m.forme];
-  const N = 48, K = 18, e = m.carre || 2.3, pos = [], uv = [], idx = [[], []];
+  const petit = L < .13, N = petit ? 26 : 42, K = petit ? 9 : 15, bord = petit ? 3 : 6, e = m.carre || 2.3, pos = [], uv = [], idx = [[], []];
   for (let k = 0; k <= K; k++) {
     const r = k === K ? 0 : Math.cos(k / K * Math.PI / 2); // anneaux serrés près du bord
     for (let i = 0; i < N; i++) {
@@ -87,7 +91,7 @@ function geoPrise(m) {
       uv.push(p[0] * L * 4, p[1] * H * 4);
       if (k < K) {
         const o = k * N + i, o2 = k * N + (i + 1) % N;
-        idx[k < 7 ? 0 : 1].push(o, o2, o + N, o2, o2 + N, o + N);
+        idx[k < bord ? 0 : 1].push(o, o2, o + N, o2, o2 + N, o + N);
       }
     }
   }

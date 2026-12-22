@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PRISES, VOLUMES, MODELES, FAMILLES, geometrie } from './prises.js';
-import { creeMur, creeItem, creeDeco, creePiece, placeItem, pans, borne, hauteur, oublieEtiquettes, DECOS } from './scene.js';
-import { COTATIONS, COULEURS, FINITIONS, PROFILS, uid, vide, exemple, nettoie } from './etat.js';
+import { creeMur, creeItem, creeDeco, creePiece, creeVis, placeItem, pans, borne, hauteur, oublieEtiquettes, niveau, DECOS } from './scene.js';
+import { COTATIONS, COULEURS, FINITIONS, PROFILS, uid, vide, SALLES, nettoie } from './etat.js';
 
 const $ = i => document.getElementById(i), CLE = 'salle-de-bloc-1';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -34,23 +34,22 @@ const choisi = () => sel && ({ mur, deco }[sel.type] || item)(sel.id);
 // ---------- Rendu
 const vue = $('vue');
 const R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NeutralToneMapping;
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NeutralToneMapping;
 vue.prepend(R.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, .05, 120);
 scene.background = new THREE.Color('#c9d3dc');
 const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
 const ciel = new THREE.HemisphereLight('#fff', '#d8d2cc', 1), soleil = new THREE.DirectionalLight('#fff', 2);
 soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .02;
-Object.assign(soleil.shadow.camera, { left: -13, right: 13, top: 11, bottom: -11, near: 1, far: 40 });
-soleil.position.set(-5, 13, 11); scene.add(ciel, soleil);
+soleil.position.set(-7, 20, 12); scene.add(ciel, soleil);
 const orb = new OrbitControls(cam, R.domElement);
-orb.maxPolarAngle = 1.52; orb.minDistance = 1; orb.maxDistance = 34; orb.enableDamping = true; orb.dampingFactor = .15;
+orb.maxPolarAngle = 1.52; orb.minDistance = 1; orb.maxDistance = 45; orb.enableDamping = true; orb.dampingFactor = .15;
 let monde = new THREE.Group(), aRendre = true; scene.add(monde);
 orb.addEventListener('change', () => { aRendre = true; });
 
 function construit() {
-  monde.traverse(o => { if (o.userData.jeter) o.geometry.dispose(); }); scene.remove(monde);
-  monde = new THREE.Group(); monde.add(creePiece(E));
+  monde.traverse(o => { if (o.userData.jeter) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); scene.remove(monde);
+  monde = new THREE.Group(); monde.add(creePiece(E, mode === 'visite'));
   const parents = new Map(), est = id => sel?.id === id && mode !== 'visite', ot = isole && mode === 'ouverture';
   for (const m of E.murs) { const g = creeMur(m, est(m.id)); parents.set(m.id, [g, m]); monde.add(g); }
   for (const vol of [true, false]) for (const i of E.items) if (estVol(i) === vol) {
@@ -61,14 +60,26 @@ function construit() {
   for (const d of E.deco) monde.add(creeDeco(d, E.salle, est(d.id)));
   const soir = E.salle.lum === 'soir';
   ciel.intensity = soir ? .45 : 1.25; soleil.intensity = soir ? 1.7 : 1.75; soleil.color.set(soir ? '#ffc48a' : '#fff6ea'); scene.environmentIntensity = soir ? .3 : .6;
-  scene.background.set(soir ? '#2b3050' : '#c9d3dc'); scene.add(monde); monde.updateMatrixWorld(true);
+  scene.background.set(soir ? '#2b3050' : '#c9d3dc'); scene.add(monde); monde.updateMatrixWorld(true); monde.children.forEach(g => { if (g.userData.mur) creeVis(g); });
+  const o = Math.hypot(E.salle.l, E.salle.p) / 2 + 1, c = soleil.shadow.camera; if (c.right !== o) { Object.assign(c, { left: -o, right: o, top: o, bottom: -o, near: 1, far: 50 }); c.updateProjectionMatrix(); }
+  R.shadowMap.needsUpdate = true;
+}
+function masque() { // depuis l'extérieur, les murs qui nous tournent le dos au bord de la salle s'effacent
+  const s = E.salle;
+  for (const g of monde.children) {
+    const dc = g.userData.deco; if (dc?.t === 'grimpeur') g.visible = mode !== 'visite' || Math.hypot(cam.position.x - dc.x, cam.position.z - dc.z) > 3;
+    const m = g.userData.mur; if (!m) continue; const a = m.ry * Math.PI / 180, x = Math.sin(a), z = Math.cos(a);
+    const dos = (cam.position.x - m.x) * x + (cam.position.z - m.z) * z < 0, bord = Math.abs(m.x - x * 2.2) > s.l / 2 || Math.abs(m.z - z * 2.2) > s.p / 2, v = mode === 'visite' || sel?.id === m.id || !(dos && bord);
+    if (v !== g.visible) { g.visible = v; R.shadowMap.needsUpdate = true; }
+  }
 }
 function recadre() {
   const s = E.salle, portrait = cam.aspect < 1;
-  orb.target.set(0, 1.5, -s.p / 4); const d = Math.max(s.l * (portrait ? .62 : .8) / Math.min(cam.aspect, 1.5), 7) + 3.5;
-  cam.position.set(d * .16, 1.5 + d * .36, -s.p / 4 + d * .92); orb.update(); aRendre = true;
+  const tz = s.tf === 'tour' ? -s.p * .1 : -s.p / 4; orb.target.set(0, 1.5, tz); const d = Math.max(s.l * (portrait ? .62 : .84) / Math.min(cam.aspect, 1.5), 7) + 3.5;
+  cam.position.set(d * .16, 1.5 + d * .42, tz + d * .86); orb.update(); aRendre = true;
 }
-const taille = new ResizeObserver(() => { const w = vue.clientWidth, h = vue.clientHeight; if (!w || !h) return; R.setSize(w, h); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 55 : 45; cam.updateProjectionMatrix(); aRendre = true; });
+const focale = () => { cam.fov = mode === 'visite' ? 68 : cam.aspect < 1 ? 55 : 45; cam.updateProjectionMatrix(); aRendre = true; };
+const taille = new ResizeObserver(() => { const w = vue.clientWidth, h = vue.clientHeight; if (!w || !h) return; R.setSize(w, h); cam.aspect = w / h; focale(); });
 
 // ---------- Vignettes du catalogue
 const vign = {}; let photo;
@@ -88,7 +99,7 @@ function vignette(id, c) {
 // ---------- Panneau
 const curseur = (k, nom, a, b, pas, u, v) => `<label>${nom}<output>${lisible(v, u)}</output><input type="range" id="f-${k}" data-f="${k}" data-u="${u}" min="${a}" max="${b}" step="${pas}" value="${v}"></label>`;
 const lisible = (v, u) => (+v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + (u === '°' ? '°' : ' ' + u);
-const couleurs = (k, nom, v, bois) => `<div class="doux">${nom}</div><div class="couls" data-c="${k}">${[...COULEURS, ...(bois ? ['bois'] : [])].map(c => `<button data-v="${c}" class="${c === 'bois' ? 'bois' : ''}" ${c === 'bois' ? '' : `style="background:${c}"`} aria-pressed="${v === c}" aria-label="${c === 'bois' ? 'Bois brut' : 'Couleur ' + c}"></button>`).join('')}<label title="Autre couleur"><input type="color" data-perso aria-label="${nom}, autre couleur" value="${v === 'bois' ? '#dcb988' : v}"></label></div>`;
+const couleurs = (k, nom, v, bois) => `<div class="doux">${nom}</div><div class="couls" data-c="${k}">${[...COULEURS, ...(bois ? ['bois', 'noyer'] : [])].map(c => `<button data-v="${c}" ${c[0] === '#' ? `style="background:${c}"` : `class="${c}"`} aria-pressed="${v === c}" aria-label="${{ bois: 'Bois clair', noyer: 'Bois foncé' }[c] || 'Couleur ' + c}"></button>`).join('')}<label title="Autre couleur"><input type="color" data-perso aria-label="${nom}, autre couleur" value="${{ bois: '#e2c597', noyer: '#54382a' }[v] || v}"></label></div>`;
 const angle = a => a < 0 ? 'dalle' : a === 0 ? 'vertical' : a < 60 ? 'dévers' : 'toit';
 
 function panSalle() {
@@ -99,6 +110,7 @@ function panSalle() {
     ${curseur('l1', 'Longueur du pan bas', .3, 5, .1, 'm', o.l1)}${curseur('a1', `Inclinaison du bas (${angle(o.a1)})`, -30, 60, 1, '°', o.a1)}
     ${curseur('l2', 'Longueur du pan haut', 0, 5, .1, 'm', o.l2)}${o.l2 ? curseur('a2', `Inclinaison du haut (${angle(o.a2)})`, -30, 90, 1, '°', o.a2) : ''}
     ${couleurs('c1', 'Couleur du bas', o.c1, 1)}${o.l2 ? couleurs('c2', 'Couleur du haut', o.c2, 1) : ''}
+    <div class="doux">Bande décorative</div><div class="rang">${Object.entries({ '': 'Aucune', monte: 'Montante', descend: 'Descendante', chevron: 'Montagne' }).map(([k, n]) => `<button data-a="bande" data-v="${k}" aria-pressed="${(o.bd || '') === k}">${n}</button>`).join('')}</div>${o.bd ? couleurs('c3', 'Couleur de la bande', o.c3 || 'noyer', 1) : ''}
     <div class="rang"><button data-a="dupliquer">Dupliquer</button><button data-a="supprimer">Supprimer</button><button class="fort" data-a="fini">Terminé</button></div>`;
   if (sel?.type === 'deco') return `<h3>${DECOS[o.t].nom}</h3><p class="doux">Fais-le glisser dans la vue pour le déplacer.</p>${curseur('ry', 'Orientation', -180, 180, 5, '°', o.ry)}${couleurs('c', 'Couleur', o.c)}
     <div class="rang"><button data-a="dupliquer">Dupliquer</button><button data-a="supprimer">Supprimer</button><button class="fort" data-a="fini">Terminé</button></div>`;
@@ -106,7 +118,8 @@ function panSalle() {
     <h3>Ajouter un objet</h3><div class="rang">${Object.entries(DECOS).map(([k, d]) => `<button data-a="deco" data-v="${k}">${d.nom}</button>`).join('')}</div>
     <h3>La salle</h3><label>Nom, affiché au mur<input type="text" id="f-nom" maxlength="40" value="${esc(E.nom)}"></label>
     <div class="rang"><button data-a="lum" data-v="jour" aria-pressed="${s.lum === 'jour'}">Lumière de jour</button><button data-a="lum" data-v="soir" aria-pressed="${s.lum === 'soir'}">Ambiance du soir</button></div>
-    ${curseur('l', 'Largeur', 8, 24, .5, 'm', s.l)}${curseur('p', 'Profondeur', 7, 18, .5, 'm', s.p)}${curseur('tp', 'Profondeur des tapis', 3, s.p, .5, 'm', s.tp)}
+    ${curseur('l', 'Largeur', 8, 24, .5, 'm', s.l)}${curseur('p', 'Profondeur', 7, 18, .5, 'm', s.p)}${curseur('tp', 'Profondeur des tapis', 3, s.tf === 'tour' ? Math.min(s.l, s.p) / 2 - 1 : s.p, .1, 'm', s.tp)}
+    <div class="rang">${[['tf', 'fond', 'Tapis au fond'], ['tf', 'tour', 'Tapis tout autour'], ['plaf', 'clair', 'Plafond clair'], ['plaf', 'beton', 'Plafond en béton']].map(([k, v, n]) => `<button data-a="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${n}</button>`).join('')}</div>
     ${couleurs('tapis', 'Tapis', s.tapis)}${couleurs('mur', 'Murs de la pièce', s.mur)}${couleurs('sol', 'Sol', s.sol)}`;
 }
 function etatBloc(b) {
@@ -151,7 +164,7 @@ function barre() {
 
 // ---------- Actions
 function choisit(s) { if (sel?.id === s?.id) return; sel = s; sale = true; if (s && mode === 'ouverture') { const i = choisi(); if (i.bloc && i.bloc !== E.actif) E.actif = i.bloc; } dessine(); }
-function change(m) { mode = m; sel = null; arme = null; sale = true; m === 'visite' ? entre() : sort(); dessine(); }
+function change(m) { mode = m; sel = null; arme = null; sale = true; m === 'visite' ? entre() : sort(); focale(); dessine(); }
 function supprime() {
   const o = choisi(); if (!o) return;
   if (sel.type === 'deco') E.deco = E.deco.filter(d => d !== o);
@@ -171,8 +184,10 @@ const tourne = d => { const i = choisi(); if (!i || mode !== 'ouverture') return
 const actions = {
   profil: v => { Object.assign(choisi(), PROFILS[v]); valide(); dessine(); },
   mur: v => { const m = { id: uid(), x: 0, z: 0, ry: 0, w: 3, ...PROFILS[v], c1: '#f2efe8', c2: '#f2efe8' }; E.murs.push(m); sel = { type: 'mur', id: m.id }; valide(); dessine(); },
-  deco: v => { const d = { id: uid(), t: v, x: 0, z: pince(E.salle.tp - E.salle.p / 2 + .8, 0, E.salle.p / 2 - .5), ry: 0, c: { plante: '#f2efe8', grimpeur: '#22a6c7' }[v] || '#c99f6b' }; E.deco.push(d); sel = { type: 'deco', id: d.id }; valide(); dessine(); },
+  deco: v => { const d = { id: uid(), t: v, x: 0, z: E.salle.tf === 'tour' ? 0 : pince(E.salle.tp - E.salle.p / 2 + .8, 0, E.salle.p / 2 - .5), ry: 0, c: { plante: '#f2efe8', grimpeur: '#22a6c7' }[v] || '#c99f6b' }; E.deco.push(d); sel = { type: 'deco', id: d.id }; valide(); dessine(); },
   lum: v => { E.salle.lum = v; valide(); dessine(); },
+  bande: v => { const m = choisi(); m.bd = v; m.c3 ||= 'noyer'; valide(); dessine(); },
+  tf: v => { E.salle.tf = v; bornetapis(); valide(); dessine(); }, plaf: v => { E.salle.plaf = v; valide(); dessine(); },
   fini: () => choisit(null), dupliquer: duplique, supprimer: supprime,
   bloc: v => { E.actif = v; sel = null; valide(); dessine(); },
   nouveau: () => { const c = COULEURS.find(c => !E.blocs.some(b => b.c === c)) || COULEURS[E.blocs.length % 12], b = { id: uid(), nom: `Bloc ${E.blocs.length + 1}`, c, cot: '5' }; E.blocs.push(b); E.actif = b.id; sel = null; reglages = true; valide(); dessine(); },
@@ -192,10 +207,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => change(b.dataset.mode); });
 $('annuler').onclick = () => voyage(passe, futur); $('retablir').onclick = () => voyage(futur, passe); $('recadrer').onclick = recadre;
 
+const bornetapis = () => { const s = E.salle; s.tp = Math.min(s.tp, s.tf === 'tour' ? Math.min(s.l, s.p) / 2 - 1 : s.p); };
 const cible = k => k === 'bc' ? [actif(), 'c'] : k === 'vc' ? [choisi(), 'c'] : mode === 'salle' && sel ? [choisi(), k] : [E.salle, k];
 function regle(e, fini) { // curseurs, textes et couleurs : aperçu pendant le geste, validation à la fin
   const t = e.target, k = t.dataset.f;
-  if (k) { const [o, c] = cible(k); o[c] = +t.value; if (k === 'p') E.salle.tp = Math.min(E.salle.tp, o[c]); t.parentNode.querySelector('output').textContent = lisible(t.value, t.dataset.u); }
+  if (k) { const [o, c] = cible(k); o[c] = +t.value; if (o === E.salle) bornetapis(); t.parentNode.querySelector('output').textContent = lisible(t.value, t.dataset.u); }
   else if ('perso' in t.dataset) { const [o, c] = cible(t.closest('[data-c]').dataset.c); o[c] = t.value; }
   else if (t.id === 'f-nom') E.nom = t.value; else if (t.id === 'f-bnom') actif().nom = t.value; else if (t.id === 'f-cot') actif().cot = t.value;
   else return;
@@ -207,7 +223,7 @@ document.addEventListener('click', e => { const b = e.target.closest('.couls but
 // ---------- Pointeur
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2(), solP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v3 = new THREE.Vector3();
 function vise(e) { const r = R.domElement.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(pt, cam); }
-const touches = (sauf = '') => ray.intersectObject(monde, true).filter(h => h.object.isMesh && h.object.userData.type && h.object.userData.id !== sauf);
+const touches = (sauf = '') => ray.intersectObjects(monde.children.filter(g => g.visible), true).filter(h => h.object.isMesh && h.object.userData.type && h.object.userData.id !== sauf);
 function surface(sauf, vol) { // où une prise peut tenir sous le pointeur
   for (const h of touches(sauf)) {
     const u = h.object.userData;
@@ -290,14 +306,14 @@ function survole(e) {
 
 // ---------- Visite à pied
 const pied = { x: 0, z: 0, yaw: 0, pitch: 0 }, touchesK = new Set(); let avant;
-function entre() { if (!avant) avant = [cam.position.clone(), orb.target.clone()]; orb.enabled = false; Object.assign(pied, { x: 0, z: E.salle.p / 2 - 1, yaw: 0, pitch: .05 }); }
+function entre() { if (!avant) avant = [cam.position.clone(), orb.target.clone()]; orb.enabled = false; Object.assign(pied, { x: 0, z: E.salle.tf === 'tour' ? E.salle.p / 2 - E.salle.tp : E.salle.p / 2 - 1, yaw: 0, pitch: .05 }); }
 function sort() { touchesK.clear(); if (avant) { cam.position.copy(avant[0]); orb.target.copy(avant[1]); avant = null; } orb.enabled = true; }
 function devant(id) {
   const c = new THREE.Vector3(), d = new THREE.Vector3(); let n = 0;
   monde.traverse(o => { const u = o.userData; if (u.type === 'prise' && item(u.id)?.bloc === id) { c.add(o.getWorldPosition(v3)); const m = mur(racine(u.id)); if (m) d.add(v3.set(Math.sin(m.ry * Math.PI / 180), 0, Math.cos(m.ry * Math.PI / 180))); n++; } });
   if (!n) return aide('Ce bloc n\'a pas encore de prise.');
   aide(); c.divideScalar(n); d.normalize(); const s = E.salle;
-  pied.x = pince(c.x + d.x * 4.2, .4 - s.l / 2, s.l / 2 - .4); pied.z = pince(c.z + d.z * 4.2, .4 - s.p / 2, s.p / 2 - .4);
+  pied.x = pince(c.x + d.x * 5.2, .4 - s.l / 2, s.l / 2 - .4); pied.z = pince(c.z + d.z * 5.2, .4 - s.p / 2, s.p / 2 - .4);
   pied.yaw = Math.atan2(pied.x - c.x, pied.z - c.z); pied.pitch = Math.atan2(c.y - 1.6, Math.hypot(pied.x - c.x, pied.z - c.z)); aRendre = true;
 }
 const CLES = { ArrowUp: 'av', KeyW: 'av', ArrowDown: 'ar', KeyS: 'ar', ArrowLeft: 'ga', KeyA: 'ga', ArrowRight: 'dr', KeyD: 'dr' };
@@ -314,7 +330,7 @@ addEventListener('keyup', e => touchesK.delete(CLES[e.code])); addEventListener(
 function marche(dt) {
   const f = touchesK.has('av') - touchesK.has('ar'), l = touchesK.has('dr') - touchesK.has('ga'), s = E.salle;
   if (f || l) { const c = Math.cos(pied.yaw), n = Math.sin(pied.yaw), k = 2.6 * dt; pied.x = pince(pied.x + (l * c - f * n) * k, .4 - s.l / 2, s.l / 2 - .4); pied.z = pince(pied.z + (-l * n - f * c) * k, .4 - s.p / 2, s.p / 2 - .4); aRendre = true; }
-  cam.position.set(pied.x, 1.6 + (pied.z > s.tp - s.p / 2 ? -.3 : 0), pied.z); cam.rotation.set(pied.pitch, pied.yaw, 0, 'YXZ');
+  cam.position.set(pied.x, 1.6 + niveau(s, pied.x, pied.z), pied.z); cam.rotation.set(pied.pitch, pied.yaw, 0, 'YXZ');
 }
 
 // ---------- Sauvegarde
@@ -322,19 +338,19 @@ const S = $('sauve'), dit = t => { $('retour').textContent = t; };
 $('ouvrirSauve').onclick = () => { $('code').value = fige(); dit(''); S.showModal(); }; $('fermer').onclick = () => S.close();
 $('copier').onclick = async () => { $('code').value = fige(); try { await navigator.clipboard.writeText($('code').value); dit('Code copié.'); } catch { $('code').select(); dit('La copie est bloquée ici : le code est sélectionné, copie-le à la main.'); } };
 $('charger').onclick = () => { const e = lit($('code').value); if (!e) return dit('Ce code n\'est pas lisible. Vérifie qu\'il est entier.'); remplace(e); S.close(); };
-$('neuve').onclick = () => { remplace(vide()); change('salle'); S.close(); }; $('demo').onclick = () => { remplace(exemple()); S.close(); };
+$('neuve').onclick = () => { remplace(vide()); change('salle'); S.close(); }; document.querySelectorAll('[data-salle]').forEach(b => { b.onclick = () => { remplace(SALLES[b.dataset.salle]()); if (mode === 'visite') change('ouverture'); S.close(); }; });
 
 // ---------- Démarrage
 let t0 = 0;
 function boucle(t) {
   const dt = Math.min(.05, (t - t0) / 1000); t0 = t;
-  if (mode === 'visite') marche(dt); else orb.update();
+  if (mode === 'visite') marche(dt); else { const c = cam.position, s = E.salle; orb.maxPolarAngle = Math.abs(c.x) < s.l / 2 && Math.abs(c.z) < s.p / 2 ? 1.6 : 1.36; orb.update(); if (c.y < .25) c.y = .25; }
   if (sale) { sale = false; ombre = null; construit(); aRendre = true; }
-  if (aRendre) { aRendre = false; R.render(scene, cam); }
+  if (aRendre) { aRendre = false; masque(); R.render(scene, cam); }
 }
 function demarre(donnees) {
   let s = donnees?.salle; try { s ||= localStorage.getItem(CLE); } catch { /* pas de stockage */ }
-  E = (s && lit(s)) || exemple(); present = fige();
+  E = (s && lit(s)) || SALLES.buttes(); present = fige();
   if (['salle', 'ouverture'].includes(donnees?.mode)) mode = donnees.mode;
   taille.observe(vue); const w = vue.clientWidth, h = vue.clientHeight; R.setSize(w, h); cam.aspect = w / h; recadre();
   dessine(); boutons(); $('attente').remove(); R.setAnimationLoop(boucle);

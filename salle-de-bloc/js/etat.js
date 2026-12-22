@@ -1,6 +1,7 @@
 // Données d'une salle : création, salle d'exemple, vérification d'une sauvegarde importée.
 import { MODELES } from './prises.js';
 import { DECOS } from './scene.js';
+import { buttes } from './buttes.js';
 
 export const COTATIONS = ['3', '4', '4+', '5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B'];
 export const COULEURS = ['#f4c414', '#ef6a1f', '#d92b3a', '#f07fb0', '#7a3fb0', '#2059c9', '#22a6c7', '#1f9d55', '#a5cf2a', '#f3f1ea', '#23252b', '#8a5a36'];
@@ -17,11 +18,12 @@ let n = 0;
 export const uid = () => Date.now().toString(36) + (n++).toString(36);
 
 export const vide = () => ({
-  v: 1, nom: 'Ma salle', salle: { l: 14, p: 11, tp: 7.5, sol: '#b9aa97', tapis: '#27407f', mur: '#e9e4da', lum: 'jour' },
+  v: 1, nom: 'Ma salle', salle: { l: 14, p: 11, tp: 7.5, tf: 'fond', plaf: 'clair', sol: '#d3b48c', tapis: '#27407f', mur: '#e9e4da', lum: 'jour' },
   murs: [], deco: [], items: [], blocs: [{ id: 'b1', nom: 'Premier bloc', c: '#d92b3a', cot: '5' }], actif: 'b1',
 });
 
-export function exemple() {
+export const SALLES = { buttes: () => buttes(vide), exemple };
+function exemple() {
   const s = vide(), mur = (id, x, z, ry, w, prof, c1, c2) => s.murs.push({ id, x, z, ry, w, ...PROFILS[prof], c1, c2: c2 || c1 });
   mur('A', -4.5, -3.9, 0, 3, 'Dalle', '#f2efe8');
   mur('B', -1.5, -3.9, 0, 3, 'Cassé', '#f2efe8', '#e8836b');
@@ -65,15 +67,15 @@ export function nettoie(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.murs)) throw Error('format');
   const d = vide(), S = o.salle || {};
   const num = (v, a, b, def) => Number.isFinite(+v) && v !== null ? Math.min(b, Math.max(a, +v)) : def;
-  const col = (v, def) => /^#[0-9a-f]{6}$/i.test(v) ? v : def, colm = (v, def) => v === 'bois' ? v : col(v, def);
+  const col = (v, def) => /^#[0-9a-f]{6}$/i.test(v) ? v : def, colm = (v, def) => v === 'bois' || v === 'noyer' ? v : col(v, def);
   const txt = (v, def) => typeof v === 'string' ? v.slice(0, 40) : def, id = v => /^\w{1,30}$/.test(v) ? String(v) : uid();
   const li = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, 2000) : [];
   const vec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) ? v : null;
   const l = num(S.l, 8, 24, 14), p = num(S.p, 7, 18, 11), X = l / 2, Z = p / 2;
   d.nom = txt(o.nom, d.nom);
-  d.salle = { l, p, tp: num(S.tp, 3, p, 7.5), sol: col(S.sol, d.salle.sol), tapis: col(S.tapis, d.salle.tapis), mur: col(S.mur, d.salle.mur), lum: S.lum === 'soir' ? 'soir' : 'jour' };
+  d.salle = { l, p, tp: num(S.tp, 3, S.tf === 'tour' ? Math.min(l, p) / 2 - 1 : p, 7.5), tf: S.tf === 'tour' ? 'tour' : 'fond', plaf: S.plaf === 'beton' ? 'beton' : 'clair', sol: col(S.sol, d.salle.sol), tapis: col(S.tapis, d.salle.tapis), mur: col(S.mur, d.salle.mur), lum: S.lum === 'soir' ? 'soir' : 'jour' };
   d.murs = li(o.murs).slice(0, 60).map(m => ({ id: id(m.id), x: num(m.x, -X, X, 0), z: num(m.z, -Z, Z, 0), ry: num(m.ry, -360, 360, 0), w: num(m.w, 1, 8, 3),
-    l1: num(m.l1, .3, 5, 4), a1: num(m.a1, -30, 60, 0), l2: num(m.l2, 0, 5, 0), a2: num(m.a2, -30, 90, 0), c1: colm(m.c1, '#f2efe8'), c2: colm(m.c2, '#f2efe8') }));
+    l1: num(m.l1, .3, 5, 4), a1: num(m.a1, -30, 60, 0), l2: num(m.l2, 0, 5, 0), a2: num(m.a2, -30, 90, 0), c1: colm(m.c1, '#f2efe8'), c2: colm(m.c2, '#f2efe8'), bd: ['monte', 'descend', 'chevron'].includes(m.bd) ? m.bd : '', c3: colm(m.c3, 'noyer') }));
   d.deco = li(o.deco).slice(0, 200).filter(x => Object.hasOwn(DECOS, x.t)).map(x => ({ id: id(x.id), t: x.t, x: num(x.x, -X, X, 0), z: num(x.z, -Z, Z, 0), ry: num(x.ry, -360, 360, 0), c: col(x.c, '#c99f6b') }));
   const blocs = li(o.blocs).map(b => ({ id: id(b.id), nom: txt(b.nom, 'Bloc'), c: col(b.c, '#d92b3a'), cot: COTATIONS.includes(b.cot) ? b.cot : '5' }));
   if (blocs.length) d.blocs = blocs;
@@ -88,7 +90,7 @@ export function nettoie(o) {
     if (v) { b.c = col(i.c, '#f2efe8'); vols.add(b.id); }
     else {
       b.bloc = d.blocs.some(x => x.id === i.bloc) ? i.bloc : d.actif;
-      b.fin = Object.hasOwn(FINITIONS, i.fin) ? i.fin : 'grain'; b.m = i.m ? 1 : 0;
+      b.fin = Object.hasOwn(FINITIONS, i.fin) ? i.fin : 'grain'; b.m = i.m ? 1 : 0; if (col(i.c, '')) b.c = i.c;
       if (['depart', 'top'].includes(i.role)) b.role = i.role;
     }
     d.items.push(b);
