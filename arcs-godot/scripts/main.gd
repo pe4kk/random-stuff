@@ -429,6 +429,8 @@ func _process(dt: float) -> void:
 			if ev == "land": _puff(0.5)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
+			if ev == "near": _near()
+			if ev == "crash": _brush = [0, 0.0]
 			if ev == "branch": audio.play("branch", _loud(0.9)); _shed(skier.shaken, 0.35)
 			if ev == "tree": audio.play("tree", 0.4 + 0.5 * skier.force); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
 			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", _loud(0.8))
@@ -1021,7 +1023,7 @@ func _build_ui() -> void:
 	_apply_options()
 
 func _open_pause() -> void:
-	menu.open("pause", {"slalom": slalom.state != "off", "start": home_spot[3]})
+	menu.open("pause", {"slalom": slalom.state != "off", "start": home_spot[3], "feats": _feats()})
 
 func _menu(id: String) -> void:
 	match id:
@@ -1219,7 +1221,7 @@ func _track_run(dt: float) -> void:
 	var stepd := skier.pos.distance_to(run.last)
 	if stepd < 10.0: run.dist += stepd
 	run.last = skier.pos
-	chrono.step(dt, skier, run)
+	chrono.step(dt, skier, run); _brush_end(dt)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -1231,7 +1233,39 @@ func _puff(force: float) -> void:
 	(burst.process_material as ParticleProcessMaterial).direction = (skier.vel * 0.12 + Vector3.UP).normalized()
 	burst.amount_ratio = force; burst.restart()
 
+## sapins frôlés à la suite : la série monte tant qu'on enchaîne en moins de 3 s ; une chute la perd
+var _brush := [0, 0.0]
+func _near() -> void:
+	if slalom.state != "off": return
+	_brush[0] += 1; _brush[1] = 3.0; audio.play("whoosh", minf(0.6, 0.25 + 0.04 * _brush[0]))
+	if _brush[0] >= 3: _message("%d sapins frôlés" % _brush[0], 0.8)
+
+func _brush_end(dt: float) -> void:
+	if _brush[0] == 0: return
+	_brush[1] -= dt
+	if _brush[1] > 0.0: return
+	var n: int = _brush[0]; _brush = [0, 0.0]
+	if n < 3: return
+	var pts := 10 * n * (n + 1) / 2; feats.style += pts; feats.near = maxi(feats.near, n); _message("%d sapins frôlés   +%d" % [n, pts], 1.8)
+
+## exploits depuis le lancement du jeu, montrés dans le menu Échap
+var feats := {"style": 0, "jump": 0.0, "pts": 0, "trick": "", "near": 0}
+func _feats() -> String:
+	var g := {"or": 0, "argent": 0, "bronze": 0}; var n := 0
+	for l in chrono.lines:
+		if not chrono.best.has(l.name): continue
+		var md := chrono.medal(l.name, chrono.best[l.name].time); n += 1
+		if md != "": g[md] += 1
+	var t := "Parcours chronométrés : %d / %d     or %d   argent %d   bronze %d" % [n, chrono.lines.size(), g.or, g.argent, g.bronze]
+	var e := PackedStringArray()
+	if feats.style > 0: e.append("%d points de style" % feats.style)
+	if feats.jump > 5.0: e.append("plus long saut %d m" % roundi(feats.jump))
+	if feats.trick != "": e.append("%s +%d" % [feats.trick, feats.pts])
+	if feats.near > 0: e.append("%d sapins frôlés à la suite" % feats.near)
+	return t + ("\n" + "\n".join(e) if e.size() else "")
+
 func _jumped(j: Dictionary) -> void:
+	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
 	var k: Dictionary = j.trick
@@ -1242,6 +1276,8 @@ func _jumped(j: Dictionary) -> void:
 	if j.clean: pts = roundi(pts * 1.25)
 	_style.n = _style.n + 1 if _style.last == k.name else 0; _style.last = k.name
 	pts = roundi(pts / (1.0 + 0.5 * _style.n) / 10.0) * 10                   # toujours la même figure rapporte de moins en moins
+	feats.style += pts
+	if pts > feats.pts: feats.pts = pts; feats.trick = k.name
 	if not run.is_empty():
 		run.style = run.get("style", 0) + pts
 		if pts > int(run.get("best_pts", 0)): run.best_pts = pts; run.best_trick = k.name

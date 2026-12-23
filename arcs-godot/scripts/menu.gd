@@ -62,6 +62,7 @@ func open(p: String, data := {}) -> void:
 		"pause":
 			_from = p
 			label("Pause", 76, Color.WHITE, bold); _gap(16)
+			if data.has("feats"): label(data.feats, 24, ACCENT); _gap(8)
 			first = button("Reprendre", "resume")
 			button("Refaire le slalom" if data.get("slalom", false) else "Recommencer · " + str(data.get("start", "")), "restart")
 			button("Descente libre" if data.get("slalom", false) else "Slalom chronométré · Cachette", "free" if data.get("slalom", false) else "slalom")

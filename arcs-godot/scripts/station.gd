@@ -506,6 +506,12 @@ func _marks(pistes: Array) -> void:
 		for e in [[-0.3, 4.9], [-0.3, -4.9], [-13.0, 4.9], [-13.0, -4.9]]:
 			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1]
 			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
+	# sauts naturels hors-piste (tools/make_jumps.py) : juste deux petits fanions orange à la lèvre, rien de peint
+	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
+		for side in [-1.0, 1.0]:
+			var q: Vector2 = Vector2(k.x, k.z) - f * 0.6 + w * side * (float(k.l) + 0.5)
+			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if side < 0.0 else 0.0)).scaled(Vector3.ONE * 1.25), Vector3(q.x, _ground(q.x, q.y), q.y)), Color(1.0, 0.42, 0.06))
 	_paint()
 	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)
 

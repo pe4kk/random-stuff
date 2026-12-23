@@ -1,11 +1,13 @@
 extends SceneTree
+# « --nature » : les sauts naturels hors-piste
 # chaque tremplin à 40, 60, 80 km/h, droit puis en tournant, avec et sans Espace : sauts, chutes
 func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); var s: Skier = m.skier
+	var kicks: Array = m._kicks if not m.args.has("nature") else JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
 	for c in [[40, 0.0, false], [60, 0.0, false], [80, 0.0, false], [60, 0.5, false], [60, 1.0, false], [70, 0.5, true], [70, 1.0, true]]:
 		var n := 0; var falls := 0; var why := {}; var d := []
-		for k in m._kicks:
+		for k in kicks:
 			var f := Vector3(sin(k.yaw), 0, cos(k.yaw)); s.place(k.x - f.x * 18.0, k.z - f.z * 18.0, k.yaw); s.vel = f * c[0] / 3.6; s.events.clear(); n += 1; var p0 := Vector3.INF
 			for i in 420:
 				var fly := not s.grounded

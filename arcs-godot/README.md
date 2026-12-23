@@ -39,6 +39,11 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
 
+## Hors-piste
+
+72 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`).
+Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu Échap montre tes médailles et tes exploits.
+
 ## Chrono
 
 Chaque piste a une ligne verte peinte en haut et un damier en bas. Le chrono part et s'arrête tout seul ; le panneau en haut à

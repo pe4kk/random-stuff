@@ -50,6 +50,8 @@ var _thud_ref := 0.0            # après un choc, le suivant doit être franc : 
 var _skip := false
 const EDGE := 60.0              # bande interdite au bord du terrain détaillé (m)
 var _branch := 0.0
+var near_i := -1                 # sapin en train d'être frôlé
+var near_d := 0.0
 var jolt_free := 1.2            # petits gradins amortis par les genoux (m/s)
 var jolt_max := 7.0
 var _jolt := 0.0                # chocs récents contre une face de rocher
@@ -492,9 +494,14 @@ func _collide(dt: float) -> void:
 	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
 	var tr := forest.nearest(pos.x, pos.z, 4.0)
+	if near_i >= 0 and tr.i != near_i:                 # passé : frôlé sans choc, à bonne allure
+		if grounded and near_d < 1.5 and near_d > 0.0 and speed() > 8.0: events.append("near")
+		near_i = -1
 	if tr.i >= 0:
 		var h: float = forest.hs[tr.i]; var g := hf.height(pos.x, pos.z)
 		var o := Vector2(pos.x - forest.xs[tr.i], pos.z - forest.zs[tr.i]); var l := maxf(0.001, o.length())
+		if tr.i != near_i: near_i = tr.i; near_d = 9.0
+		near_d = minf(near_d, l - tr.rad)
 		if l < tr.rad and pos.y < g + h * 0.9:
 			var c := -(vel.x * o.x + vel.z * o.y) / l
 			if c > 1.5: forest.shake(tr.i, -o / l, minf(1.0, c / 14.0)); shaken = tr.i; events.append("tree")
