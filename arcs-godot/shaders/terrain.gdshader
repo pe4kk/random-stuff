@@ -154,22 +154,36 @@ void fragment() {
 		float fw = fwidth(across);
 		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
 		float cord = 0.0;
-		if (dist < 19.0 && fw < 0.035) {      // au-delà, il est éteint : pas de lecture pour rien
+		if (dist < 34.0 && fw < 0.05) {      // au-delà, il est éteint : pas de lecture pour rien
 			float te = 4.0 / (2.0 * core_half); vec2 gu = (p.xz + core_half) / (2.0 * core_half);
 			vec2 gd = vec2(textureLod(groom, gu + vec2(te, 0.0), 0.0).r - textureLod(groom, gu - vec2(te, 0.0), 0.0).r, textureLod(groom, gu + vec2(0.0, te), 0.0).r - textureLod(groom, gu - vec2(0.0, te), 0.0).r) / 8.0;
 			float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.5, g.g));
-			cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.035, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
+			cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.05, fw)) * (1.0 - smoothstep(12.0, 34.0, dist));
 		}
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw));
 		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
-		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam + 0.030 * cord, dame);
-		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.05 * max(0.45, smoothstep(0.08, 0.45, g_sun.y)) * dame);
+		// passages de skis : fines rainures qui serpentent, et neige un peu ramenée par plaques
+		float ski = 0.0;
+		if (dist < 90.0 && fw < 0.3) {
+			float wav = (vnoise(p.xz / 24.0) - 0.5) * 7.0 + (vnoise(p.xz / 9.0 + 7.0) - 0.5) * 1.5, c0 = (across + wav) * 1.9, id0 = floor(c0), sf = abs(fract(c0) - 0.5) / 1.9, on = step(0.52, hash12(vec2(id0, 7.0))) * smoothstep(0.42, 0.58, vnoise(p.xz / 17.0 + id0 * 3.1));
+			ski = on * (1.0 - smoothstep(0.035, 0.035 + max(0.05, fw), abs(sf - 0.10))) * (1.0 - smoothstep(35.0, 90.0, dist)) * (1.0 - smoothstep(0.1, 0.3, fw));
+		}
+		float worn = smoothstep(0.50, 0.68, vnoise(p.xz / vec2(6.5, 9.0) + 3.0) * 0.7 + vnoise(p.xz / 1.7) * 0.3) * (1.0 - smoothstep(60.0, 160.0, dist));
+		cord *= 1.0 - 0.85 * max(ski, worn);
+		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam + 0.060 * cord + 0.022 * worn, dame) * (1.0 - vec3(0.13, 0.095, 0.05) * ski * dame);
+		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.10 * max(0.45, smoothstep(0.08, 0.45, g_sun.y)) * dame);
 	} else {
-		// neige travaillée hors piste : petites vagues de vent, de près seulement
-		float k = 1.0 - smoothstep(10.0, 60.0, dist);
-		if (k > 0.0) { float w0 = vnoise(p.xz * vec2(0.9, 2.3)), w1 = vnoise(p.xz * vec2(0.9, 2.3) + vec2(0.35, 0.0)); nw = normalize(n + vec3((w0 - w1) * 0.16 * k, 0.0, 0.0)); }
+		// neige travaillée par le vent hors piste : crêtes fines couchées dans le même sens, puis grain, de près seulement
+		float k = 1.0 - smoothstep(14.0, 80.0, dist);
+		if (k > 0.0) {
+			vec2 wq = vec2(p.x * 0.86 + p.z * 0.50, p.z * 0.86 - p.x * 0.50); wq += (vnoise(p.xz / 5.0) - 0.5) * vec2(1.0, 2.6);
+			vec2 r0 = wq * vec2(0.42, 1.9); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.30)), zone = smoothstep(0.35, 0.65, vnoise(p.xz / 14.0 + 21.0)), rg = 1.0 - abs(2.0 * w0 - 1.0);
+			nw = normalize(n + vec3(-0.50, 0.0, 0.86) * (w0 - w1) * (0.10 + 0.34 * zone) * k);
+			alb *= 1.0 + (0.045 * smoothstep(0.80, 0.93, rg) - 0.05 * smoothstep(0.55, 0.30, w0)) * zone * k;
+		}
 	}
+	if (dist < 16.0) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));      // grain
 	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
 	if (in_core && m.r > 0.10 && m.r < 0.52 && dist < 400.0) {      // le bourrelet n'existe qu'entre ces deux valeurs
 		float ts = 2.0 * core_half;

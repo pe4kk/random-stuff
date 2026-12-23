@@ -85,7 +85,7 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(1.0, 0.42, 0.05); _beacon.material_override = bm
 	_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for g in gates: g["y"] = hf.height(g.c.x, g.c.y)
-	_ghost = MeshInstance3D.new(); _ghost.mesh = st.kit["Skieur0"]
+	_ghost = MeshInstance3D.new(); _ghost.mesh = Crowd.model()
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader"); _ghost.material_override = gm
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ghost.visible = false; add_child(_ghost)
 	visible = false

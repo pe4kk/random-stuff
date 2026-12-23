@@ -6,7 +6,7 @@ extends RefCounted
 # hauteur, demi-largeur, part de vitesse perdue, bruit ; raideur 0 = reste couché
 const KIND := {"JalonG": [2.1, 0.0, 0.015, "pole", 70.0], "JalonD": [2.1, 0.0, 0.015, "pole", 70.0], "Fanion": [2.4, 0.0, 0.015, "pole", 60.0],
 	"Disque": [2.6, 0.0, 0.07, "sign", 0.0], "Poteau": [2.6, 0.0, 0.07, "sign", 0.0], "Fleche": [2.6, 0.0, 0.0, "", 0.0],
-	"Porte": [2.35, 0.56, 0.03, "pole", 85.0], "Filet": [1.45, 3.0, 0.0, "net", 0.0], "Jeune": [2.0, 0.0, 0.035, "young", 34.0]}
+	"Porte": [2.35, 0.56, 0.03, "pole", 85.0], "Filet": [1.45, 3.0, 0.0, "net", 0.0], "Jeune": [2.0, 0.0, 0.035, "young", 34.0], "Bonhomme": [1.7, 0.18, 0.08, "young", 0.0]}
 var grid := {}                   # case de 4 m -> objets
 var live := []                   # objets en mouvement
 var fallen := []                 # panneaux couchés, relevés quand on est loin

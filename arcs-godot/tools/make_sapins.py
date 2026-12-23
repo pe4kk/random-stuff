@@ -7,9 +7,11 @@ bpy.ops.wm.read_factory_settings(use_empty=True); mat = bpy.data.materials.new("
 SNOW = (0.83, 0.86, 0.91)
 def build(name, T):
     P = []; F = []; C = []; sx = 1 / (H * .58)
-    for a, b, c, k in T: n = len(P); P += [(p.x * sx, p.y * sx, p.z / H) for p in (a, b, c)]; F.append((n, n + 1, n + 2)); C += [k] * 3
+    W = []
+    for a, b, c, k, *u in T: W += u or [(-9, 0)] * 3; n = len(P); P += [(p.x * sx, p.y * sx, p.z / H) for p in (a, b, c)]; F.append((n, n + 1, n + 2)); C += [k] * 3
     me = bpy.data.meshes.new(name); me.from_pydata(P, [], F); me.materials.append(mat); ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER')
     for i, k in enumerate(C): ca.data[i].color = (*k, 1.0)
+    if LV == 0: uv = me.uv_layers.new(name="UV"); [setattr(uv.data[i], 'uv', (q[0], 1 - q[1])) for i, q in enumerate(W)]
     me.color_attributes.active_color = ca; ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); print(name, len(F), "facettes")
 def tint(c, r, a=.12): k = 1 + r.uniform(-a, a); return tuple(max(0, min(1, x * k)) for x in c)
 def mul(c, k): return tuple(min(1, x * k) for x in c)
@@ -31,10 +33,12 @@ def tube(T, pts, rad, n, col, r, snow_side=None):
                 sn = snow_side is not None and o.normalized().dot(snow_side) > .55 and r.random() < .75
                 T.append((*t, snowc(r) if sn else tint(col, r, .28)))
 def leaf(T, o, d, L, w, col, r, sag=.0):
+    if LV == 0: w *= 1.45      # découpé en aiguilles dans le shader : plus large
+    O, M_, E, K = (0, 0), (.45 * L, 0), (.42 * L, w), (L, 0)
     """rameau : palme pliée en long, dessus clair, dessous sombre"""
     s = d.cross(UP).normalized() * w; m = o + d * L * .45 + UP * (w * .30 - sag * L * .3); t = o + d * L - UP * sag * L; a = o + d * L * .42 + s - UP * (w * .35 + sag * L * .3); b = o + d * L * .42 - s - UP * (w * .35 + sag * L * .3)
     k = tint(col, r, .20); k2 = mul(k, 1.22); dk = mul(col, .42)
-    if LV == 0: T += [(o, m, a, k), (m, t, a, k2), (o, b, m, k2), (m, b, t, k), (o, a, t, dk), (o, t, b, dk)]
+    if LV == 0: T += [(o, m, a, k, O, M_, E), (m, t, a, k2, M_, K, E), (o, b, m, k2, O, E, M_), (m, b, t, k, M_, E, K), (o, a, t, dk, O, E, K), (o, t, b, dk, O, K, E)]
     else: T += [(o, t, a, k), (o, b, t, k2), (o, a, t, dk), (o, t, b, dk)]
 def pad(T, pts, wid, thick, r, cut=.0):
     """coussin de neige posé sur la branche : dos bombé, bords irréguliers, épaisseur visible"""
@@ -154,6 +158,10 @@ def far(name, seed, width, col, snow, kind="cone"):
         ro = r.uniform(0, 6.28); ap = V((0, 0, z1)); R = [V((math.cos(ro + 6.2832 * i / S) * q, math.sin(ro + 6.2832 * i / S) * q, z0 - (.25 if kind == "cone" else -.1) * (1 - f) + r.uniform(-.15, .15))) for i in range(S)]; un = V((0, 0, z0 - (.7 if kind == "rond" else -.2)))
         for i in range(S):
             a, b = R[i], R[(i + 1) % S]; k = min(.93, max(.15, .30 + .30 * snow + r.uniform(-.1, .1))); ma, mb = ap.lerp(a, k), ap.lerp(b, k); g = tint(col, r, .15)
+            if kind == "cone" and mid:                # étage en étoile : pointes de branches et creux, au lieu de disques empilés
+                am = ro + 6.2832 * (i + .5) / S; v0, v1 = (V((math.cos(am + e) * q * .52, math.sin(am + e) * q * .52, z0 + H * .030 * (1 - .5 * f))) for e in (-6.2832 / S, 0)); tip = a * r.uniform(.92, 1.16) + UP * (0 - (a.z * .02)) - UP * H * .012 * r.random(); ks = k * r.uniform(.75, 1.3)
+                T += [(ap, v0, tip, g), (ap, tip, v1, mul(g, 1.12)), (ap + UP * .02, v0.lerp(ap, 1 - ks * .9) + UP * .05, tip.lerp(ap, 1 - ks) + UP * .07, snowc(r)), (ap + UP * .02, tip.lerp(ap, 1 - ks) + UP * .07, v1.lerp(ap, 1 - ks * .9) + UP * .05, snowc(r)), (v0, un, tip, mul(col, .42)), (tip, un, v1, mul(col, .42))]
+                continue
             if kind == "nu":                          # branches nues : dents fines, le ciel passe entre
                 if mid: c = (a + b) / 2; e = c * .15 + ap * .85; w = (b - a) * .10; T += [(ap, a, a.lerp(ap, .5) - UP * .22, g), (a, ap, a.lerp(ap, .5) - UP * .22, mul(SNOW, .9) if i % 2 else g), (ap, c, c.lerp(ap, .5) - UP * .2, g), (c, ap, c.lerp(ap, .5) - UP * .2, g)]
                 else: T += [(V((0, 0, z0)), a * .35, V((0, 0, min(H, z0 + H * .55))), g), (a * .35, V((0, 0, z0)), V((0, 0, min(H, z0 + H * .55))), g)]

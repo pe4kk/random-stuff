@@ -2,6 +2,7 @@
 shader_type spatial;
 #include "res://shaders/air.gdshaderinc"
 varying vec4 v_air;
+uniform float flat_deck = 1.0;      // balcons dessinés à plat (au loin) ; près des pistes, ils sont en relief (Station._balconies)
 global uniform vec3 g_mood;
 varying flat vec2 v_b;      // constant par façade : interpolé, le tirage des vitres grésillait
 void vertex() { v_b = UV2; if (!IN_SHADOW_PASS) v_air = air_objet((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
@@ -19,7 +20,7 @@ void fragment() {
 	float hb = hash12(id + v_b.x * 19.0);
 	win *= step(0.13, hb);                                                       // quelques travées pleines
 	win *= 1.0 - step(0.47, f.x) * step(f.x, 0.53) * step(0.45, style);          // fenêtres à deux battants
-	float balc = step(0.55, style) * step(f.y, 0.40) * step(0.13, f.y) * ok * step(0.5, fl) * step(0.35, hash12(vec2(id.y, v_b.x * 53.0)));      // garde-corps en bois
+	float balc = flat_deck * step(0.55, style) * step(f.y, 0.40) * step(0.13, f.y) * ok * step(0.5, fl) * step(0.35, hash12(vec2(id.y, v_b.x * 53.0)));      // garde-corps en bois
 	float slab = step(f.y, 0.13) * ok * step(0.5, fl);
 	float h = hash12(id + v_b.x * 71.0);
 	vec3 glass = mix(vec3(0.05, 0.085, 0.13), vec3(0.16, 0.24, 0.33), h);

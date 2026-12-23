@@ -30,7 +30,7 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 	if gj is Dictionary: guide = gj
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader")
 	for i in 2:
-		var g := MeshInstance3D.new(); g.mesh = st.kit["Skieur0"]; g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); _ghosts.append(g)
+		var g := MeshInstance3D.new(); g.mesh = Crowd.model(); g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); _ghosts.append(g)
 	if FileAccess.file_exists(SAVE):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if j is Dictionary: best = j

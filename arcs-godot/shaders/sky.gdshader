@@ -11,9 +11,9 @@ void sky() {
 		// bandes horizontales enroulées autour du ciel (aucune convergence vers l'horizon)
 		// inclinées et gondolées : à hauteur constante elles faisaient des anneaux autour du soleil
 		vec2 q = normalize(d.xz + 1e-5); float hh = h + 0.055 * dot(q, vec2(0.8, 0.6)) + 0.04 * (air_noise(q * 1.3 + 5.0) - 0.5);
-		vec2 p = q * 2.0 + vec2(0.25, 1.0) * hh * 15.0;
-		float n = air_noise(p + 3.0) * 0.55 + air_noise(p * vec2(2.6, 2.1) + 9.0) * 0.30 + air_noise(p * vec2(6.5, 4.0) + 4.0) * 0.15;
-		float k = (smoothstep(0.58, 0.64, n) * 0.55 + smoothstep(0.67, 0.71, n) * 0.45) * smoothstep(0.03, 0.16, h) * (1.0 - smoothstep(0.22, 0.48, h));
+		vec2 p = q * 2.7 + vec2(0.25, 1.0) * hh * 12.0;
+		float n = air_noise(p + 3.0) * 0.50 + air_noise(p * vec2(2.6, 2.1) + 9.0) * 0.29 + air_noise(p * vec2(6.5, 4.0) + 4.0) * 0.12 + air_noise(p * vec2(15.0, 9.0) + 2.0) * 0.05 - 0.05 * smoothstep(0.55, 0.75, air_noise(q * 1.1 + 31.0));
+		float k = (smoothstep(0.57, 0.68, n) * 0.6 + smoothstep(0.66, 0.74, n) * 0.4) * smoothstep(0.03, 0.16, h) * (1.0 - smoothstep(0.22, 0.48, h));
 		c = mix(c, mix(mix(mix(streak, middle, 0.35) * 1.35, streak * 1.6, smoothstep(0.66, 0.70, n)), g_glow * 1.6, s * s * 0.6), k * streaks);
 	}
 	c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);

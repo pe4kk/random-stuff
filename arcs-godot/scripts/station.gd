@@ -35,7 +35,24 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	for l in features["lifts"]: _lift(l)
 	_buildings(features["buildings"], 512.0, true)
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
-	_marks(features["pistes"])
+	_marks(features["pistes"]); _life()
+
+## lampadaires, râteliers, tables, bonshommes de neige et gens arrêtés (data/village.json, tools/make_village.py)
+func _life() -> void:
+	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/village.json")); var i := 0
+	for e in [["lampes", "Lampadaire", 700.0], ["rateliers", "Ratelier", 420.0], ["tables", "Table", 520.0], ["bonshommes", "Bonhomme", 300.0]]:
+		var sets := {}
+		for q in v[e[0]]:
+			i += 1; var k := Vector2i(floori(q[0] / 256.0), floori(q[1] / 256.0))
+			if not sets.has(k): sets[k] = []
+			sets[k].append([Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], _ground(q[0], q[1]) - 0.06, q[1])), [Color(0.50, 0.05, 0.05), Color(0.62, 0.32, 0.04), Color(0.04, 0.16, 0.36), Color(0.06, 0.28, 0.20)][i % 4]])
+		for k in sets: _many(e[1], sets[k], e[2])
+	for q in v["gens"]:
+		i += 1; var mi := Crowd.figure(i); var p := Vector3(q[0], _ground(q[0], q[1]) - 0.02, q[1]); var up := hf.normal(q[0], q[1], 1.5); var f := Vector3(sin(q[2]), 0, cos(q[2])); f = (f - up * f.dot(up)).normalized()
+		mi.transform = Transform3D(Basis(up.cross(f), up, f).scaled_local(Vector3.ONE * (0.70 if i % 6 == 0 else 0.97)), p); mi.visibility_range_end = 30.0
+		var far_: MeshInstance3D = mi.get_child(0); far_.visibility_range_begin = 30.0; far_.visibility_range_end = 380.0; add_child(mi)
+		for n in [mi, far_]: n.set_instance_shader_parameter("lean", [0.0, 0.12, -0.10][i % 3])
+		solids.box(Transform3D(Basis(), p), Vector2.ZERO, Vector2(0.22, 0.22), -0.3, 1.7, "Pardon !")
 
 func _ground(x: float, z: float) -> float:
 	return hf.height(x, z) if hf.inside(x, z, 10.0) else mid.height(x, z)
@@ -77,6 +94,9 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 			var w := 3.6 if nm == "Depart" else 7.1
 			for x in [-w, w]: solids.box(t, Vector2(x, 0), Vector2(0.45, 0.47), -0.3, 3.4, "Arche !", true, mi)
 			solids.box(t, Vector2.ZERO, Vector2(w - 0.4, 0.47), 3.45, 4.35, "Arche !", true, mi)
+		"Lampadaire": solids.box(t, Vector2.ZERO, Vector2(0.10, 0.10), -0.3, 3.9, "Lampadaire !")
+		"Ratelier": solids.box(t, Vector2.ZERO, Vector2(1.5, 0.35), -0.3, 1.1, "Râtelier !")
+		"Table": solids.box(t, Vector2.ZERO, Vector2(0.9, 0.85), -0.3, 0.8, "Table !")
 		"Matelas": pads[Vector2(t.origin.x, t.origin.z)] = true
 
 # ------------------------------------------------------------------ remontées
@@ -256,6 +276,7 @@ func finish() -> void:
 func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 	var walls := {}
 	var roofs := {}
+	var decks := {}
 	var pal := [Color(0.27, 0.15, 0.085), Color(0.34, 0.20, 0.11), Color(0.62, 0.58, 0.52), Color(0.22, 0.13, 0.08), Color(0.50, 0.44, 0.38), Color(0.40, 0.25, 0.14)]
 	var idx := 0
 	for b in list:
@@ -287,6 +308,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 		if not walls.has(key):
 			walls[key] = SurfaceTool.new(); walls[key].begin(Mesh.PRIMITIVE_TRIANGLES)
 			roofs[key] = SurfaceTool.new(); roofs[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+			decks[key] = SurfaceTool.new(); decks[key].begin(Mesh.PRIMITIVE_TRIANGLES)
 		var o := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
 		# toit à une pente, dans le sens de la montagne (comme les immeubles d'Arc 1600) ; petits chalets : deux pans
 		var nrm := (hf if hf.inside(c.x, c.y, 10.0) else mid).normal(c.x, c.y, 12.0)
@@ -324,6 +346,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 				var v := [Vector3(A.x, lo - 1.0, A.y) - o, Vector3(B.x, lo - 1.0, B.y) - o, Vector3(B.x, yb, B.y) - o, Vector3(A.x, ya, A.y) - o]
 				var uv := [Vector2(run, -1.0), Vector2(run + L, -1.0), Vector2(run + L, yb - lo), Vector2(run, ya - lo)]
 				_quad(W, v, Vector3(n2.x, 0, n2.y), uv, col, Vector2(seed, top - lo + 1.0))
+				if solid and L > 5.0: _balconies(decks[key], A, B, n2, o, run, lo, minf(ya, yb), seed, col)
 				run += L
 		# toit : dalle de neige débordante
 		var ov := Geometry2D.offset_polygon(poly, 0.9, Geometry2D.JOIN_MITER)
@@ -376,10 +399,39 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 					var ck := Vector2i(i, j)
 					if not _polys.has(ck): _polys[ck] = []
 					_polys[ck].append(house)
-	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays()])
+	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays(), decks[key].commit_to_arrays()])
+
+static func _hash12(p: Vector2) -> float:
+	var a := Vector3(p.x, p.y, p.x) * 0.1031; a = a - a.floor(); a += Vector3.ONE * a.dot(Vector3(a.y, a.z, a.x) + Vector3.ONE * 33.33); return fposmod((a.x + a.y) * a.z, 1.0)
+
+## balcons de bois en relief, calés sur les travées et les étages dessinés par building.gdshader : dalle, garde-corps coiffé de neige, joues
+func _balconies(D: SurfaceTool, A: Vector2, B: Vector2, n2: Vector2, o: Vector3, run: float, lo: float, roof_y: float, seed: float, col: Color) -> void:
+	var style := _hash12(Vector2(seed * 37.0, 4.0)); var bay := lerpf(2.7, 4.4, style); var L := A.distance_to(B); var d := (B - A) / L; var n3 := Vector3(n2.x, 0, n2.y); var t3 := Vector3(d.x, 0, d.y)
+	var b0 := ceili(run / bay + 0.05); var b1 := floori((run + L) / bay - 0.05); var long := 2 if style < 0.4 else (3 if style < 0.7 else 5); var share := lerpf(0.45, 0.8, fmod(style * 7.0, 1.0))
+	var wood := Color(0.36, 0.20, 0.105).lerp(col, 0.10) * lerpf(0.95, 1.35, fmod(style * 13.0, 1.0)); var snow := Color(0.90, 0.93, 0.98); var dep := 1.05
+	for fl in range(1, 16):
+		var y := lo + fl * 2.9
+		if y + 2.7 > roof_y: break
+		var i := b0 - (fl % 2) * int(long / 2.0) * int(style < 0.55)
+		while i < b1:
+			var e := mini(i + long, b1); var s := maxi(i, b0); i += long
+			if e - s < 1 or _hash12(Vector2(i * 3.7 + run, fl + seed * 91.0)) > share: continue
+			var a := A + d * (s * bay - run + 0.10); var b := A + d * (e * bay - run - 0.10)
+			if maxf(_ground(a.x, a.y), _ground(b.x, b.y)) > y - 1.6: continue
+			var p := Vector3(a.x, y, a.y) - o; var q := Vector3(b.x, y, b.y) - o; var u := n3 * dep
+			var up := func(k: float) -> Vector3: return Vector3(0, k, 0)
+			_quad(D, [p + u + up.call(-0.10), q + u + up.call(-0.10), q + u + up.call(0.98), p + u + up.call(0.98)], n3, [], wood)      # garde-corps
+			_quad(D, [p + u * 0.95 + up.call(0.1), q + u * 0.95 + up.call(0.1), q + u * 0.95 + up.call(0.98), p + u * 0.95 + up.call(0.98)], -n3, [], wood * 0.7)
+			_quad(D, [p + up.call(-0.10), q + up.call(-0.10), q + u + up.call(-0.10), p + u + up.call(-0.10)], Vector3.DOWN, [], col * 0.45)
+			_quad(D, [p + up.call(0.10), q + up.call(0.10), q + u + up.call(0.10), p + u + up.call(0.10)], Vector3.UP, [], snow * 0.9)
+			_quad(D, [p + u * 0.86 + up.call(1.12), q + u * 0.86 + up.call(1.12), q + u * 1.06 + up.call(1.12), p + u * 1.06 + up.call(1.12)], Vector3.UP, [], snow)
+			_quad(D, [p + u * 1.06 + up.call(0.96), q + u * 1.06 + up.call(0.96), q + u * 1.06 + up.call(1.12), p + u * 1.06 + up.call(1.12)], n3, [], snow)
+			for z: Array in [[p, -t3], [q, t3]]:                  # joues : pleine hauteur un étage sur deux (façades d'Arc 1600)
+				var h := 2.72 if style < 0.55 else 0.98; var c: Vector3 = z[0]
+				for w: float in [1.0, -1.0]: _quad(D, [c + up.call(-0.10), c + u + up.call(-0.10), c + u + up.call(h), c + up.call(h)], (z[1] as Vector3) * w, [], wood * (0.92 if w > 0.0 else 0.7))
 
 func _place(shapes: Array, chunk: float, solid: bool) -> void:
-	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader")
+	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader"); wm.set_shader_parameter("flat_deck", 0.0 if solid else 1.0)
 	for s in shapes:
 		var o := Vector3((s[0].x + 0.5) * chunk, 0, (s[0].y + 0.5) * chunk)
 		for e in [[s[1], wm], [s[2], mat]]:
@@ -387,6 +439,8 @@ func _place(shapes: Array, chunk: float, solid: bool) -> void:
 			mi.visibility_range_end = 4000.0 if solid else 0.0
 			if not solid: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+		if s[3].is_empty() or s[3][Mesh.ARRAY_VERTEX] == null or s[3][Mesh.ARRAY_VERTEX].is_empty(): continue
+		var bm := MeshInstance3D.new(); bm.mesh = ArrayMesh.new(); bm.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[3]); bm.material_override = mat; bm.position = o; bm.visibility_range_end = 1500.0; add_child(bm)
 
 static func _area(p: PackedVector2Array) -> float:
 	var a := 0.0

@@ -30,7 +30,9 @@ const FADE := """uniform vec3 eye;
 uniform vec3 focus;
 void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - eye; vec3 d = focus - eye; float l = length(d); d /= l; float a = dot(w, d);
-	if (!IN_SHADOW_PASS && a < l + 0.4 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < 0.94 * (1.0 - smoothstep(0.9, 1.8, length(w - d * a)))) discard;"""
+	if (!IN_SHADOW_PASS && a < l + 0.4 && v_h < 1.02 * (1.0 - smoothstep(0.9, 2.1, length(w - d * a)))) discard;"""
+# rameaux tout proches : le bord des palmes est découpé en aiguilles (UV : mètres le long du rameau et en travers, voir tools/make_sapins.py)
+const NEEDLES := """if (UV.x > -1.0) { float ph = (UV.x - UV.y * 1.1) / 0.034, fw = max(fwidth(ph), 0.001), t = abs(fract(ph) - 0.5) * 2.0, cut = mix(0.66, 1.05, smoothstep(0.25, 0.7, fw)); if (UV.y > 0.007 && t > cut) discard; }"""
 
 # ombre des arbres proches : la place des sommets de sapin.gdshader, rien d'autre
 const CAST := """shader_type spatial;
@@ -353,10 +355,11 @@ var _last_sun := Vector3.ZERO
 func build(base: Material, meshes: Array) -> void:
 	_mat = base.duplicate(); _mat.shader = load("res://shaders/sapin.gdshader")
 	_fade = _mat.duplicate(); var sh := Shader.new(); sh.code = _mat.shader.code.replace("void fragment() {", FADE); _fade.shader = sh
-	_plain = _mat.duplicate(); var sp := Shader.new(); sp.code = _mat.shader.code.replace("discard;", ";").replace("if (v_show.x <= 0.0 || v_show.y >= 1.0) VERTEX = vec3(0.0);", ""); _plain.shader = sp
+	_plain = _mat.duplicate(); var sp := Shader.new(); sp.code = _mat.shader.code.replace("if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);", ""); _plain.shader = sp
 	_eye_mats = [_fade]
 	for l in 2:
-		var m: ShaderMaterial = _fade.duplicate(); m.set_shader_parameter("r_in", 0.0 if l == 0 else R1); m.set_shader_parameter("r_out", R1 if l == 0 else R2); m.set_shader_parameter("shadow_all", float(l)); _near_mat.append(m); _eye_mats.append(m)
+		var m: ShaderMaterial = _fade.duplicate(); m.set_shader_parameter("r_in", 0.0 if l == 0 else R1); m.set_shader_parameter("r_out", R1 if l == 0 else R2); m.set_shader_parameter("shadow_all", float(l)); if l == 0: var near := Shader.new(); near.code = sh.code.replace("//AIGUILLES", NEEDLES); m.shader = near
+		_near_mat.append(m); _eye_mats.append(m)
 	cast_mat = ShaderMaterial.new(); cast_mat.shader = Shader.new(); cast_mat.shader.code = CAST; cast_mat.set_shader_parameter("r_out", R2)
 	for i in SP:
 		for q in 5:
