@@ -68,9 +68,11 @@ void vertex() {
 	v_mog = 0.0;
 	float cd = length(CAMERA_POSITION_WORLD.xz - w.xz);
 	if (max(abs(w.x), abs(w.z)) < core_half - 10.0 && cd < 420.0) {
+		if (!IN_SHADOW_PASS) {      // sert à la couleur seulement
 		vec2 u = (w.xz + core_half + 0.5) / (2.0 * core_half), o = vec2(3.0 + s) / (2.0 * core_half);
 		v_mog = max(textureLod(mogul, u, 0.0).a, max(max(textureLod(mogul, u + vec2(o.x, 0.0), 0.0).a, textureLod(mogul, u - vec2(o.x, 0.0), 0.0).a), max(textureLod(mogul, u + vec2(0.0, o.y), 0.0).a, textureLod(mogul, u - vec2(0.0, o.y), 0.0).a)));
-		h += Bump(w.xz) * (1.0 - smoothstep(110.0, 180.0, cd));
+		}
+		if (cd < 180.0) h += Bump(w.xz) * (1.0 - smoothstep(110.0, 180.0, cd));
 	}
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
@@ -151,10 +153,13 @@ void fragment() {
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g));
 		float fw = fwidth(across);
 		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
-		float te = 4.0 / (2.0 * core_half); vec2 gu = (p.xz + core_half) / (2.0 * core_half);
-		vec2 gd = vec2(texture(groom, gu + vec2(te, 0.0)).r - texture(groom, gu - vec2(te, 0.0)).r, texture(groom, gu + vec2(0.0, te)).r - texture(groom, gu - vec2(0.0, te)).r) / 8.0;
-		float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.5, g.g));
-		float cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.035, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
+		float cord = 0.0;
+		if (dist < 19.0 && fw < 0.035) {      // au-delà, il est éteint : pas de lecture pour rien
+			float te = 4.0 / (2.0 * core_half); vec2 gu = (p.xz + core_half) / (2.0 * core_half);
+			vec2 gd = vec2(textureLod(groom, gu + vec2(te, 0.0), 0.0).r - textureLod(groom, gu - vec2(te, 0.0), 0.0).r, textureLod(groom, gu + vec2(0.0, te), 0.0).r - textureLod(groom, gu - vec2(0.0, te), 0.0).r) / 8.0;
+			float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.5, g.g));
+			cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.035, fw)) * (1.0 - smoothstep(4.0, 19.0, dist));
+		}
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw));
 		float band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
@@ -166,7 +171,7 @@ void fragment() {
 		if (k > 0.0) { float w0 = vnoise(p.xz * vec2(0.9, 2.3)), w1 = vnoise(p.xz * vec2(0.9, 2.3) + vec2(0.35, 0.0)); nw = normalize(n + vec3((w0 - w1) * 0.16 * k, 0.0, 0.0)); }
 	}
 	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
-	if (in_core && m.r > 0.02 && m.r < 0.98 && dist < 400.0) {
+	if (in_core && m.r > 0.10 && m.r < 0.52 && dist < 400.0) {      // le bourrelet n'existe qu'entre ces deux valeurs
 		float ts = 2.0 * core_half;
 		vec2 gr = vec2(texture(core_mask, (p.xz + vec2(1.2, 0.0) + core_half) / ts).r - texture(core_mask, (p.xz - vec2(1.2, 0.0) + core_half) / ts).r, texture(core_mask, (p.xz + vec2(0.0, 1.2) + core_half) / ts).r - texture(core_mask, (p.xz - vec2(0.0, 1.2) + core_half) / ts).r);
 		float side = smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -1.0 : 1.0);

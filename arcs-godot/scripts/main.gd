@@ -212,7 +212,7 @@ func _ready() -> void:
 				if args.has("fall") and i == int(float(args["fall"]) * 60.0): skier._crash("Chute")
 				_sync_view(1.0); _update_body(1.0 / 60.0); _update_camera(1.0 / 60.0, false); _update_snow_fx()
 		if args.has("choc"):              # --choc=skieur|sapin|rocher|sol,km/h,décalage (m),secondes après le contact
-			var o := String(args["choc"]).split(","); var c := Vector2.ZERO; var hit := -1.0; var wt: Dictionary = crowd.who[0]
+			var o := String(args["choc"]).split(","); var c := Vector2.ZERO; var hit := -1.0; var wt := crowd.who[0]
 			if o[0] == "sapin": var i := int(args.get("num", "20000")); c = Vector2(forest.xs[i], forest.zs[i])
 			elif station.props.of(o[0]).size() > 0: var l := station.props.of(o[0]); var e: Dictionary = l[int(args.get("num", "0")) % l.size()]; c = Vector2(e.o.x, e.o.z)
 			elif o[0] == "mur": var l: Array = station._polys.values(); c = l[int(args.get("num", "0")) % l.size()][0].c
@@ -245,7 +245,7 @@ func _ready() -> void:
 		_side_view()
 		if args.has("turn"):       # pose de virage imposée
 			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
-	station.update(0.0, camera.position)
+	station.finish(); station.update(0.0, camera.position)
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"): _toggle_map(true); map_view.move_sel(Vector2.LEFT)
@@ -344,13 +344,15 @@ func _nature() -> void:
 func _cliffs(rock_mat: ShaderMaterial) -> void:
 	var m := rock_mat.duplicate() as ShaderMaterial; m.set_shader_parameter("cliff", 1.0); m.set_shader_parameter("snow_on_top", 0.0)
 	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
+	var hard := []
 	for i in f.get_32():
 		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); solids.add_cliff(arr[Mesh.ARRAY_VERTEX], c); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); hard.append([arr[Mesh.ARRAY_VERTEX], c]); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
+	solids.add_cliffs(hard)
 
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
@@ -366,7 +368,7 @@ func _apply_options() -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [180.0, 350.0, 600.0][q]
-	env.ssao_enabled = q > 0
+	env.ssao_enabled = q > 1      # à lui seul un tiers du rendu du terrain
 	env.glow_enabled = q > 0
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
@@ -761,7 +763,7 @@ func _update_body(dt: float) -> void:
 	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
-		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else fwd
+		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
 		var turn := Basis(Vector3.UP.cross(hd3), v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
 		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
@@ -880,8 +882,11 @@ func _make_cloud() -> GPUParticles3D:
 	m.spread = 22.0; m.gravity = Vector3(0, -0.5, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.7; m.scale_max = 1.3
 	var c := Curve.new(); c.max_value = 4.0; c.add_point(Vector2(0, 0.6)); c.add_point(Vector2(0.35, 2.1)); c.add_point(Vector2(1, 3.4)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.10, Color(1, 1, 1, 0.55)); g.add_point(0.45, Color(1, 1, 1, 0.30)); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt
-	p.process_material = m; var q := QuadMesh.new(); q.size = Vector2.ONE
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.material = sm; p.draw_pass_1 = q
+	p.process_material = m; var arr := []; arr.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var u := PackedVector2Array()      # octogone : un cinquième de surface en moins que le carré, le dessin est rond
+	for i in 8:
+		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x, c8.y, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air

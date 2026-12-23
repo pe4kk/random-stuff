@@ -64,6 +64,9 @@ func base(x: float, z: float) -> float:
 	var j := floori(fz)
 	var u := fx - i
 	var v := fz - j
+	if i >= 0 and j >= 0 and i < n - 1 and j < n - 1:      # à l'intérieur : lecture directe
+		var o := j * n + i
+		return (data[o] * (1.0 - u) + data[o + 1] * u) * (1.0 - v) + (data[o + n] * (1.0 - u) + data[o + n + 1] * u) * v
 	var a := at(i, j) * (1.0 - u) + at(i + 1, j) * u
 	var b := at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u
 	return a * (1.0 - v) + b * v

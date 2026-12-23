@@ -1,5 +1,5 @@
 ## Sillage en poudreuse : deux lèvres de neige cassées de chaque côté du sillon, et le bourrelet que poussent les tibias.
-## Morceaux de 32 sections (10 m) : seul le morceau en cours est reconstruit.
+## Morceaux de 32 sections (10 m), à la place réservée d'avance : un pas n'envoie que la nouvelle section.
 class_name Wake
 extends Node3D
 
@@ -9,7 +9,7 @@ const KEEP := 40
 var _mat: ShaderMaterial
 var _core: HeightField
 var _parts: Array[MeshInstance3D] = []
-var _v := PackedVector3Array()
+var _box := AABB()
 var _n := 0
 var _prev := []      # section précédente : 6 points
 var _last := Vector3(0, -1e6, 0)
@@ -46,9 +46,10 @@ func _mesh(v: PackedVector3Array) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 func _part() -> void:
-	var p := MeshInstance3D.new(); p.material_override = _mat; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_range_end = 220.0
-	add_child(p); _parts.append(p); _v = PackedVector3Array(); _n = 0
-	if _parts.size() > KEEP: _parts.pop_front().queue_free()
+	var p: MeshInstance3D; var v := PackedVector3Array(); v.resize(PART * 24); _n = 0; _box = AABB()
+	if _parts.size() >= KEEP: p = _parts.pop_front(); (p.mesh as ArrayMesh).surface_update_vertex_region(0, 0, v.to_byte_array())      # le plus ancien resservira
+	else: p = MeshInstance3D.new(); p.mesh = _mesh(v); p.material_override = _mat; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.visibility_range_end = 220.0; add_child(p)
+	p.visible = false; _parts.append(p)
 
 func cut() -> void:
 	_prev = []; _last = Vector3(0, -1e6, 0)
@@ -67,9 +68,12 @@ func trace(p: Vector3, side: Vector3, deep: float, turn: float, out: float) -> v
 		for q: Vector2 in [Vector2(w, 0.012), Vector2(w + randf_range(0.03, 0.12), h), Vector2(w + 0.15 + big * 1.2 + randf_range(-0.04, 0.12), -0.05)]:
 			var o := p + side * k * q.x + fwd * randf_range(-0.09, 0.09); o.y = _core.height(o.x, o.z) + q.y; s.append(o)
 	if not _prev.is_empty():
+		var v := PackedVector3Array(); var part := _parts[-1]
 		for k: int in [0, 1, 3, 4]:
-			for t: Vector3 in [_prev[k], _prev[k + 1], s[k], _prev[k + 1], s[k + 1], s[k]]: _v.append(t)
-		_n += 1; _parts[-1].mesh = _mesh(_v)
+			for t: Vector3 in [_prev[k], _prev[k + 1], s[k], _prev[k + 1], s[k + 1], s[k]]: v.append(t)
+		if _n == 0: _box = AABB(v[0], Vector3.ZERO)
+		for t in v: _box = _box.expand(t)
+		(part.mesh as ArrayMesh).surface_update_vertex_region(0, _n * 288, v.to_byte_array()); part.custom_aabb = _box; part.visible = true; _n += 1
 		if _n >= PART: _part()
 	_prev = s; _last = p
 

@@ -18,6 +18,7 @@ var _mat: ShaderMaterial
 var _fade: ShaderMaterial
 var _near := []                     # par espèce : cinq multimesh autour du skieur (voir _pick)
 var _near_mat := []
+var cast_mat: ShaderMaterial
 var _detail := true                 # la famille choisie a des modèles de près
 const R1 := 24.0
 const R2 := 60.0
@@ -30,6 +31,15 @@ uniform vec3 focus;
 void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - eye; vec3 d = focus - eye; float l = length(d); d /= l; float a = dot(w, d);
 	if (!IN_SHADOW_PASS && a < l + 0.4 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) < 0.94 * (1.0 - smoothstep(0.9, 1.8, length(w - d * a)))) discard;"""
+
+# ombre des arbres proches : la place des sommets de sapin.gdshader, rien d'autre
+const CAST := """shader_type spatial;
+global uniform vec3 g_eye;
+uniform float r_out = 60.0;
+void vertex() {
+	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
+	if (distance(MODEL_MATRIX[3].xz, g_eye.xz) >= r_out) VERTEX = vec3(0.0);
+}"""
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
@@ -87,7 +97,9 @@ func restyle(meshes: Array) -> void:
 	_detail = meshes.size() > SP * 3
 	for i in SP:
 		for q in 5:
-			if _detail: _near[i * 5 + q].mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]
+			if _detail:
+				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and q in [1, 2] else null
+				_near[i * 5 + q].mesh = weld if weld != null else me
 			else: _near[i * 5 + q].visible_instance_count = 0
 	for m in [_mat, _fade]: (m as ShaderMaterial).set_shader_parameter("r_in", R2 if _detail else 0.0)
 	for i in _near_was.size(): _near_was[i] = PackedInt32Array()
@@ -115,11 +127,11 @@ func _tree_xf(id: int) -> Transform3D:
 	return Transform3D(Vector3(_buf[o], _buf[o + 4], _buf[o + 8]), Vector3(_buf[o + 1], _buf[o + 5], _buf[o + 9]), Vector3(_buf[o + 2], _buf[o + 6], _buf[o + 10]), Vector3(_buf[o + 3], _buf[o + 7], _buf[o + 11]))
 
 ## arbres très détaillés autour de l'œil : choisis dès que l'œil a bougé de 3 m ou tourné de 12°.
-## Par espèce, cinq groupes : 0 moyen vu, avec ombre ; 1 moyen vu, sans ombre ; 2 moyen hors champ, ombre seule ; 3 ombre seule au modèle « tuile » (au-delà de RS) ; 4 très détaillé.
+## Par espèce, cinq groupes : 0 moyen vu, sans ombre ; 1 son ombre ; 2 ombre d'un arbre hors champ ; 3 ombre au modèle « tuile » (au-delà de RS) ; 4 très détaillé.
+## Les ombres 1 et 2 passent par la forme soudée du même modèle (trois fois moins de sommets) et par un shader sans pixels à trier : même ombre, moins cher.
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
-	if not _detail: return
 	var far := R2 + 7.0; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0); var cast2 := RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
 	const M := 9.0
@@ -130,6 +142,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 	var l := Vector2.ZERO if sun == null else -Vector2(sun.global_basis.z.x, sun.global_basis.z.z).normalized()      # sens des ombres
 	var b0 := l.dot(f); var b1 := T * b0 - (l.y * f.x - l.x * f.y); var b2 := T * b0 + (l.y * f.x - l.x * f.y)
 	_casters(eye, f, 1e9 if all else T, l)
+	if not _detail: return      # familles sans modèles de près : les carrés, eux, gardent des ombres à jour
 	for ids in _near_ids: ids.clear()
 	for tz in range(floori((eye.z - far + half) / TILE), floori((eye.z + far + half) / TILE) + 1):
 		for tx in range(floori((eye.x - far + half) / TILE), floori((eye.x + far + half) / TILE) + 1):
@@ -144,8 +157,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y
 					if all or (a > -M and absf(w) < T * maxf(a, 0.0) + M):
 						if d2 < near2: _near_ids[s + 4].append(k)
-						if d2 < cast2: _near_ids[s].append(k)
-						else: _near_ids[s + 1].append(k); _near_ids[s + 3].append(k)
+						_near_ids[s].append(k); _near_ids[s + (1 if d2 < cast2 else 3)].append(k)
 						continue
 					if l != Vector2.ZERO:                     # demi-droite d'ombre contre les trois bords du champ
 						var lo := 0.0; var hi := 1e9; var p0 := a + M; var p1 := T * a - w + M; var p2 := T * a + w + M
@@ -261,6 +273,7 @@ func _grow(key: Vector2i, n: int) -> void:
 func shake(i: int, dir: Vector2, force: float) -> void:
 	for s in _shaking:
 		if s.i == i: s.a = maxf(s.a, force); s.t = 0.0; return
+	if i >= _rank.size(): return
 	var k := _rank[i]; var t0 := _tree_xf(i)
 	for g in _open.get(_tile_of(xs[i], zs[i]), {"groups": []}).groups:
 		if k >= g.a and k < g.b: _shaking.append({"i": i, "r": k, "mm": g.mm, "k": k - g.a, "t0": t0, "a": force, "t": 0.0, "ax": Vector3(dir.y, 0, -dir.x)}); return
@@ -344,11 +357,12 @@ func build(base: Material, meshes: Array) -> void:
 	_eye_mats = [_fade]
 	for l in 2:
 		var m: ShaderMaterial = _fade.duplicate(); m.set_shader_parameter("r_in", 0.0 if l == 0 else R1); m.set_shader_parameter("r_out", R1 if l == 0 else R2); m.set_shader_parameter("shadow_all", float(l)); _near_mat.append(m); _eye_mats.append(m)
+	cast_mat = ShaderMaterial.new(); cast_mat.shader = Shader.new(); cast_mat.shader.code = CAST; cast_mat.set_shader_parameter("r_out", R2)
 	for i in SP:
 		for q in 5:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.instance_count = CAP; mm.set_instance_transform(0, Transform3D()); mm.visible_instance_count = 0
-			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _near_mat[1 if q < 4 else 0]
-			mi.cast_shadow = [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF][q]; add_child(mi)
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = cast_mat if q in [1, 2] else _near_mat[0 if q == 4 else 1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q in [1, 2, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 			_near.append(mm); _near_mi.append(mi); _near_ids.append(PackedInt32Array()); _near_was.append(PackedInt32Array())
 	var far := ShaderMaterial.new(); far.shader = load("res://shaders/sapin_loin.gdshader"); far.set_shader_parameter("sun_core", base.get_shader_parameter("sun_core"))
 	for l in 2: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())

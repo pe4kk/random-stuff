@@ -22,6 +22,8 @@ var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var _t := 0.0
+var _job := -1
+var _far := []
 
 func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font, so: Solids) -> void:
 	solids = so; solids.station = self; props = Props.new(); props.station = self
@@ -32,7 +34,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	g.free()
 	for l in features["lifts"]: _lift(l)
 	_buildings(features["buildings"], 512.0, true)
-	_buildings(features["farBuildings"], 2048.0, false)
+	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
 	_marks(features["pistes"])
 
 func _ground(x: float, z: float) -> float:
@@ -243,7 +245,15 @@ func update(dt: float, cam: Vector3) -> void:
 		for q in used.size(): l.mms[q].visible_instance_count = used[q]
 
 # ------------------------------------------------------------------ bâtiments
-func _buildings(list: Array, chunk: float, solid: bool) -> void:
+func _buildings(list: Array, chunk: float, solid: bool) -> void: _place(_shapes(list, chunk, solid), chunk, solid)
+
+## attend les bâtiments lointains et les pose (à la fin du chargement)
+func finish() -> void:
+	if _job < 0: return
+	WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _place(_far, 2048.0, false); _far = []
+
+## formes seulement (ni nœud ni carte graphique : peut tourner sur un autre cœur) : [case, façades, toits]
+func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 	var walls := {}
 	var roofs := {}
 	var pal := [Color(0.27, 0.15, 0.085), Color(0.34, 0.20, 0.11), Color(0.62, 0.58, 0.52), Color(0.22, 0.13, 0.08), Color(0.50, 0.44, 0.38), Color(0.40, 0.25, 0.14)]
@@ -366,11 +376,14 @@ func _buildings(list: Array, chunk: float, solid: bool) -> void:
 					var ck := Vector2i(i, j)
 					if not _polys.has(ck): _polys[ck] = []
 					_polys[ck].append(house)
+	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays()])
+
+func _place(shapes: Array, chunk: float, solid: bool) -> void:
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader")
-	for key in walls:
-		var o := Vector3((key.x + 0.5) * chunk, 0, (key.y + 0.5) * chunk)
-		for e in [[walls[key], wm], [roofs[key], mat]]:
-			var mi := MeshInstance3D.new(); mi.mesh = e[0].commit(); mi.material_override = e[1]; mi.position = o
+	for s in shapes:
+		var o := Vector3((s[0].x + 0.5) * chunk, 0, (s[0].y + 0.5) * chunk)
+		for e in [[s[1], wm], [s[2], mat]]:
+			var mi := MeshInstance3D.new(); mi.mesh = ArrayMesh.new(); mi.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0]); mi.material_override = e[1]; mi.position = o
 			mi.visibility_range_end = 4000.0 if solid else 0.0
 			if not solid: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)

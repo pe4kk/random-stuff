@@ -258,8 +258,9 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 		if save:
 			_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
 			_writing = WorkerThreadPool.add_task(func():      # 20 ms de mise en forme et d'écriture : hors de l'image
-				var f := FileAccess.open(SAVE, FileAccess.WRITE)
-				if f: f.store_string(JSON.stringify(copy)))
+				var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
+				if f == null: return
+				f.store_string(JSON.stringify(copy)); f.close(); DirAccess.rename_absolute(SAVE + ".tmp", SAVE))      # d'un coup : une coupure pendant l'écriture ne vide pas les records
 
 var _writing := -1
 func _flush() -> void:

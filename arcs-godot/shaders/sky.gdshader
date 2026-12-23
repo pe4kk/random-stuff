@@ -7,7 +7,7 @@ void sky() {
 	vec3 low = air_color(d, 40000.0);
 	vec3 c = mix(low, middle, smoothstep(0.0, 0.20, h)); c = mix(c, zenith, smoothstep(0.12, 0.75, h));
 	float s = max(dot(d, g_sun), 0.0);
-	if (h > 0.02) {
+	if (h > 0.03 && h < 0.48) {      // plus bas et plus haut, aucune bande
 		// bandes horizontales enroulées autour du ciel (aucune convergence vers l'horizon)
 		// inclinées et gondolées : à hauteur constante elles faisaient des anneaux autour du soleil
 		vec2 q = normalize(d.xz + 1e-5); float hh = h + 0.055 * dot(q, vec2(0.8, 0.6)) + 0.04 * (air_noise(q * 1.3 + 5.0) - 0.5);

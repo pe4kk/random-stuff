@@ -67,3 +67,5 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 - `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/facet_skier.py` taille le skieur en facettes.
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
+
+**Tester la fluidité** (Réglages) : le jeu descend seul à cinq endroits, synchro verticale coupée, et donne images par seconde, pire centième, temps de la carte et du processeur (`scripts/bench.gd`).
