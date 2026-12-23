@@ -169,7 +169,7 @@ func build(base: Material, meshes: Array) -> void:
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _near_mat[l]; mi.custom_aabb = AABB(Vector3(-2100, 0, -2100), Vector3(4200, 4000, 4200))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 		_near.append(pair)
-	_build(_hf, self, mat, plain, [meshes.slice(0, SP), meshes.slice(SP, SP * 2), meshes.slice(SP * 2, SP * 3)], [[0.0, 130.0], [130.0, 560.0], [560.0, 3200.0]])
+	_build(_hf, self, mat, plain, [meshes.slice(0, SP), meshes.slice(SP, SP * 2), meshes.slice(SP * 2, SP * 3)], [[0.0, 200.0], [200.0, 560.0], [560.0, 3200.0]])
 	restyle(meshes)
 
 ## seuils des niveaux de détail mesurés au centre du carré ; même découpage pour tous (pas de doublons)

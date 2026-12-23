@@ -55,7 +55,7 @@ func open(p: String, data := {}) -> void:
 	match p:
 		"home":
 			_from = p
-			_crest(); var tl := label("LES ARCS", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("Arc 1600 · " + ["plein soleil", "fin d'après-midi", "dernière descente"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
+			_crest(); var tl := label("LES ARCS", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("Arc 1600 · " + ["plein soleil", "fin d'après-midi", "dernière descente", "au-dessus des nuages"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
 			_gap(26)
 			first = button("Descente libre", "free"); button("Slalom chronométré · Cachette", "slalom"); button("Choisir mon départ sur le plan", "map"); button("Réglages", "options"); button("Quitter", "quit")
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)

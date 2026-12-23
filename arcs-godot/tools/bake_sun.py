@@ -22,7 +22,10 @@ OFF = (0., 0.)
 def clouds(x, z):
     """ombres de nuages posées sur la montagne : de grandes masses sombres à bord net, étirées dans le sens du vent"""
     a = x * .8 + z * .6 + OFF[0]; b = z * .8 - x * .6 + OFF[1]
-    n = noise(a / 330 + 40, b / 125 + 40) * .78 + noise(a / 90 + 9, b / 60 + 9) * .22; return .29 + .71 * np.clip((n - .385) / .045, 0, 1)
+    n = noise(a / 330 + 40, b / 125 + 40) * .78 + noise(a / 90 + 9, b / 60 + 9) * .22; s = np.clip((n - .385) / .045, 0, 1)
+    # au-delà du domaine, vues de loin, ces petites taches faisaient un camouflage : nuages cinq fois plus grands
+    k = np.clip((np.maximum(abs(x), abs(z)) - 1950) / 1500, 0, 1); g = noise(a / 1900 + 40, b / 900 + 40) * .85 + noise(a / 500 + 9, b / 300 + 9) * .15
+    return .29 + .71 * (s * (1 - k) + np.clip((g - .33) / .05, 0, 1) * k)
 START = (985., 409.)
 def relief(x, z, base, sn, first, reach, soft):
     """part de soleil visible par-dessus les montagnes"""
@@ -33,8 +36,8 @@ def relief(x, z, base, sn, first, reach, soft):
         h = height(x[live] + dx * t, z[live] + dz * t); vis[live] = np.minimum(vis[live], np.clip(.5 + (top - h) / (t * soft + first * .2), 0, 1)); t += max(first, t * .045)
     return vis
 def light(x, z, vis):
-    """montagnes x nuages, avec une clairière de soleil au départ"""
-    k = np.clip((150 - np.hypot(x - START[0], z - START[1])) / 60, 0, 1); return np.maximum(vis * clouds(x, z), k)
+    """montagnes x nuages, avec une clairière de soleil au départ et aux sommets de Cachette et du Mont-Blanc"""
+    k = np.max([np.clip((150 - np.hypot(x - a, z - b)) / 60, 0, 1) for a, b in (START, (377, 807), (700, 400))], axis=0); return np.maximum(vis * clouds(x, z), k)
 def pick():
     """décalage des nuages qui fait alterner soleil et ombre sur les pistes, ombre des montagnes comprise (heure dorée)"""
     import json; global OFF; best = -1e9; P = []
@@ -61,4 +64,7 @@ def bake(lv, n, half, first, reach, soft):
         return (vis.reshape(n, n) * 255).astype("u1")
     with ThreadPoolExecutor(3) as ex: ch = list(ex.map(one, SUNS))
     Image.fromarray(np.dstack(ch)).save(os.path.join(d, "sun_%s.png" % lv), optimize=True); print(lv, [round(float(c.mean()) / 255, 2) for c in ch], flush=True)
-pick(); bake("core", 1024, 2048., 6., 14000., .03); bake("mid", 1024, 8192., 20., 20000., .03); bake("far", 1024, 40960., 90., 40000., .03)
+pick()
+if len(sys.argv) < 3: bake("core", 1024, 2048., 6., 14000., .03)
+bake("mid", 1024, 8192., 20., 20000., .03)
+if len(sys.argv) < 3: bake("far", 1024, 40960., 90., 40000., .03)

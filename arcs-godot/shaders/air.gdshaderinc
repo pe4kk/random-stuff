@@ -21,9 +21,9 @@ vec4 air(vec3 w, vec3 cam) {
 	if (g_cloud_low.a > 0.01 && dir.y < -0.002 && w.y < g_cloud.w + R && cam.y > g_cloud.w + R) {
 		float t0 = (cam.y - g_cloud.w - R) / -dir.y, t1 = min(d, (cam.y - g_cloud.w + R) / -dir.y);
 		if (t0 > 900.0 && t1 > t0) {
-			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0, L = 900.0, l = 330.0;
+			float t = t0, dt = (t1 - t0) / 15.0, n = 0.0; const float L = 1500.0, l = 560.0;      // tailles fixes : liées à la distance, elles étiraient les nuages en traînées
 			for (int i = 0; i < 16; i++) {
-				vec2 q = cam.xz + dir.xz * t; L = mix(900.0, 3600.0, smoothstep(2500.0, 13000.0, t)); l = L * 0.37;
+				vec2 q = cam.xz + dir.xz * t;
 				n = air_puff(q, L, l); float g = cam.y + dir.y * t - (g_cloud.w + (n - 0.5) * 2.0 * R);
 				if (g < 0.0) {                 // surface franchie : cinq dichotomies, sinon les tranches du pas se voient en terrasses
 					float lo = t - dt, hi = t;
@@ -35,8 +35,11 @@ vec4 air(vec3 w, vec3 cam) {
 			if (t < d) {
 				vec2 q = cam.xz + dir.xz * t; n = air_puff(q, L, l);
 				float n2 = air_puff(q + normalize(g_sun.xz) * L * 0.16, L, l), x = 0.5 + (n - n2) * 2.0 + (n - 0.5) * 0.9;
-				float lit = smoothstep(0.05, 0.85, x) * 0.7 + smoothstep(0.40, 0.60, x) * 0.3;
-				vec3 cc = mix(g_cloud_low.rgb, g_cloud.rgb * 1.45, lit); float ca = (1.0 - exp(-t * g_haze.w)) * 0.45;
+				// bourgeons : deux tailles de petites boules éclairées de côté, qui se fondent au loin
+				vec2 sd = normalize(g_sun.xz); float far = smoothstep(3500.0, 9000.0, t);
+				float p1 = air_puff(q, 210.0, 75.0), p2 = air_puff(q + sd * 26.0, 210.0, 75.0); x += ((p1 - p2) * 0.9 + (p1 - 0.5) * 0.45) * (1.0 - far);
+				float lit = smoothstep(-0.05, 0.95, x);
+				vec3 cc = mix(g_cloud_low.rgb, g_cloud.rgb * 1.7, lit); float ca = (1.0 - exp(-t * g_haze.w)) * 0.45;
 				float k = smoothstep(0.0, 90.0, d - t) * g_cloud_low.a * smoothstep(900.0, 2200.0, t);
 				o = vec4(mix(o.rgb * o.a, mix(cc, air_color(dir, t), ca), k) / max(mix(o.a, 1.0, k), 0.0001), mix(o.a, 1.0, k));
 			}
@@ -50,5 +53,5 @@ vec4 air_objet(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
 	vec4 o = vec4(air_color(dir, d), 1.0 - exp(-d * g_haze.w));
 	float k = (1.0 - smoothstep(g_cloud.w - 60.0, g_cloud.w + 50.0, w.y)) * step(g_cloud.w + 120.0, cam.y) * g_cloud_low.a * smoothstep(900.0, 2200.0, d);
-	return vec4(mix(o.rgb, mix(g_cloud_low.rgb, g_cloud.rgb * 1.45, 0.6), k), mix(o.a, 1.0, k));
+	return vec4(mix(o.rgb, mix(g_cloud_low.rgb, g_cloud.rgb * 1.7, 0.6), k), mix(o.a, 1.0, k));
 }

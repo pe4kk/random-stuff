@@ -349,7 +349,7 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 
 ## trois niveaux : ce qui coûte cher (ombres, lissage, résolution) baisse, le décor reste le même
 func _apply_options() -> void:
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material)
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(4, 7))
 	var q := int(menu.opts.quality)
@@ -455,6 +455,7 @@ func _process(dt: float) -> void:
 		_update_hud(dt)
 		if skier.plant < _plant_prev - 0.5: audio.play("pole", _loud(0.6))
 		_plant_prev = skier.plant
+		Mood.sea(int(args.get("mood", menu.opts.mood)), camera.position.y)
 		audio.update(dt, skier, frozen, station.lift_near, crowd.who, camera.position)
 	if not (menu.visible and menu.page != "home") and not map_view.visible: station.update(dt, camera.position)
 	var fs := clampf((skier.speed() - 6.0) / 22.0, 0.0, 1.0)
@@ -765,6 +766,8 @@ func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
 	if skier.grounded and cam_mode != 2: p.y -= core.bump(p.x, p.z) * 0.8      # la caméra ne saute pas à chaque bosse
 	if menu.page == "home" or (menu.page == "options" and menu._from == "home"):      # affiche : skieur de trois quarts, soleil et vallée derrière lui
+		body.set_first_person(false)
+		for h in hands: h.visible = false
 		var a := deg_to_rad(Mood.M[int(args.get("mood", menu.opts.mood))].az + 34.0); var to := Vector3(sin(a), 0, -cos(a)); var rt := Vector3(-to.z, 0, to.x)
 		skier.yaw = atan2(-to.x, -to.z) - 0.75; v_yaw = skier.yaw
 		camera.fov = 46.0; camera.position = p - to * 4.4 - rt * 1.15 + Vector3(0, 0.95, 0)

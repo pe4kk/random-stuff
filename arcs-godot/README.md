@@ -17,7 +17,7 @@ Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
 
 ## Ambiances
 
-Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut) ou **Crépuscule**.
+Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut), **Crépuscule** ou **Mer de nuages**.
 
 Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre espèces mélangées).
 

@@ -9,11 +9,12 @@ varying flat vec3 v_n;
 varying flat vec3 v_c;
 void vertex() {
 	float h = fract(float(INSTANCE_ID) * 0.6180339), g = fract(h * 57.0);
-	VERTEX *= g < 0.75 ? 0.28 + 0.25 * h : 0.8 + 0.25 * h;
-	v_sunlit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (MODEL_MATRIX[3].xz + 2048.0) / 4096.0, 0.0).rgb, g_mood));
+	VERTEX *= g < 0.85 ? 0.20 + 0.18 * h : 0.42 + 0.20 * h;      // des grains, pas des confettis
+	VERTEX *= smoothstep(1.5, 7.0, -(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z) * 0.7 + 0.3;      // près de l'œil, jamais de grands triangles
+	v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, (MODEL_MATRIX[3].xz + 2048.0) / 4096.0, 0.0).rgb, g_mood));
 	v_fade = -(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z;
 	v_n = normalize(vec3(fract(h * 7.0) - 0.5, 0.45 + g * 0.5, fract(h * 13.0) - 0.5));
-	v_c = mix(vec3(0.72, 0.81, 0.95), vec3(0.98, 0.98, 0.97), step(0.4, fract(h * 23.0)));
+	v_c = mix(vec3(0.86, 0.89, 0.97), vec3(0.98, 0.98, 0.97), step(0.4, fract(h * 23.0)));
 }
 void fragment() {
 	if (v_fade < 1.9) discard;

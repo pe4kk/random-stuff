@@ -19,7 +19,7 @@ void vertex() { float v = INSTANCE_CUSTOM.r; v_tint = vec3(v, v * INSTANCE_CUSTO
 	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), step(0.5, v_show.y));
 	if (v_show.x <= 0.0 || v_show.y >= 1.0) VERTEX = vec3(0.0);
 	if (!IN_SHADOW_PASS) {                    // l'air et le soleil ne servent à rien dans les passes d'ombre
-	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.15, 0.85, dot(textureLod(sun_core, (o.xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); } }
+	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, (o.xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); } }
 void fragment() {
 	if (!IN_SHADOW_PASS && (v_show.x < 1.0 || v_show.y > 0.0)) { float t = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))); if (t >= v_show.x || t < v_show.y) discard; }
 	vec3 c = COLOR.rgb; float white = step(0.5, min(c.r, min(c.g, c.b)));

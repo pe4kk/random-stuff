@@ -77,7 +77,8 @@ void vertex() {
 
 void fragment() {
 	vec3 p = v_world;
-	if (inner_info.z > 0.0 && abs(p.x - inner_info.x) < inner_info.z && abs(p.z - inner_info.y) < inner_info.z) discard;
+	float hole = inner_info.z - 0.6 * level_info.x;      // l'anneau grossier déborde sous le fin (géométrie identique là) : plus de pointillés de ciel aux raccords
+	if (inner_info.z > 0.0 && abs(p.x - inner_info.x) < hole && abs(p.z - inner_info.y) < hole) discard;
 	float dist = length(CAMERA_POSITION_WORLD - p);
 	float m8 = max(abs(p.x), abs(p.z));
 	bool in_core = m8 < core_half - 4.0;
@@ -101,7 +102,7 @@ void fragment() {
 	}
 	float id = in_core ? texture(core_tint, (p.xz + core_half) / (2.0 * core_half)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
 	float low = vnoise(p.xz / 240.0);
-	vec3 n0 = n;
+	vec3 n0 = n; float pan = 0.0;
 	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
 	if (fac > 0.01) {
@@ -110,7 +111,25 @@ void fragment() {
 		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
 		vec2 q0 = v0 * FS - wq, e1 = (o - 0.2113249) * FS, e2 = vec2(0.5773503) * FS;
 		float h0 = Hc(q0); vec3 t1 = vec3(e1.x, Hc(q0 + e1) - h0, e1.y), t2 = vec3(e2.x, Hc(q0 + e2) - h0, e2.y);
-		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y); n = normalize(mix(n, nf, 0.85 * fac));
+		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y);
+		vec2 tj = vec2(hash12(v0 * 1.37 + o * 5.3), hash12(v0 * 2.11 + o * 9.1 + 31.0)) - 0.5;      // chaque pan de neige penche un peu à sa façon
+		nf = normalize(nf + vec3(tj.x, 0.0, tj.y) * 0.20); pan = tj.x * fac;
+		n = normalize(mix(n, nf, 0.85 * fac));
+		// de près : éclats plus petits dans la poudreuse vierge (aucune lecture de texture)
+		float fine = fac * (1.0 - smoothstep(45.0, 120.0, dist));
+		if (fine > 0.01) {
+			vec2 ws = (vec2(vnoise(p.xz / 6.0), vnoise(p.xz / 6.0 + 5.3)) - 0.5) * 4.0; vec2 uf = (p.xz * vec2(1.0, 0.7) + ws) / 2.6, jf = floor(uf + (uf.x + uf.y) * 0.3660254), vf = jf - (jf.x + jf.y) * 0.2113249, af = uf - vf;
+			vec2 k2 = jf * 1.7 + (af.x > af.y ? 11.0 : 47.0), tf = vec2(hash12(k2), hash12(k2 + 23.0)) - 0.5;
+			n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
+		}
+	}
+	// montagnes lointaines : mêmes facettes franches, en plus grand (la roche suit les pans)
+	if (!in_core && dist < 26000.0) {
+		float FM = in_mid ? 110.0 : 300.0; vec2 wm = (vec2(vnoise(p.xz / (FM * 4.0)), vnoise(p.xz / (FM * 4.0) + 9.7)) - 0.5) * FM * 1.9;
+		vec2 u = (p.xz + wm) / FM, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
+		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0), q0 = v0 * FM - wm, e1 = (o - 0.2113249) * FM, e2 = vec2(0.5773503) * FM;
+		float h0 = H(q0); vec3 t1 = vec3(e1.x, H(q0 + e1) - h0, e1.y), t2 = vec3(e2.x, H(q0 + e2) - h0, e2.y);
+		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y); n = normalize(mix(n, nf, 0.78)); n0 = nf; id = hash12(v0 + o * 3.7);
 	}
 	float slope = 1.0 - n0.y; if (mog > 0.0) slope = min(slope, 0.2);      // une bosse n'est pas un rocher
 
@@ -118,7 +137,7 @@ void fragment() {
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * id);
 	alb *= mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);        // hors piste plus froid : la piste se lit d'un coup d'œil
 	// la pente se lit : versants tournés vers le soleil plus clairs, et grands pans de neige plus ou moins tassée
-	alb *= mix(0.90, 1.03, smoothstep(-0.25, 0.35, dot(n.xz, normalize(g_sun.xz))));
+	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz)) + pan * 0.45));      // au soleil la neige plafonnait : la plage va maintenant jusqu'aux pentes raides
 	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, vnoise(p.xz / vec2(55.0, 140.0)));
 	float rough = 0.72;
 	vec3 nw = n;
@@ -184,10 +203,12 @@ void fragment() {
 	SPECULAR = 0.06;
 	// ombre portée des montagnes
 	vec3 vis = in_core ? texture(sun_core, (p.xz + core_half) / (2.0 * core_half)).rgb : (in_mid ? texture(sun_mid, (p.xz + mid_half) / (2.0 * mid_half)).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb);
-	v_sunlit = smoothstep(0.15, 0.85, dot(vis, g_mood)); v_soft = (1.0 - rock) * (1.0 - ground);
+	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)); v_soft = (1.0 - rock) * (1.0 - ground);
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
 	v_sunlit *= 1.0 - 0.62 * bshade * mk; v_sheen = v_soft * (1.0 - 0.85 * mk);      // le flanc est vraiment à l'ombre, sans voile brillant
 	FOG = air(p, CAMERA_POSITION_WORLD);
+	// crépuscule : les plus hauts sommets restent embrasés quand la vallée est déjà bleue
+	if (g_mood.z > 0.5 && !in_core) EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	v_spark = 0.0;
 	// scintillement discret au soleil, de près
