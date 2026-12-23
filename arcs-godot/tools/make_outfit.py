@@ -282,6 +282,15 @@ def poches(P):
     s = np.sign(P[:, 0]); x = P[:, 0] * s; lc = 0.115 + (0.206 - 0.115) * np.clip((1.014 - P[:, 2]) / 0.94, 0, 1); X = np.arctan2(x - lc, -P[:, 1]) / (2 * pi) * .70; return .010 * smooth(.080, .058, np.abs(X - .195)) * smooth(.092, .070, np.abs(P[:, 2] - .755))
 monte("veste_c", uv_veste, "tenue_veste"); monte("pantalon_b", uv_pant, "tenue_pantalon", bulge=poches)
 monte("capuche", lambda P: np.stack([P[:, 0] / 1.26 + .25, P[:, 1] * .4 + P[:, 2] * .4 + .05], 1) * [1, 0] + np.stack([P[:, 0] * 0, .88 + P[:, 1] * .02], 1), "tenue_capuche", lip=.008, sub=1)
+monte("capuchesac", lambda P: np.stack([P[:, 0] / 1.26 + .25, P[:, 1] * 0 + .88 + P[:, 1] * .02], 1), "tenue_capuche", lip=.008, sub=1)
+# sac à dos (tools/tenue/sac.py) : la matière de chaque morceau voyage dans la composante verte de la couleur
+z = np.load(TN + "sac.npz"); F = [[int(i) for i in f if i >= 0] for f in z["F"]]; Q, P0 = z["Q"], z["P"]; W = top4(z["W"]); sac = make("Sac", Q, F, [bpy.data.materials.new("sac")]); sac["mat"] = 1; shade(sac, 50); Nq = normals(sac)
+SACM = np.zeros(len(Q)); [SACM.__setitem__(f, m) for f, m in zip(F, z["M"])]; Nc = np.empty(len(sac.data.loops) * 3); sac.data.corner_normals.foreach_get("vector", Nc); Nc = Nc.reshape(-1, 3); L = np.empty(len(sac.data.loops), int); sac.data.loops.foreach_get("vertex_index", L)
+M = np.einsum('vb,bij->vij', W, M8); R = b2(np.linalg.solve(M[:, :, :3], (g2(Q) - M[:, :, 3])[:, :, None])[:, :, 0]); Nr = b2(np.linalg.solve(M[L][:, :, :3], g2(Nc)[:, :, None])[:, :, 0]); Nr /= np.linalg.norm(Nr, axis=1)[:, None]
+uvs = np.zeros((len(L), 2))
+for p in sac.data.polygons:
+    li = list(p.loop_indices); n = np.abs(np.cross(P0[L[li[1]]] - P0[L[li[0]]], P0[L[li[2]]] - P0[L[li[0]]])); k = int(n.argmax()); uvs[li] = P0[L[li]][:, [[1, 2], [0, 2], [0, 1]][k]]
+sac.data.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs.ravel()); set_coords(sac, R); set_weights(sac, W, BN); sac.data.normals_split_custom_set([tuple(k) for k in Nr]); attach(sac); TENUE.append((sac, Q, Nq))
 
 g_parts = []
 for s, sg in (("l", 1), ("r", -1)):
@@ -412,16 +421,20 @@ attach(b)
 bpy.data.objects.remove(human)
 # ombre des creux : ciel visible depuis chaque sommet, tenue complète en position de descente
 from mathutils.bvhtree import BVHTree
-V = []; F = []
-for o, Q, Nq in TENUE: k = len(V); V += [Vector(q) for q in Q]; F += [[i + k for i in p.vertices] for p in o.data.polygons]
-bv = BVHTree.FromPolygons(V, F); rg = np.random.default_rng(1); D = rg.normal(size=(40, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
+BV = []
+for skip in (("Sac", "Capuchesac"), ("Capuche",)):      # sans sac, puis avec
+    V = []; F = []
+    for o, Q, Nq in TENUE:
+        if o.name not in skip: k = len(V); V += [Vector(q) for q in Q]; F += [[i + k for i in p.vertices] for p in o.data.polygons]
+    BV.append(BVHTree.FromPolygons(V, F))
+rg = np.random.default_rng(1); D = rg.normal(size=(40, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
 for o, Q, Nq in TENUE:
-    ao = np.zeros(len(Q))
+    ao = np.zeros(len(Q)); bv = BV[o.name in ("Sac", "Capuchesac")]
     for i in range(len(Q)):
         n = Nq[i]; d = D * np.where(D @ n < 0, -1, 1)[:, None]; p = Vector(Q[i] + n * .004); w = d @ n; ao[i] = sum(w[k] for k in range(40) if bv.ray_cast(p, Vector(d[k]), .35)[0] is None) / w.sum()
     E = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get("vertices", E); E = E.reshape(-1, 2); I = np.r_[E[:, 0], E[:, 1]]; K = np.r_[E[:, 1], E[:, 0]]
     for _ in range(2): ao = .5 * ao + .5 * np.bincount(I, ao[K], len(ao)) / np.maximum(np.bincount(I, minlength=len(ao)), 1)
-    ca = o.data.color_attributes.new("creux", 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set("color", np.stack([ao, ao, ao, ao * 0 + 1], 1).ravel()); o.data.color_attributes.active_color = ca; (o.data.attributes.remove(o.data.attributes["patron"]) if "patron" in o.data.attributes else None); print("AO", o.name, ao.min().round(2), ao.mean().round(2))
+    ca = o.data.color_attributes.new("creux", 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set("color", np.stack([ao, SACM / 3 if o.name == "Sac" else ao, ao, ao * 0 + 1], 1).ravel()); o.data.color_attributes.active_color = ca; (o.data.attributes.remove(o.data.attributes["patron"]) if "patron" in o.data.attributes else None); print("AO", o.name, ao.min().round(2), ao.mean().round(2))
 
 GLB = dict(export_format='GLB', use_selection=True, export_apply=True, export_normals=True, export_yup=True, export_animations=False, export_morph=False,
            export_vertex_color='ACTIVE', export_image_format='JPEG', export_jpeg_quality=88)

@@ -26,8 +26,17 @@ var _wear := {}
 func wear(i: int) -> void:
 	for nm in _wear:
 		if nm in ["Gants", "Cagoule"]: continue
-		var up: bool = nm != "Pantalon"
+		var up: bool = nm != "Pantalon" and nm != "Sac"
 		_wear[nm].set_shader_parameter("main_color", WEAR[i][0 if up else 1]); _wear[nm].set_shader_parameter("accent", WEAR[i][2] if up or i == 0 else (WEAR[i][1] as Color) * 1.5)
+
+## sac à dos : avec lui, la capuche retombe par-dessus
+var bag := true
+func set_bag(on: bool) -> void: bag = on; _show()
+
+## verre du masque : [reflet de face, reflet sur les bords]
+const LENS := [["Or", Color(1.0, 0.66, 0.20), Color(1.0, 0.24, 0.05)], ["Argent", Color(0.86, 0.90, 0.96), Color(0.42, 0.52, 0.70)], ["Bleu glacier", Color(0.30, 0.78, 1.0), Color(0.16, 0.20, 0.95)], ["Noir", Color(0.13, 0.13, 0.15), Color(0.05, 0.05, 0.07)]]
+var _lens := ShaderMaterial.new()
+func lens(i: int) -> void: _lens.set_shader_parameter("face", LENS[i][1]); _lens.set_shader_parameter("bord", LENS[i][2])
 
 ## poudre accrochée au tissu (0..1) et vent (0..1), réglés à chaque image par main.gd
 func weather(snow: float, wind: float) -> void:
@@ -63,19 +72,23 @@ func _init() -> void:
 		if t != Transform3D(): break
 	m2s = t.affine_inverse()
 	var mat_for := {}
-	for nm in ["Veste", "Col", "Capuche", "Pantalon", "Gants", "Cagoule"]:
-		var m := ShaderMaterial.new(); var part: int = {"Veste": 0, "Col": 0, "Capuche": 3, "Pantalon": 1, "Gants": 2, "Cagoule": 4}[nm]
+	for nm in ["Veste", "Col", "Capuche", "Pantalon", "Gants", "Cagoule", "Sac"]:
+		var m := ShaderMaterial.new(); var part: int = {"Veste": 0, "Col": 0, "Capuche": 3, "Pantalon": 1, "Gants": 2, "Cagoule": 4, "Sac": 5}[nm]
 		m.shader = load("res://shaders/ski_wear.gdshader"); m.set_shader_parameter("part", part)
 		if part < 2: var tx := "res://models/tenue_%s_" % ("pantalon" if part == 1 else "veste"); m.set_shader_parameter("relief", load(tx + "relief.png")); m.set_shader_parameter("matiere", load(tx + "matiere.png"))
 		if part == 2 or part == 4: m.set_shader_parameter("main_color", Color(0.088, 0.091, 0.102)); m.set_shader_parameter("accent", Color(0.088, 0.091, 0.102))
 		mat_for[nm] = m
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
 		meshes.append(mi)
-		var big := ["Veste", "Capuche", "Pantalon", "Casque"].any(func(q): return String(mi.name).begins_with(q))
+		var big := ["Veste", "Capuche", "Pantalon", "Casque", "Sac"].any(func(q): return String(mi.name).begins_with(q))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
-	_wear = mat_for; wear(0)
+	_wear = mat_for; wear(0); _lens.shader = load("res://shaders/masque.gdshader"); lens(0); _show()
+	for mi in meshes:
+		if String(mi.name).begins_with("Masque"):
+			for f in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(f).resource_name == "ecran": mi.set_surface_override_material(f, _lens)
 	var P := func(nb: String) -> Vector3: return t * (rest[nb] as Transform3D).origin
 	var pelvis: Vector3 = P.call("pelvis")
 	var head_j: Vector3 = P.call("head")
@@ -179,11 +192,17 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 
 ## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, wobble 0..1 (bras écartés pour se rattraper)
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
+var _fp := false
 func set_first_person(on: bool) -> void:
-	for p in poles: p.visible = not on
+	if on == _fp: return
+	_fp = on; for p in poles: p.visible = not on
+	_show()
+
+func _show() -> void:
 	for mi in meshes:
-		for nm in ["Veste", "Col", "Capuche", "Gants", "Cagoule", "Casque", "Masque"]:
-			if String(mi.name).begins_with(nm): mi.visible = not on
+		var nm := String(mi.name); mi.visible = nm.begins_with("Pantalon") or not _fp
+		if nm == "Sac" or nm == "Capuchesac": mi.visible = mi.visible and bag
+		if nm == "Capuche": mi.visible = mi.visible and not bag
 
 ## position des yeux (repère monde)
 func eye_position() -> Vector3:

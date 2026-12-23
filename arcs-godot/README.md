@@ -45,6 +45,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
 - Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
 - Menu → **Carnet de découvertes** : le compte par secteur. Les étoiles débloquent des **tenues** (Réglages → Tenue).
+- Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
 
@@ -74,6 +75,7 @@ Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour 
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
+- Autres skieurs : même corps et mêmes vêtements que le joueur, allégés en 3 niveaux par `tools/bake_foule.gd` puis `tools/make_foule.py` (écrit `data/foule.bin` et les passagers assis `tools/assis.json`, repris par `tools/make_station.py`).
 
 ## Pour le développement
 

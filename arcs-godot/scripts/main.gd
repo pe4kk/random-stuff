@@ -385,6 +385,7 @@ func _apply_options() -> void:
 	env.glow_enabled = q > 0
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
+	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); body.lens(clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1))
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	body.wear(w if args.has("tenue") or monde.total_stars().x >= int(Monde.WEAR[w][1]) else 0)
 

@@ -52,10 +52,9 @@ func _life() -> void:
 			sets[k].append([Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], _ground(q[0], q[1]) - 0.06, q[1])), [Color(0.50, 0.05, 0.05), Color(0.62, 0.32, 0.04), Color(0.04, 0.16, 0.36), Color(0.06, 0.28, 0.20)][i % 4]])
 		for k in sets: _many(e[1], sets[k], e[2])
 	for q in v["gens"]:
-		i += 1; var mi := Crowd.figure(i); var p := Vector3(q[0], _ground(q[0], q[1]) - 0.02, q[1]); var up := hf.normal(q[0], q[1], 1.5); var f := Vector3(sin(q[2]), 0, cos(q[2])); f = (f - up * f.dot(up)).normalized()
-		mi.transform = Transform3D(Basis(up.cross(f), up, f).scaled_local(Vector3.ONE * (0.70 if i % 6 == 0 else 0.97)), p); mi.visibility_range_end = 30.0
-		var far_: MeshInstance3D = mi.get_child(0); far_.visibility_range_begin = 30.0; far_.visibility_range_end = 380.0; add_child(mi)
-		for n in [mi, far_]: n.set_instance_shader_parameter("lean", [0.0, 0.12, -0.10][i % 3])
+		i += 1; var mi := Crowd.figure(i, 12.0, 40.0, 380.0); var p := Vector3(q[0], _ground(q[0], q[1]) - 0.02, q[1]); var up := hf.normal(q[0], q[1], 1.5); var f := Vector3(sin(q[2]), 0, cos(q[2])); f = (f - up * f.dot(up)).normalized()
+		mi.transform = Transform3D(Basis(up.cross(f), up, f).scaled_local(Vector3.ONE * (0.70 if i % 6 == 0 else 0.97)), p)
+		add_child(mi); Crowd.bend(mi, [0.0, 0.12, -0.10][i % 3])
 		solids.box(Transform3D(Basis(), p), Vector2.ZERO, Vector2(0.22, 0.22), -0.3, 1.7, "Pardon !")
 
 func _ground(x: float, z: float) -> float:

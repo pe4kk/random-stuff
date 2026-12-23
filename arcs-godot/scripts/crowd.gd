@@ -21,7 +21,6 @@ class Path:
 ## un skieur
 class One:
 	var n: MeshInstance3D
-	var far: MeshInstance3D
 	var size := 1.0
 	var lean := 0.0
 	var path := -1
@@ -75,41 +74,48 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 			var t := Path.new(); t.box = box.grow(36.0); t.pts = pts; t.cum = cum; t.len = cum[-1]; t.name = String(p["name"]); t.kind = _kind(p["diff"]); paths.append(t)
 			t.lim.resize(int(t.len / 4.0) + 3); t.lim.fill(Vector2.INF); t.narrow = t.lim.duplicate()
 	for i in COUNT:
-		var w := One.new(); w.size = 0.70 if i % 8 == 4 else 0.94 + 0.03 * (i * 7 % 5); w.n = figure(i); w.far = w.n.get_child(0); add_child(w.n); who.append(w)
+		var w := One.new(); w.size = 0.70 if i % 8 == 4 else 0.94 + 0.03 * (i * 7 % 5); w.n = figure(i); add_child(w.n); who.append(w)
 
-const NEAR := 42.0
+const NEAR := 16.0          # maillage fin, puis moyen, puis silhouette
+const MID := 60.0
 # tenues choisies pour aller ensemble (veste, pantalon, liseré, casque) ; le rouge vif est réservé au joueur
 const DRESS := ["c4531a 23262d e9e4d8 e9e4d8", "1f4a86 c9a24b e8b63a 1b1d22", "e0a11f 2c3a52 24272e e9e4d8", "17786b 1d2026 e98a3a 17786b", "7a2f63 d9d4c8 e8a9c0 2a2230", "2d7ea3 262a33 f0ede4 e0a11f",
 	"e6dfcd 3b5a45 c4531a 3b5a45", "49505a 14161a 7fd0c8 7fd0c8", "8fb23c 2b3138 1d2026 e9e4d8", "24304f 7d2e2a dfb34a dfb34a", "d8765a 4a4f5a f3e9da 24304f"]
 static var _models: Array = []
-## un skieur habillé : maillage détaillé de près, silhouette au loin (enfant du premier)
-static func figure(i: int) -> MeshInstance3D:
+## un skieur habillé : maillage fin de près, moyen, puis silhouette au loin (enfants du premier)
+static func figure(i: int, near := NEAR, mid := MID, far := 900.0) -> MeshInstance3D:
 	if _models.is_empty(): _models = load_models()
 	var col := Array(String(DRESS[(i * 5 + i / 11) % DRESS.size()]).split(" ")).map(func(h): return Color(h)); col[0].a = 1.0 if i % 4 == 1 or i % 7 == 3 else 0.0; col[1].a = 1.0 if i % 5 == 2 or i % 3 == 1 else 0.0
 	var out: MeshInstance3D = null
-	for k in 2:
+	for k in 3:
 		var mi := MeshInstance3D.new(); mi.mesh = _models[k]
 		for j in 4: mi.set_instance_shader_parameter(["jacket", "pants", "trim", "helmet"][j], col[j])
-		if k == 0: mi.visibility_range_end = NEAR; out = mi
-		else: mi.visibility_range_begin = NEAR; mi.visibility_range_end = 900.0; out.add_child(mi)
+		mi.visibility_range_begin = [0.0, near, mid][k]; mi.visibility_range_end = [near, mid, far][k]
+		if k == 0: out = mi
+		else: out.add_child(mi)
 	return out
+
+## penche un skieur, à tous ses niveaux de détail : -1 à droite, 1 à gauche
+static func bend(n: MeshInstance3D, k: float) -> void:
+	n.set_instance_shader_parameter("lean", k)
+	for c in n.get_children(): (c as MeshInstance3D).set_instance_shader_parameter("lean", k)
 
 static func model() -> Mesh:
 	if _models.is_empty(): _models = load_models()
-	return _models[0]
+	return _models[1]
 
 static func load_models() -> Array:
-	var f := FileAccess.open("res://data/foule.bin", FileAccess.READ); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/foule.gdshader"); var out := []
-	for m in f.get_32():
-		var n := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 12).to_float32_array(); a[Mesh.ARRAY_CUSTOM1] = f.get_buffer(n * 12).to_float32_array()
-		var c := f.get_buffer(n * 4); var cols := PackedColorArray(); cols.resize(n)
-		for i in n: cols[i] = Color8(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
-		a[Mesh.ARRAY_COLOR] = cols
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nr := PackedVector3Array(); nr.resize(n)
-		for i in range(0, n, 3): var q := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]).normalized(); nr[i] = q; nr[i + 1] = q; nr[i + 2] = q
-		a[Mesh.ARRAY_NORMAL] = nr
-		var am := ArrayMesh.new(); var k := Mesh.ARRAY_CUSTOM_RGB_FLOAT; am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (k << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (k << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	var f := FileAccess.open("res://data/foule.bin", FileAccess.READ); var out := []
+	for q in f.get_32():
+		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/foule.gdshader"); sm.set_shader_parameter("tissu", q < 2)
+		for nm in ["veste", "pantalon"]:
+			for k in ["relief", "matiere"]: sm.set_shader_parameter(k + "_" + nm, load("res://models/tenue_%s_%s.png" % [nm, k]))
+		var n := f.get_32(); var m := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
+		for c in 3: a[[Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2][c]] = f.get_buffer(n * 8)
+		a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array(); a[Mesh.ARRAY_CUSTOM3] = f.get_buffer(n * 4); a[Mesh.ARRAY_INDEX] = f.get_buffer(m * 4).to_int32_array()
+		var h := Mesh.ARRAY_CUSTOM_RGBA_HALF; var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (h << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (h << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (h << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))
 		am.surface_set_material(0, sm); am.custom_aabb = AABB(Vector3(-1.2, -0.4, -1.1), Vector3(2.4, 2.5, 2.4)); out.append(am)
 	return out
 
@@ -305,7 +311,7 @@ func _stand(w: One, up: Vector3, lean: float, lift: float) -> void:
 	# le virage est une vraie pose (genoux, buste, bras) ; ce qui dépasse, dans une chute, fait basculer tout le corps
 	var k := clampf(-lean * 1.35 / 0.55, -1.0, 1.0); var rest := -lean - k * 0.55 if absf(lean) > 0.42 else 0.0
 	if w.fall > 0.0: k = clampf(-w.lean0 / 0.55, -1.0, 1.0); rest = -lean - k * 0.55
-	if absf(k - w.lean) > 0.01: w.lean = k; w.n.set_instance_shader_parameter("lean", k); w.far.set_instance_shader_parameter("lean", k)
+	if absf(k - w.lean) > 0.01: w.lean = k; bend(w.n, k)
 	w.n.transform = Transform3D(Basis(up.cross(f), up, f) * Basis(Vector3.BACK, rest) * Basis.from_scale(Vector3.ONE * w.size), w.pos + up * lift)
 
 ## choc avec le joueur. Deux corps de même poids : chacun reçoit la moitié de l'élan, le long de la ligne qui les relie.
