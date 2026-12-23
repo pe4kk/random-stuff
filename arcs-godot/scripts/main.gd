@@ -16,6 +16,7 @@ var hud_speed: Label
 var hud_piste: Label
 var hud_msg: Label
 var tracks: Tracks
+var wake: Wake
 var spray: GPUParticles3D
 var plume: GPUParticles3D          # poudreuse : grande gerbe d'éclats
 var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrière
@@ -93,7 +94,7 @@ func _ready() -> void:
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
 	var tex := {
-		"core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
+		"glow_map": load("res://data/glow.png"), "core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
 		"groom": _groom_texture(), "mogul": core.bumps,
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
@@ -126,6 +127,7 @@ func _ready() -> void:
 	add_child(body)
 	tracks = Tracks.new(Mood.sun_dir(1))
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
+	wake = Wake.new(core, tex.sun_core); add_child(wake)
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
@@ -328,7 +330,7 @@ func _nature() -> void:
 		for n in ["Poudre", "Charge", "Cembro", "Meleze"]: real.append(kit[l + n])
 	_trees.append(real)
 	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Sapin0", "Loin0", "Loin1", "Loin2", "Loin0", "Tres0", "Tres1", "Tres2", "Tres0"].map(func(n): return kit[n + "_" + l]))
-	_tree_mat = tree_mat; _saplings = _trees[0].slice(4, 7)
+	_tree_mat = tree_mat; _saplings = _trees[0].slice(0, 3)      # niveau 60-130 m : l'ancien indice donnait le modèle des lointains à 2 m de l'œil
 	forest.build(tree_mat, _trees[0])
 	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
 	add_child(rocks)
@@ -351,7 +353,7 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material], tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
-	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(4, 7))
+	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(0, 3))
 	var q := int(menu.opts.quality)
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 2 else Viewport.SCALING_3D_MODE_BILINEAR
@@ -886,6 +888,7 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0)
 	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
+	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
 	_thick = lerpf(_thick, lerpf(0.4, 1.0, smoothstep(0.1, 0.6, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
 	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
@@ -910,7 +913,10 @@ func _update_snow_fx() -> void:
 			pts.append(w)
 		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep)
 	else:
-		tracks.reset()
+		tracks.reset(); wake.cut()
+	var bank := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0); var throw := -signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
+	if on: wake.trace(v_pos - b.basis.z.normalized() * 0.5, b.basis.x, skier.deep, bank, throw)
+	wake.push(v_pos + b.basis.z.normalized() * 0.1, b.basis.z.normalized(), skier.deep if on and skier.doll == null else 0.0, sp, bank, throw, clampf(get_process_delta_time(), 0.004, 0.05))
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
 	inten += skier.brake * minf(1.0, sp / 7.0) * 0.6
 	if skier.crash_t > 0.0 and sp > 2.0: inten = 1.0
@@ -984,9 +990,9 @@ func _build_ui() -> void:
 	hud_msg = _label(46, Color.WHITE, font_bold); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var mb := StyleBoxFlat.new(); mb.bg_color = Color(GameMenu.INK, 0.66); mb.set_corner_radius_all(8); mb.content_margin_left = 26; mb.content_margin_right = 26; mb.content_margin_top = 4; mb.content_margin_bottom = 6; hud_msg.add_theme_stylebox_override("normal", mb); _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 150))
 	# slalom
-	hud_panel = _panel(Color(GameMenu.INK, 0.72), 26, 4); hud_panel.custom_minimum_size = Vector2(330, 0); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-36, 28)); hud_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hud_panel = _panel(Color(GameMenu.INK, 0.72), 20, 14); hud_panel.custom_minimum_size = Vector2(330, 0); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-36, 28)); hud_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var hv := VBoxContainer.new(); hv.add_theme_constant_override("separation", 0); hud_panel.add_child(hv)
-	hud_title = _label(30, Color.WHITE, font_bold); hud_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hv.add_child(hud_title)
+	hud_title = _label(30, Color.WHITE, font_bold); hud_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_title.size_flags_horizontal = Control.SIZE_SHRINK_END; hv.add_child(hud_title)
 	var tb := StyleBoxFlat.new(); tb.set_corner_radius_all(4); tb.content_margin_left = 12; tb.content_margin_right = 12; hud_title.add_theme_stylebox_override("normal", tb)
 	hud_time = _label(84, Color.WHITE, font_bold); hud_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hv.add_child(hud_time)
 	hud_bar = ProgressBar.new(); hud_bar.show_percentage = false; hud_bar.max_value = 1.0; hud_bar.step = 0.002; hud_bar.custom_minimum_size = Vector2(0, 7); hv.add_child(hud_bar)
@@ -1047,7 +1053,7 @@ func _start_slalom() -> void:
 	station.props.reset()
 	slalom.begin(); _hint_t = 0.0; chrono.visible = false; crowd.quiet = true
 	skier.place(slalom.start_pos.x, slalom.start_pos.z, slalom.start_yaw)
-	_snap_view(); tracks.reset(); _msg_t = 0.0; hud_msg.text = ""
+	_snap_view(); tracks.reset(); wake.cut(); _msg_t = 0.0; hud_msg.text = ""
 
 ## téléportation : corps et caméra replacés d'un coup
 func _snap_view() -> void:
@@ -1107,7 +1113,7 @@ func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
 	skier.place(p.x, p.z, yaw)
 	if slalom.state == "off": skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
-	_snap_view(); tracks.reset()
+	_snap_view(); tracks.reset(); wake.cut()
 	_style = {"last": "", "n": 0}
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
 	chrono.reset(); chrono.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
@@ -1183,7 +1189,7 @@ func _replace_here(margin := 60.0) -> void:
 			if c.distance_to(q) < bd and core.inside(c.x, c.y, margin) and a.distance_to(b) > 0.1:
 				bd = c.distance_to(q); at = c
 				dir = (b - a).normalized() * (1.0 if core.height(a.x, a.y) >= core.height(b.x, b.y) else -1.0)
-	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset()
+	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset(); wake.cut()
 	if not run.is_empty(): run.last = skier.pos
 
 ## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible

@@ -21,14 +21,22 @@ void fragment() {
 	float white = step(0.5, min(c.r, min(c.g, c.b)));
 	c *= mix(v_tint, vec3(1.0), white);
 	c *= mix(vec3(1.0), vec3(0.62, 0.69, 0.82), max(cliff, snow_on_top) * (1.0 - white));      // schiste froid : le soleil le réchauffe assez
+	float vire = 0.0;
 	float rk = max(cliff, snow_on_top) * (1.0 - white);
 	if (rk > 0.0) {      // schiste : bancs inclinés, clairs et sombres, et à l'ombre un gris moins bleu
-		float b = (v_w.y + v_w.x * 0.22 - v_w.z * 0.13) / 0.62, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
-		c *= mix(1.0, 0.74 + 0.52 * q - 0.16 * (1.0 - smoothstep(0.06, 0.06 + max(0.05, fw), fract(b))), rk * (1.0 - smoothstep(0.35, 1.1, fw)));
+		// épaisseurs inégales, décalées d'un pan à l'autre et interrompues : à pas régulier, on lisait du bardage
+		float y = v_w.y + v_w.x * 0.22 - v_w.z * 0.13 + v_id * cliff * 5.0 + (air_noise(v_w.xz / 6.0) - 0.5) * 1.3; y += 1.1 * sin(y * 0.8);
+		float b = y / 1.25, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), run = smoothstep(0.42, 0.50, air_noise(vec2(floor(b) * 7.3, dot(v_w.xz, vec2(0.7)) / 3.5))), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
+		c *= mix(1.0, 0.84 + 0.34 * q - 0.30 * run * (1.0 - smoothstep(0.05, 0.05 + max(0.04, fw), fract(b))), rk * (1.0 - smoothstep(0.35, 1.1, fw)));
 		c *= mix(vec3(1.0), vec3(1.42, 1.12, 0.80), sh * rk);
+		vire = cliff * step(0.72, q) * run * (1.0 - smoothstep(0.24, 0.24 + max(0.03, fw), fract(b))) * (1.0 - smoothstep(0.5, 1.2, fw)) * smoothstep(0.30, 0.42, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);      // neige retenue sur les vires
 	}
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
-	float s = snow_on_top * smoothstep(0.60, 0.66, up);
+	float s = max(snow_on_top * smoothstep(0.60, 0.66, up), vire);
+	if (cliff > 0.5) {
+		vec3 t = abs(fract(vec3(dot(v_w.xz, vec2(0.23, 0.11)), dot(v_w.xz, vec2(-0.13, 0.29)), dot(v_w.xz, vec2(0.31, -0.24)))) - 0.5);      // découpe à arêtes droites
+		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.20, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
+	}      // pans les moins raides : la neige les mange, plus de triangle nu posé sur la pente
 	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91), s);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;

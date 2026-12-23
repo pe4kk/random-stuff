@@ -5,7 +5,7 @@ const NAMES := ["Grand bleu", "Heure dorée", "Crépuscule", "Mer de nuages"]
 const M := [
 	{"az": 230.0, "el": 28.0, "sun": Color(1.0, 0.96, 0.89), "power": 3.5, "amb": Color(0.48, 0.68, 1.0), "amb_e": 0.86, "expo": 0.71,
 	"zenith": Color(0.10, 0.31, 0.68), "middle": Color(0.36, 0.62, 0.88), "streak": Color(1.28, 1.30, 1.34), "streaks": 0.42,
-	"haze": Color(0.53, 0.68, 0.90), "dens": 0.000085, "far": Color(0.76, 0.85, 0.97), "halo": 0.24, "glow": Color(1.0, 0.98, 0.94),
+	"haze": Color(0.53, 0.68, 0.90), "dens": 0.000085, "far": Color(0.76, 0.85, 0.97), "halo": 0.24, "glow": Color(0.90, 0.95, 1.0),
 	"cloud": Color(0.97, 0.97, 0.98), "cloud_low": Color(0.58, 0.71, 0.92), "snow_sun": Color(0.90, 0.93, 0.965), "snow_cool": Color(0.77, 0.875, 1.0),
 	"lo": Color(0.02, 0.03, 0.06), "hi": Color(1.0, 0.995, 0.975), "sat": 1.12},
 	{"az": 250.0, "el": 18.0, "sun": Color(1.0, 0.86, 0.68), "power": 3.6, "amb": Color(0.42, 0.62, 1.0), "amb_e": 0.80, "expo": 0.76,
@@ -13,7 +13,7 @@ const M := [
 	"haze": Color(0.44, 0.55, 0.82), "dens": 0.00011, "far": Color(0.93, 0.76, 0.72), "halo": 0.75, "glow": Color(1.0, 0.77, 0.60),
 	"cloud": Color(1.0, 0.93, 0.88), "cloud_low": Color(0.55, 0.62, 0.86), "snow_sun": Color(0.955, 0.95, 0.94), "snow_cool": Color(0.86, 0.90, 0.965),
 	"lo": Color(0.025, 0.025, 0.065), "hi": Color(1.0, 0.985, 0.95), "sat": 1.12},
-	{"az": 262.0, "el": 8.0, "sun": Color(1.0, 0.77, 0.66), "power": 5.0, "amb": Color(0.44, 0.58, 0.95), "amb_e": 1.1, "expo": 0.70,
+	{"az": 262.0, "el": 8.0, "sun": Color(1.0, 0.71, 0.55), "power": 4.3, "amb": Color(0.44, 0.58, 0.95), "amb_e": 1.1, "expo": 0.70,
 	"zenith": Color(0.10, 0.16, 0.44), "middle": Color(0.42, 0.40, 0.70), "streak": Color(1.0, 0.56, 0.46), "streaks": 0.9,
 	"haze": Color(0.44, 0.42, 0.72), "dens": 0.00012, "far": Color(0.90, 0.60, 0.62), "halo": 0.85, "glow": Color(1.0, 0.62, 0.42),
 	"cloud": Color(1.0, 0.78, 0.74), "cloud_low": Color(0.50, 0.47, 0.76), "snow_sun": Color(0.92, 0.935, 0.95), "snow_cool": Color(0.82, 0.89, 0.96),

@@ -15,6 +15,7 @@ uniform sampler2D far_h : filter_linear, repeat_disable;    // 2048², ±40960 m
 uniform float core_half = 2048.0;
 uniform float mid_half = 8192.0;
 uniform float far_half = 40960.0;
+uniform sampler2D glow_map : filter_linear, repeat_disable;
 uniform sampler2D core_mask : filter_linear_mipmap, repeat_disable;   // R piste, G forêt, B Mont-Blanc, A bâtiments
 uniform sampler2D mogul : filter_linear, repeat_disable;              // bosses à 1 m : R hauteur / 1,2 m, A zone
 uniform sampler2D mid_forest : filter_linear_mipmap, repeat_disable;
@@ -209,6 +210,10 @@ void fragment() {
 	FOG = air(p, CAMERA_POSITION_WORLD);
 	// crépuscule : les plus hauts sommets restent embrasés quand la vallée est déjà bleue
 	if (g_mood.z > 0.5 && !in_core) EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
+	// crépuscule : la lueur des fenêtres se pose sur la neige autour des immeubles (tools/bake_glow.py)
+	if (g_mood.z > 0.5 && in_core && dist < 1800.0) {
+		EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, (p.xz + core_half) / (2.0 * core_half)).r * (1.0 - 0.75 * v_sunlit);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	v_spark = 0.0;
 	// scintillement discret au soleil, de près

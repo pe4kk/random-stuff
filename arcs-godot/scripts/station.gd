@@ -147,10 +147,13 @@ func _lift(l: Dictionary) -> void:
 	down.reverse(); path.append_array(PackedVector3Array(down)); path.append(path[0])
 	var cum := PackedFloat32Array(); cum.resize(path.size())
 	for i in range(1, path.size()): cum[i] = cum[i - 1] + path[i].distance_to(path[i - 1])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = path
-	var cm := ArrayMesh.new(); cm.add_surface_from_arrays(Mesh.PRIMITIVE_LINE_STRIP, arr)
+	var rb := PackedVector3Array(); var rt := PackedVector3Array(); var ru := PackedVector2Array()      # ruban tourné vers l'œil, jamais plus fin qu'un pixel (shaders/cable.gdshader)
+	for i in path.size():
+		var tg := (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized(); rb.append(path[i]); rb.append(path[i]); rt.append(tg); rt.append(tg); ru.append(Vector2(-1, 0)); ru.append(Vector2(1, 0))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = rb; arr[Mesh.ARRAY_NORMAL] = rt; arr[Mesh.ARRAY_TEX_UV] = ru
+	var cm := ArrayMesh.new(); cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arr)
 	var ci := MeshInstance3D.new(); ci.mesh = cm
-	var cmat := StandardMaterial3D.new(); cmat.albedo_color = Color(0.06, 0.07, 0.08); cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var cmat := ShaderMaterial.new(); cmat.shader = load("res://shaders/cable.gdshader")
 	ci.material_override = cmat; ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ci.visibility_range_end = 1800.0; root.add_child(ci)
 	# gares
 	var tint := Color.from_hsv(fmod(absf(String(l["name"]).hash()) * 0.000137, 1.0) * 0.12 + 0.54, 0.55, 0.30)

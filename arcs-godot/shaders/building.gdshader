@@ -26,6 +26,8 @@ void fragment() {
 	vec3 avg = mix(c, vec3(0.10, 0.13, 0.17), 0.30 * ok);
 	vec3 lit = vec3(1.0, 0.55, 0.20);
 	float on = step(mix(0.93, 0.62, g_mood.z), h); glass = mix(glass, lit * 0.5, on);
+	float hb2 = hash12(id * 1.7 + v_b.x * 31.0); lit = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2);      // lampes chaudes ou claires, fortes ou tamisées
+	lit *= 1.0 - 0.55 * step(f.y, 0.30 + 0.5 * fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1));      // rideaux, meubles
 	EMISSION = lit * on * win * fade * (0.12 + 0.9 * g_mood.z);
 	fr *= step(0.13, hb);
 	vec3 wood = vec3(0.24, 0.125, 0.065) * (0.85 + 0.15 * step(0.5, fract(UV.x * 5.0)));
