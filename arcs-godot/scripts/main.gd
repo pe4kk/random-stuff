@@ -45,6 +45,7 @@ var _show := 0.0                 # 0..1 : une figure est en cours (caméra, rale
 var _style := {"last": "", "n": 0}
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
 var chrono: Chrono
+var glades: Array = []
 var hud_title: Label
 var hud_bar: ProgressBar
 var _whoosh_t := 0.0
@@ -114,7 +115,11 @@ func _ready() -> void:
 	_find_spawn(); _closures()
 	var tops := [Vector2(spawn.x, spawn.z)]
 	for l in lifts: var q: Array = _start_near(l.top, str(l.name)); tops.append(Vector2(q[0].x, q[0].z))
-	chrono = Chrono.new(features, core, mask, station, font_bold, tops); add_child(chrono); chrono.save = not args.has("sim")
+	glades = []
+	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json")):      # couloirs en forêt (tools/make_glades.py)
+		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
+		glades.append(gl)
+	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades); add_child(chrono); chrono.save = not args.has("sim")
 	home_spot = [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc", "départ Belvédère"]
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
@@ -377,7 +382,7 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
-		if Input.is_action_just_pressed("replace") and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
+		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
 		if Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
 			elif menu.page == "options": _menu("back")
@@ -866,15 +871,17 @@ func _make_cloud() -> GPUParticles3D:
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
 var _clear := 1.0
+var _thick := 1.0
 func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var sp := skier.speed(); var e := skier.deep * smoothstep(5.0, 15.0, sp) if on else 0.0
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05
 	if e <= 0.05: return
-	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.35 + 0.65 * turn), 0.1, 1.0)
+	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0)
 	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
+	_thick = lerpf(_thick, lerpf(0.4, 1.0, smoothstep(0.1, 0.6, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
-	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * 0.7 + Vector3(0, 0.25, 0))
+	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
 	var side := -ob.x * out * (0.5 + 1.1 * turn)
 	var pm := plume.process_material as ParticleProcessMaterial
 	pm.direction = (side + Vector3(0, 0.95, 0) + skier.vel * 0.035).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
@@ -982,12 +989,11 @@ func _build_ui() -> void:
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
 	# rappel des commandes, seulement au début
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
-	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
+	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    R recommencer    T revenir sur la piste    M plan    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
 	var maptex: Texture2D = load("res://data/map.png")
-	var glades = JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json"))      # couloirs en forêt (tools/make_glades.py)
 	for i in glades.size():
-		var l := PackedVector2Array(); for q in glades[i].pts: l.append(Vector2(q[0], q[1]))
+		var l: PackedVector2Array = glades[i]
 		var dir := l[1] - l[0]; lifts.append({"name": "Forêt %d" % (i + 1), "top": l[0], "bottom": l[-1], "line": l, "yaw": atan2(dir.x, dir.y)})
 	mini_map = MapView.new(maptex, lifts, true)
 	mini_map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mini_map.offset_left = 36; mini_map.offset_right = 276; mini_map.offset_top = -276; mini_map.offset_bottom = -36
@@ -997,6 +1003,9 @@ func _build_ui() -> void:
 	map_view.font = font
 	map_view.set_anchors_preset(Control.PRESET_FULL_RECT); map_view.visible = false
 	map_view.teleport.connect(_spawn_at_lift); map_view.teleport_at.connect(_spawn_at); map_view.info = _map_info
+	for l in chrono.lines:
+		if not l.has("glade"): map_view.races.append({"at": l.a[0], "col": DIFF.get(l.diff, ["", Color.GRAY])[1], "line": l})
+	map_view.chrono = chrono; map_view.race.connect(_start_race)
 	map_view.closed.connect(func(): _toggle_map(false))
 	ui.add_child(map_view)
 	menu = GameMenu.new(font, font_bold); menu.action.connect(_menu); ui.add_child(menu)
@@ -1024,7 +1033,7 @@ func _menu(id: String) -> void:
 		"options": menu.open("options")
 		"back": menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
-		"home": slalom.stop(); _restart(); menu.open("home", {"best": slalom.best.get("time", 0.0)})
+		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
 
 func _start_slalom() -> void:
@@ -1071,11 +1080,21 @@ func _message(t: String, dur: float) -> void:
 	hud_msg.text = t
 	_msg_t = dur
 
-func _restart() -> void:
+func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	_hint_t = 8.0 if _first_run else 0.0; _first_run = false
+	if not quiet and not chrono.retry.is_empty(): _start_race(chrono.retry); return      # R juste après une arrivée : on refait la même piste
+	_hint_t = 12.0 if _first_run and not quiet else 0.0
+	if quiet: _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
+	_first_run = false
 	_depart(home_spot[0], home_spot[1])
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
+
+## départ juste au-dessus de la ligne d'une piste chronométrée
+func _start_race(l: Dictionary) -> void:
+	var k: int = maxi(0, l.s0 - 4); var d: Vector2 = l.p[k + 1] - l.p[k]; slalom.stop(); run = {"on": false}
+	if map_view.visible: _toggle_map(false)
+	home_spot = [Vector3(l.p[k].x, 0, l.p[k].y), atan2(d.x, d.y), "Piste " + l.name, "départ " + l.name]
+	_depart(home_spot[0], home_spot[1]); _message("Départ " + l.name + "\n" + chrono.goals(l), 4.0)
 
 func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
@@ -1145,7 +1164,7 @@ func _way_down(c: Vector2) -> Array:
 	return [best, bs]
 
 ## T : remis debout sur la piste la plus proche, sans perdre sa descente
-func _replace_here() -> void:
+func _replace_here(margin := 60.0) -> void:
 	var q := Vector2(skier.pos.x, skier.pos.z)
 	var bd := 1e9; var at := q; var dir := Vector2(sin(skier.yaw), cos(skier.yaw))
 	for p in features["pistes"]:
@@ -1154,7 +1173,7 @@ func _replace_here() -> void:
 		for k in pts.size() - 1:
 			var a := Vector2(pts[k][0], pts[k][1]); var b := Vector2(pts[k + 1][0], pts[k + 1][1])
 			var c := Geometry2D.get_closest_point_to_segment(q, a, b)
-			if c.distance_to(q) < bd and core.inside(c.x, c.y, 60.0) and a.distance_to(b) > 0.1:
+			if c.distance_to(q) < bd and core.inside(c.x, c.y, margin) and a.distance_to(b) > 0.1:
 				bd = c.distance_to(q); at = c
 				dir = (b - a).normalized() * (1.0 if core.height(a.x, a.y) >= core.height(b.x, b.y) else -1.0)
 	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset()
@@ -1191,8 +1210,9 @@ func _edge(dt: float) -> void:
 	else: _edge_t = maxf(0.0, _edge_t - dt * 2.0)
 	var out := skier.vel.x * signf(p.x) if absf(p.x) > absf(p.z) else skier.vel.z * signf(p.z)
 	if _edge_t > 0.25 or (m > end - 90.0 and out > 4.0 and m + out * 4.0 > end): _message("Fin du domaine", 0.6)
-	if _edge_t > 1.8: _edge_t = 0.0; _restart(); _message("Fin du domaine : retour au départ", 3.0)
+	if _edge_t > 1.8: _edge_t = 0.0; _replace_here(150.0); _message("Fin du domaine : te revoilà sur la piste   (M : plan)", 3.5)
 
+var _slow_t := 0.0
 func _track_run(dt: float) -> void:
 	if run.is_empty() or slalom.state != "off": return
 	run.time += dt; run.vmax = maxf(run.vmax, skier.speed() * 3.6)
@@ -1200,6 +1220,8 @@ func _track_run(dt: float) -> void:
 	if stepd < 10.0: run.dist += stepd
 	run.last = skier.pos
 	chrono.step(dt, skier, run)
+	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 else 0.0
+	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
 	chrono.sounds.clear()
 
@@ -1291,7 +1313,7 @@ func _update_hud(dt: float) -> void:
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
-	hud_msg.visible = hud_msg.text != ""; hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
+	hud_msg.visible = hud_msg.text != "" and not hide; hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	var at := Vector2(skier.pos.x, skier.pos.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
 	if at.distance_squared_to(mini_map.center) > 0.5 or absf(angle_difference(skier.yaw, mini_map.player_yaw)) > 0.02:
 		mini_map.center = at; mini_map.player = skier.pos; mini_map.player_yaw = skier.yaw; mini_map.queue_redraw()

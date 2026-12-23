@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, unshaded;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
+uniform float thick = 1.0;                 // plus léger quand on file droit : il ne cache pas le skieur
 uniform float clear_sky = 1.0;             // 0 : à l'ombre des arbres
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
 uniform vec3 sun_col : source_color = vec3(1.0);
@@ -26,5 +27,5 @@ void fragment() {
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0); float gap = -q.z / q.w - v_z;
 	float up = clamp(0.55 + 0.5 * dot(vec2(p.x, -p.y), v_sun) + (n - 0.5) * 0.7, 0.0, 1.0);
 	ALBEDO = mix(mix(vec3(0.42, 0.52, 0.82), vec3(1.02, 0.93, 0.98), v_lit), mix(vec3(0.62, 0.72, 1.0), vec3(1.95, 1.66, 1.42) * mix(vec3(1.0), sun_col, 0.25), v_lit), up);
-	ALPHA = a * v_a * smoothstep(0.0, 0.5, gap) * smoothstep(1.2, 3.0, v_z);
+	ALPHA = thick * a * v_a * smoothstep(0.0, 0.5, gap) * smoothstep(1.2, 3.0, v_z);
 }
