@@ -41,7 +41,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 
 ## Hors-piste
 
-72 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`).
+72 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et 28 petits tremplins et 28 séries d'ondulations sur les pistes qui n'en avaient pas.
 Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu Échap montre tes médailles et tes exploits.
 
 ## Chrono
@@ -49,7 +49,7 @@ Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu �
 Chaque piste a une ligne verte peinte en haut et un damier en bas. Le chrono part et s'arrête tout seul ; le panneau en haut à
 droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
 Les 16 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
-record (ou course d'exemple), R juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
+record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py` ; défauts à ne pas revoir : `tests/defauts.gd`.
 
 ## Données et licences

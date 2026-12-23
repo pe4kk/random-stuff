@@ -4,7 +4,7 @@ extends SceneTree
 func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); var s: Skier = m.skier
-	var kicks: Array = m._kicks if not m.args.has("nature") else JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
+	var kicks: Array = m._kicks if not m.args.has("nature") else JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")).filter(func(k): return k.lieu != "vagues")
 	for c in [[40, 0.0, false], [60, 0.0, false], [80, 0.0, false], [60, 0.5, false], [60, 1.0, false], [70, 0.5, true], [70, 1.0, true]]:
 		var n := 0; var falls := 0; var why := {}; var d := []
 		for k in kicks:

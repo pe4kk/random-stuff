@@ -9,6 +9,10 @@ d = sys.argv[-1]; N = 2048; P = lambda n: os.path.join(d, n); rng = np.random.de
 h = np.fromfile(P("core_low.f32"), np.float32).reshape(N, N).astype(float)
 def stamp(k, a, sign):
     """élan de 12 m qui se redresse, lèvre franche, le tout taillé en biais pour ne pas ressembler à un tremplin construit"""
+    if k["lieu"] == "vagues":                                      # trois ondulations douces en travers de la piste
+        j0, i0 = int((k["z"] + 2048) / 2), int((k["x"] + 2048) / 2); J, I = np.mgrid[max(0, j0 - 34):min(N, j0 + 35), max(0, i0 - 34):min(N, i0 + 35)]
+        dx, dz = (I + .5) * 2 - 2048 - k["x"], (J + .5) * 2 - 2048 - k["z"]; f = (math.sin(k["yaw"]), math.cos(k["yaw"])); u = dx * f[0] + dz * f[1]; v = -dx * f[1] + dz * f[0]
+        a[J, I] += sign * k["h"] * .5 * (1 - np.cos((u + 27) / 18 * 2 * np.pi)) * (np.abs(u) < 27) * np.clip((k["l"] - np.abs(v)) / 3.5, 0, 1); return
     j0, i0 = int((k["z"] + 2048) / 2), int((k["x"] + 2048) / 2); J, I = np.mgrid[max(0, j0 - 11):min(N, j0 + 12), max(0, i0 - 11):min(N, i0 + 12)]
     dx, dz = (I + .5) * 2 - 2048 - k["x"], (J + .5) * 2 - 2048 - k["z"]; f = (math.sin(k["yaw"]), math.cos(k["yaw"])); u = dx * f[0] + dz * f[1]; v = -dx * f[1] + dz * f[0]; u = u + v * k["biais"]
     prof = np.where(u < 0, np.clip((u + 12) / 12, 0, 1) ** 1.5, np.clip(1 - u / 2.4, 0, 1)); a[J, I] += sign * k["h"] * prof * np.clip((k["l"] + 1.8 - np.abs(v)) / 2.2, 0, 1)
@@ -45,5 +49,24 @@ while len(keep) < nf + 45 and tries < 60000:                       # sur les pen
     f = -np.array([at(sx, p), at(sz, p)]); f /= np.hypot(*f)
     if any(np.hypot(k["x"] - p[0], k["z"] - p[1]) < 95 for k in keep) or not fit(p, f, 5.0, .2, .62): continue
     put(p, f, rng.uniform(2.8, 4.6), rng.uniform(1.2, 1.9), "pente")
+# pistes sans tremplin : un petit saut sur le côté ou des ondulations, tous les 200 m environ
+KICK = np.array([[k["x"], k["z"]] for k in json.load(open(P("kickers.json")))]); on = distance_transform_edt(m[..., 0] > .8) * 2.0; no = nv = 0
+for name in ("Route des Espagnols", "Gollet", "Combettes", "Bois de Saule", "Clapet", "Vers Arc 1800", "Lutins", "Violettes", "Arolles", "Les Granges", "Secret", "Muguet", "Clocheret", "Stade Vezaille", "Froide Fontaine", "Col des Frettes"):
+    for p in F["pistes"]:
+        if p["area"] or p["name"] != name: continue
+        q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
+        if len(q) < 2: continue
+        if at(h, q[0]) < at(h, q[-1]): q = q[::-1]
+        L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); s = 80.0
+        while s < L[-1] - 70:
+            a, b, c, e = (np.array([np.interp(s + o, L, q[:, k]) for k in (0, 1)]) for o in (-27, 0, 14, 27)); f = (c - b) / max(1e-6, np.hypot(*(c - b))); w = np.array([-f[1], f[0]]); done = False
+            far = np.hypot(*(KICK - b).T).min() > 55 and all(np.hypot(k["x"] - b[0], k["z"] - b[1]) > 55 for k in keep)
+            if far and not any(at(mog, x) for x in (a, b, c, e)):
+                side = 1 if (no + nv) % 2 else -1; g_ = b + w * side * min(8.0, max(3.6, at(on, b) - 4.6)); line = [g_ + f * u for u in range(-14, 26, 3)]; z = np.array([at(h, x) for x in line]); sl = -np.diff(z) / 3
+                if (no <= nv or abs(np.dot(a - b, w)) > 2.2) and all(at(on, x) > 3.5 for x in line[2:9]) and .06 < sl[:5].mean() < .42 and .06 < sl[5:].mean() < .42 and min(kl.query(line)[0]) > 7 and kt.query(line)[0].min() > 4:
+                    put(g_, f, 2.2, rng.uniform(.95, 1.25), "piste"); keep[-1]["biais"] = 0.0; no += 1; done = True
+                elif max(abs(np.dot(a - b, w)), abs(np.dot(e - b, w))) < 2.5 and at(on, b) > 6 and (at(h, a) - at(h, e)) / 54 > .05 and min(kl.query([a, b, e])[0]) > 7:
+                    put(b, (e - a) / np.hypot(*(e - a)), min(14.0, at(on, b) - 1), .42, "vagues"); nv += 1; done = True
+            s += 190 * rng.uniform(.85, 1.2) if done else 9
 for k in keep: stamp(k, h, 1)
-h.astype(np.float32).tofile(P("core_low.f32")); json.dump(keep, open(P("sauts.json"), "w")); print(nf, "sauts en forêt,", len(keep) - nf, "sur les pentes")
+h.astype(np.float32).tofile(P("core_low.f32")); json.dump(keep, open(P("sauts.json"), "w")); print(nf, "sauts en forêt,", len(keep) - nf - no - nv, "sur les pentes,", no, "petits tremplins et", nv, "séries de vagues sur les pistes")

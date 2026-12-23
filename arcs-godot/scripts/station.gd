@@ -501,25 +501,28 @@ func _marks(pistes: Array) -> void:
 			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.11), col)
 			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.17, face, 0.0036, 130.0, Color.WHITE)
 	# tremplins : deux fanions à la lèvre, deux au début de l'élan
-	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
+	var jumps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
+	var built: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")) + jumps.filter(func(k): return k.lieu == "piste")
+	for k in built:
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
-		for e in [[-0.3, 4.9], [-0.3, -4.9], [-13.0, 4.9], [-13.0, -4.9]]:
-			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1]
+		for e in [[-0.3, 1.0], [-0.3, -1.0], [-13.0, 1.0], [-13.0, -1.0]]:
+			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1] * (float(k.get("l", 4.2)) + 0.7)
 			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
 	# sauts naturels hors-piste (tools/make_jumps.py) : juste deux petits fanions orange à la lèvre, rien de peint
-	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+	for k in jumps:
+		if k.lieu == "piste" or k.lieu == "vagues": continue
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
 		for side in [-1.0, 1.0]:
 			var q: Vector2 = Vector2(k.x, k.z) - f * 0.6 + w * side * (float(k.l) + 0.5)
 			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if side < 0.0 else 0.0)).scaled(Vector3.ONE * 1.25), Vector3(q.x, _ground(q.x, q.y), q.y)), Color(1.0, 0.42, 0.06))
-	_paint()
+	_paint(built)
 	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)
 
 ## peinture sur la neige : trois chevrons bleus sur l'élan des tremplins, bande orange sur la lèvre
-func _paint() -> void:
+func _paint(built: Array) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")):
-		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z)
+	for k in built:
+		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z); var hw := float(k.get("l", 3.4)) + 0.4
 		var strip := func(a: Vector2, b: Vector2, th: float, col: Color, rise := 0.0) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
 			for i in 14:
 				var v := []
@@ -527,7 +530,7 @@ func _paint() -> void:
 					var c: Vector2 = a.lerp(b, e[0] / 14.0); var q: Vector2 = o + w * c.x + f * (c.y + e[1])
 					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.09 + (rise if e[1] > 0.0 else 0.0), q.y))
 				_quad(st, v, Vector3.UP, [], col)
-		strip.call(Vector2(-3.8, -1.3), Vector2(3.8, -1.3), 0.95, Color(1.0, 0.30, 0.01), 0.14)      # inclinée vers l'arrivant : elle se voit de loin
+		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.95, Color(1.0, 0.30, 0.01), 0.14)      # inclinée vers l'arrivant : elle se voit de loin
 		for s in [-3.4, -6.6, -9.8]:
 			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.46, Color(0.16, 0.33, 0.66)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.46, Color(0.16, 0.33, 0.66))
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)

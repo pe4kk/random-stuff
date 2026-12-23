@@ -130,6 +130,8 @@ func _ready() -> void:
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
 	_kicks = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json"))
+	for k in _kicks + JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+		if k.get("lieu", "") != "vagues": lips.append(Vector2(k.x, k.z))
 	spray = _make_spray()
 	add_child(spray)
 	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
@@ -382,7 +384,7 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
-		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
+		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
 		if Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
 			elif menu.page == "options": _menu("back")
@@ -1084,10 +1086,10 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	if not quiet and not chrono.retry.is_empty(): _start_race(chrono.retry); return      # R juste après une arrivée : on refait la même piste
-	_hint_t = 12.0 if _first_run and not quiet else 0.0
+	if not quiet and not chrono.live.is_empty(): _start_race(chrono.live[-1].line); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
+	if not quiet and not chrono.retry.is_empty(): _start_race(chrono.retry); return
+	_hint_t = 0.0
 	if quiet: _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
-	_first_run = false
 	_depart(home_spot[0], home_spot[1])
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
 
@@ -1264,6 +1266,7 @@ func _feats() -> String:
 	if feats.near > 0: e.append("%d sapins frôlés à la suite" % feats.near)
 	return t + ("\n" + "\n".join(e) if e.size() else "")
 
+var lips := PackedVector2Array()          # lèvres des tremplins et des sauts naturels
 func _jumped(j: Dictionary) -> void:
 	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
@@ -1274,6 +1277,7 @@ func _jumped(j: Dictionary) -> void:
 		return
 	var pts: int = k.pts + roundi(j.d) * 5
 	if j.clean: pts = roundi(pts * 1.25)
+	for q in lips: if q.distance_squared_to(Vector2(skier.takeoff.x, skier.takeoff.z)) < 64.0: pts *= 2; break      # lancé d'un tremplin : le vrai spot paie double
 	_style.n = _style.n + 1 if _style.last == k.name else 0; _style.last = k.name
 	pts = roundi(pts / (1.0 + 0.5 * _style.n) / 10.0) * 10                   # toujours la même figure rapporte de moins en moins
 	feats.style += pts
@@ -1344,6 +1348,7 @@ func _update_hud(dt: float) -> void:
 		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)) + "\n" + slalom.goals(); _msg_t = 0.05
 		elif slalom.time < 0.8: hud_msg.text = "Partez !"; _msg_t = 0.05
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
+	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _hint_t = 12.0      # première fois sur les skis, d'où qu'on parte
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
 	if hud_fps.visible: hud_fps.text = "%d images/s" % Engine.get_frames_per_second()
 	if _msg_t > 0.0:

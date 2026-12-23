@@ -2,7 +2,7 @@ extends SceneTree
 # defauts.gd : défauts déjà corrigés, à ne pas voir revenir (tape sur ↓ en l'air, creux, bord du domaine, schuss, aide au départ)
 func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
-	var s: Skier = m.skier; m._menu("free"); print("DEFAUT aide visible au premier départ : ", m._hint_t > 5.0); m.set_process(false); m.menu.close()
+	var s: Skier = m.skier; m._menu("free"); await process_frame; await process_frame; print("DEFAUT aide visible au premier départ : ", m._hint_t > 5.0); m.set_process(false); m.menu.close()
 	const Z := {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}
 	for hold in [0.09, 0.12, 0.16, 0.20, 0.3, 0.5]:
 		var bad := 0; var n := 0

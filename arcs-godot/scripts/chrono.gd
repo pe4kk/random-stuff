@@ -3,14 +3,16 @@ class_name Chrono
 extends Node3D
 
 const SAVE := "user://chronos.json"
-const LEAVE := 42.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste
+const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste
 const NO_RACE := ["Ski tranquille"]
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
 var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
 var best := {}
 var guide := {}                         # data/chronos.json : temps d'or, d'argent et de bronze, et course d'exemple (tests/chrono.gd --ecrire)
 var retry := {}                         # piste finie à l'instant : R la refait
-var _ghost: MeshInstance3D
+var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
+var _down := false
+const FALL := 3.0                       # secondes ajoutées par chute
 const GS := 0.25                        # une position du fantôme tous les quarts de seconde
 const MEDALS := ["or", "argent", "bronze"]
 const MCOL := {"or": Color(1.0, 0.78, 0.22), "argent": Color(0.80, 0.86, 0.93), "bronze": Color(0.87, 0.54, 0.30)}
@@ -26,8 +28,9 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 	hf = h; mask = m
 	var gj = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else null
 	if gj is Dictionary: guide = gj
-	_ghost = MeshInstance3D.new(); _ghost.mesh = st.kit["Skieur0"]; var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader"); _ghost.material_override = gm
-	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ghost.visible = false; add_child(_ghost)
+	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader")
+	for i in 2:
+		var g := MeshInstance3D.new(); g.mesh = st.kit["Skieur0"]; g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); _ghosts.append(g)
 	if FileAccess.file_exists(SAVE):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if j is Dictionary: best = j
@@ -125,6 +128,7 @@ func _line(nm: String, segs: Array, spawns: Array) -> Dictionary:
 	for s in spawns:                                                            # un départ tout prêt doit se trouver avant la ligne
 		for k in int(p.size() * 0.3):
 			if p[k].distance_to(s) < 14.0: k0 = maxi(k0, k + 5)
+	while k1 > k0 + 30 and maxf(absf(p[k1].x), absf(p[k1].y)) > hf.half - Skier.EDGE - 130.0: k1 -= 1      # de quoi s'arrêter avant le bord du domaine
 	while k1 > k0 + 30 and not _clear(p, k1): k1 -= 1
 	while k1 > k0 + 30 and hf.height(p[k1 - 4].x, p[k1 - 4].y) - hf.height(p[k1].x, p[k1].y) < 24.0 * 0.06: k1 -= 1      # pas d'arrivée au bout d'un replat
 	if (k1 - k0) * 6 < 240 or hf.height(p[k0].x, p[k0].y) - hf.height(p[k1].x, p[k1].y) < 30.0: return {}
@@ -164,7 +168,8 @@ func _gate(p: PackedVector2Array, k: int) -> Array:
 
 ## téléportation : on repart de zéro
 func reset() -> void:
-	retry = {}; _ghost.visible = false; live.clear(); _prev = Vector2.INF; _hold = 0.0; shown = {}
+	retry = {}; for g in _ghosts: g.visible = false
+	live.clear(); _prev = Vector2.INF; _hold = 0.0; shown = {}
 
 func _cross(g: Array, p: Vector2) -> float:                                    # fraction du pas où la ligne est franchie, ou -1
 	var a: float = (_prev - g[0]).dot(g[1]); var b: float = (p - g[0]).dot(g[1])
@@ -175,6 +180,9 @@ func _cross(g: Array, p: Vector2) -> float:                                    #
 func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	var p := Vector2(sk.pos.x, sk.pos.z); _hold = maxf(0.0, _hold - dt)
 	if _prev == Vector2.INF: _prev = p; return
+	var fell := sk.crash_t > 0.0 and not _down; _down = sk.crash_t > 0.0
+	if fell:
+		for r in live: r.time += FALL; r.falls += 1; r.fall_t = 2.5
 	for r in live.duplicate():
 		var l: Dictionary = r.line; var u := _cross(l.b, p) if r.k > l.s1 - 12 else -1.0
 		r.vmax = maxf(r.vmax, sk.speed() * 3.6)
@@ -189,7 +197,7 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
-		r.gap_t = maxf(0.0, r.gap_t - dt)
+		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
 		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(sk.lean, 0.01)])
 		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r)
@@ -197,7 +205,7 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	for l in lines:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
-		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
+		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
 		_hold = 0.0; retry = {}; sounds.append("go")
 	_prev = p; _ghost_step(p)
 	if _hold > 0.0: return
@@ -206,22 +214,32 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {})
 	shown = {"title": r.line.name, "time": r.time, "k": clampf(float(r.k - r.line.s0) / (r.line.s1 - r.line.s0), 0.0, 1.0), "diff": r.line.diff, "hot": 0,
 		"info": ("%+.1f s sur ton record" % r.gap).replace(".", ",") if r.gap_t > 0.0 else _aim(r.line.name, b)}
-	if r.gap_t > 0.0: shown.hot = -1 if r.gap > 0.0 else 1
+	if r.fall_t > 0.0: shown.info = "Chute : + 3 s"; shown.hot = -1
+	elif r.gap_t > 0.0: shown.hot = -1 if r.gap > 0.0 else 1
 
 func _aim(nm: String, b: Dictionary) -> String:
 	var g := target(nm); var t := "Record %s" % GameMenu.fmt(b.time) if b.has("time") else ""
 	return t + ("\n" if t != "" and not g.is_empty() else "") + ("À battre : %s %s" % [g[0], GameMenu.fmt(g[1])] if not g.is_empty() else ("" if t != "" else "Du haut en bas de la piste"))
 
-## fantôme bleu : ton record, sinon la course d'exemple
+## fantômes : ton record en bleu, et la prochaine médaille à gagner, à sa couleur, qui passe la ligne pile au temps à battre
 func _ghost_step(p: Vector2) -> void:
-	_ghost.visible = false
+	for g in _ghosts: g.visible = false
 	if live.is_empty(): return
-	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {}); var g: Array = (b if b.has("ghost") else guide.get(r.line.name, {})).get("ghost", []); var i := int(r.time / GS)
+	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {}); var t := target(r.line.name)
+	if b.has("ghost"): _put_ghost(_ghosts[0], b.ghost, r.time, 1.0, Color(0.15, 0.62, 0.95), p)
+	if not t.is_empty():
+		var g: Array = guide[r.line.name].get("ghost", [])
+		_put_ghost(_ghosts[1], g, r.time, (g.size() - 1) * GS / float(t[1]), MCOL[t[0]], p)
+
+func _put_ghost(m: MeshInstance3D, g: Array, time: float, rate: float, col: Color, p: Vector2) -> void:
+	var at := time * rate / GS; var i := int(at)
 	if i >= g.size() - 1: return
-	var a: Array = g[i]; var c: Array = g[i + 1]; var u := fmod(r.time, GS) / GS; _ghost.visible = true
-	var q := Vector3(a[0], a[1], a[2]).lerp(Vector3(c[0], c[1], c[2]), u); _ghost.position = q
-	_ghost.set_instance_shader_parameter("fade", smoothstep(4.0, 9.0, Vector2(q.x, q.z).distance_to(p)))
-	_ghost.basis = Basis(Vector3.UP, lerp_angle(a[3], c[3], u)) * Basis(Vector3.BACK, lerpf(a[4], c[4], u) * 0.6)
+	var a: Array = g[i]; var c: Array = g[i + 1]; var u := at - i; m.visible = true
+	var q := Vector3(a[0], a[1], a[2]).lerp(Vector3(c[0], c[1], c[2]), u); m.position = q
+	m.set_instance_shader_parameter("fade", smoothstep(1.2, 4.0, Vector2(q.x, q.z).distance_to(p))); m.set_instance_shader_parameter("tint", Vector3(col.r, col.g, col.b))
+	var up := hf.normal(q.x, q.z).lerp(Vector3.UP, 0.25).normalized(); var yaw := lerp_angle(a[3], c[3], u)      # posé sur la pente, comme un vrai skieur
+	var fw := Vector3(sin(yaw), 0.0, cos(yaw)); fw = (fw - up * fw.dot(up)).normalized()
+	m.basis = Basis(up.cross(fw), up, fw) * Basis(Vector3.BACK, lerpf(a[4], c[4], u) * 0.6)
 
 func _done(r: Dictionary, run: Dictionary) -> void:
 	var nm: String = r.line.name; var b: Dictionary = best.get(nm, {}); var old := float(b.get("time", 0.0)); var rec: bool = old <= 0.0 or r.time < old
@@ -229,6 +247,7 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 	var md := medal(nm, r.time)
 	if md != "": t = "Médaille %s\n" % ("d'or" if md == "or" else "d'argent" if md == "argent" else "de bronze") + t
 	t += "\nmax %d km/h" % roundi(r.vmax)
+	if r.falls > 0: t += "   %d chute%s" % [r.falls, "s" if r.falls > 1 else ""]
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)
 	if n > 0: t += "   %d saut%s" % [n, "s" if n > 1 else ""]
 	if st > 0: t += "   figures %d" % st

@@ -84,6 +84,7 @@ var _shakes := 0
 var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
 var _flutter := 0.0
+var _hunch := 0.0
 var _popped := false
 var _need_release := false     # Espace encore tenu après le décollage : pas de second saut à la réception
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
@@ -189,7 +190,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	plant = minf(1.0, plant + dt / 0.45)
 	tuck += (inp.tuck - tuck) * minf(1.0, dt * 6.0)
 	brake += (inp.brake - brake) * minf(1.0, dt * 8.0)
-	push += ((1.0 if inp.push > 0.0 and speed() < 11.0 else 0.0) - push) * minf(1.0, dt * 5.0)
+	push += ((1.0 if inp.push > 0.0 and speed() < 13.0 else 0.0) - push) * minf(1.0, dt * 5.0)
 
 	wobble = maxf(0.0, wobble - dt / 0.9)
 	safe = maxf(0.0, safe - dt)
@@ -198,7 +199,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	var on_p := mask.piste(pos.x, pos.z)
 	on_piste = on_p
 	var steer: float = inp.steer * (1.0 - 0.35 * wobble)
-	if grounded: steer *= 1.0 - 0.42 * tuck * smoothstep(17.0, 26.0, speed())      # recroquevillé et très vite, on ne tourne plus guère : il faut se relever
+	if grounded: steer *= 1.0 - 0.52 * tuck * smoothstep(12.5, 23.0, speed())      # recroquevillé et très vite, on ne tourne plus guère : il faut se relever
 
 	if grounded:
 		var n := _n()
@@ -246,15 +247,17 @@ func step(dt: float, inp: Dictionary) -> void:
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
-		var mu := 0.022 * (1.0 - 0.45 * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
+		var mu := 0.022 * (1.0 - lerpf(0.45, 0.68, on_p) * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
 		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * ((1.0 - floaty) * (0.2 + 0.22 * sp) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * sp * sp) * (1.0 - mogul) + mg * 0.011 * sp * sp + 0.012 * pow(maxf(0.0, sp - 28.0), 2.0)      # chaque bosse avalée coûte de l'élan
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
-		if inp.push > 0.0 and sp < 11.0:
+		if inp.push > 0.0 and sp < 13.0:
 			# presque à l'arrêt : montée en canard, pour toujours pouvoir ressortir d'un creux
-			a += d * ((4.2 * (1.0 - sp / 11.0) + 5.0 * maxf(0.0, 1.0 - sp / 3.0)) * inp.push)
+			a += d * ((4.4 * (1.0 - sp / 13.0) + 5.0 * maxf(0.0, 1.0 - sp / 3.0)) * inp.push)
+		_hunch = _hunch + dt if absf(inp.steer) * tuck > 0.45 else maxf(0.0, _hunch - dt * 3.0)
+		if _hunch > 0.35: a -= vel * (4.2 * tuck * absf(inp.steer) * smoothstep(11.0, 17.0, sp) / maxf(sp, 1.0))      # tourner sans se relever : les skis raclent
 		if over > 0.02: a -= vel * (over * 2.6 / maxf(sp, 1.0))
 		if brake > 0.05 and sp > 0.01:
 			a -= vel * (minf(brake * 5.5, sp / dt) / sp)
@@ -424,7 +427,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	var hold := absf(f) > 0.5 and _fresh.has("f")
 	if flip_way == 0:
 		_hold_flip = _hold_flip + dt if hold else 0.0
-		if _hold_flip > 0.07 and eta > (0.45 if _popped else 0.8): flip_way = 1 if f > 0.0 else -1; _hold_flip = 0.0; events.append("trick")
+		if _hold_flip > 0.07 and Vector2(vel.x, vel.z).length() > 7.0 and eta > (0.45 if _popped else 0.8): flip_way = 1 if f > 0.0 else -1; _hold_flip = 0.0; events.append("trick")
 	if flip_way != 0:
 		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
 		var need := left / maxf(0.12, eta - 0.16)
