@@ -13,6 +13,16 @@ var forest: Forest
 var rocks: Rocks
 var station: Station
 var solids: Solids
+var parc: Parc
+var rail := {}                   # rail ou box sous les skis (snowpark)
+var riding := false
+var rail_u := 0.0                # avancée le long du rail (m)
+var rail_v := 0.0                # vitesse le long du rail
+var rail_side := 0.0             # angle des skis avec le rail : 0 droit, ±PI/2 en travers
+var rail_info := {}              # dernier rail : nom, points, longueur
+var _rail := {}
+var _rail_no := 0.0
+var pivot := false               # posé à l'envers à bonne allure : les skis pivotent à plat, l'élan est gardé
 var mogul := 0.0              # champ de bosses sous les skis (0..1)
 var on_rock := 0               # matière sous les skis : 0 neige, 1 roche, 2 toit enneigé, 3 dessus d'un objet
 var pos := Vector3.ZERO
@@ -130,11 +140,12 @@ func place(x: float, z: float, y_aw: float) -> void:
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
-	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0
+	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false
 	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
+	riding = false
 	_jolt = 0.0
 	if crash_t > 0.0: return
 	if v == Vector3.INF: v = vel
@@ -195,6 +206,8 @@ func step(dt: float, inp: Dictionary) -> void:
 	wobble = maxf(0.0, wobble - dt / 0.9)
 	safe = maxf(0.0, safe - dt)
 	if crash_t > 0.0: _fall(dt, inp); return
+	_rail_no = maxf(0.0, _rail_no - dt)
+	if riding: _slide(dt, inp, inp.steer); return
 
 	var on_p := mask.piste(pos.x, pos.z)
 	on_piste = on_p
@@ -239,7 +252,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		# doser : un appui à fond et prolongé à plus de 55 km/h fait déraper (vitesse perdue, jamais de chute)
 		over = move_toward(over, smoothstep(0.72, 1.0, abs_s) * smoothstep(14.0, 21.0, sp), dt / (0.8 if abs_s > 0.7 else 0.3))
 		var a := (Vector3(0, -G, 0) + n * (G * n.y)) * SLOPE_BOOST
-		var a_lat := -vl * 9.0
+		var a_lat := -vl * (9.0 if not pivot else 0.25)
 		var sk := 0.0
 		if absf(a_lat) > grip:
 			sk = minf(1.0, (absf(a_lat) - grip) / (grip + 1.0))
@@ -296,6 +309,8 @@ func step(dt: float, inp: Dictionary) -> void:
 		elif sp > 8.0 and _lifts_off(sp):
 			if _jump_held: _pop(n); _need_release = true        # Espace tenu sur la lèvre : l'impulsion part au bon moment
 			_take_off()
+		elif parc != null and sp > 2.5 and _on_ramp():
+			vel.y = maxf(vel.y, 0.0); _take_off()                                   # bout de l'élan d'un rail : même doucement, on passe dessus
 		else:
 			pos.y = ty if ty - pos.y < 0.04 + 1.1 * sp * dt else pos.y + 0.03 + 0.8 * sp * dt      # une marche se monte en douceur
 		if not inp.jump: _need_release = false
@@ -317,6 +332,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		air_time += dt
 		pos += vel * dt
 		lean *= exp(-dt * 3.0)
+		if parc != null and _rail_no <= 0.0 and _catch(dt): return
 		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
 			pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
@@ -331,6 +347,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
 			var align := absf(d.dot(hv) / hs) if hs > 1.0 else 1.0
+			pivot = hs > 5.0 and (air_time > 0.25 or _rail_no > 0.0) and d.dot(hv) < -0.4 * hs      # seulement ici : un virage très freiné ne doit pas perdre ses carres
 			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
 			if inp.jump: _need_release = true                           # grab encore tenu : pas de saut préparé en se posant
 			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
@@ -355,10 +372,13 @@ func step(dt: float, inp: Dictionary) -> void:
 					yaw += wrapf(fwd - yaw, -PI, PI) * 0.5
 	# pas de marche arrière : les skis pivotent dans le sens de la pente
 	var dd := Vector3(sin(yaw), 0, cos(yaw))
-	if grounded and crash_t <= 0.0 and vel.dot(dd) < -1.0:
+	var back := grounded and crash_t <= 0.0 and vel.dot(dd) < -1.0
+	if not grounded or crash_t > 0.0 or speed() < 3.0: pivot = false
+	if back or pivot:
 		var tg := atan2(vel.x, vel.z)
 		var dy := wrapf(tg - yaw, -PI, PI)
-		yaw += signf(dy) * minf(absf(dy), dt * 4.0)
+		yaw += signf(dy) * minf(absf(dy), dt * (6.0 if pivot else 4.0))
+		if absf(dy) < 0.25: pivot = false
 	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle
 	_free = maxf(0.0, _free - dt)
 	if inp.push > 0.0 and grounded and speed() < 0.8: _stuck += dt
@@ -370,6 +390,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
+	if parc != null and grounded and crash_t <= 0.0: _graze()
 	compress += (0.0 - compress) * minf(1.0, dt * 4.0)
 	# foncer tout droit dans les bosses secoue de plus en plus ; tourner ou freiner remet d'aplomb
 	var sh := speed()
@@ -379,6 +400,90 @@ func step(dt: float, inp: Dictionary) -> void:
 	if _hang > 1.3 and grounded and crash_t <= 0.0:
 		_shakes += 1; _hang = 0.55; vel *= 0.93; _stagger(0.45 + 0.15 * _shakes)
 		if _shakes >= 4 and sh > 18.0 and safe <= 0.0: _shakes = 0; _hang = 0.0; _crash("Secoué par les bosses !", vel, normal * 0.6 + vel * 0.06)
+
+# ---------------------------------------------------------------- rails et box
+func _on_ramp() -> bool:
+	for r in parc.rails_at(pos.x, pos.z):
+		var q := Vector2(pos.x, pos.z) - (r.o as Vector2); var u := q.dot(r.f)
+		if u > -0.25 and u < 0.3 and absf(q.dot(r.w)) < r.hw + 0.5 and Vector2(vel.x, vel.z).dot(r.f) > 2.2: return true
+	return false
+
+## en l'air près d'un rail : on y est guidé, puis on s'y pose
+func _catch(dt: float) -> bool:
+	for r in parc.rails_at(pos.x, pos.z):
+		var q := Vector2(pos.x, pos.z) - (r.o as Vector2); var u := q.dot(r.f); var v := q.dot(r.w); var hv := Vector2(vel.x, vel.z); var vf := hv.dot(r.f); var vw := hv.dot(r.w)
+		if vf < 2.0 or absf(vw) > vf * 0.7 or u > r.b - 0.4: continue
+		var top := Parc.rail_y(r, maxf(u, r.a)); var rel := pos.y - top
+		if rel < -0.4 or absf(v) > 1.6: continue
+		var side: float = (clampf(-v * 6.0, -3.0, 3.0) - vw) * minf(1.0, dt * 9.0); vel += Vector3(r.w.x, 0, r.w.y) * side      # un peu d'aide pour viser
+		if absf(v) > r.hw + 0.5: continue
+		if _popped and flip_way == 0 and flip == 0.0 and rel > 0.05 and u > -2.0:                  # sauté trop fort pour la longueur : on retombe un peu plus vite, pour se poser dessus
+			var T := (vel.y + sqrt(maxf(0.0, vel.y * vel.y + 2.0 * G * rel))) / G
+			if u + vf * T > lerpf(r.a, r.b, 0.55): vel.y -= 13.0 * dt
+		if u < r.a - 0.15: continue
+		var slope := (Parc.rail_y(r, u + 0.3) - Parc.rail_y(r, u)) / 0.3
+		if not (rel <= 0.05 and vel.y - slope * vf <= 0.5) and not (not _popped and air_time < 0.4 and rel < 0.5): continue
+		if absf(wrapf(flip, -PI, PI)) > 1.15: _crash("Salto trop court !", vel * 0.8, normal * 0.5); return true
+		var tr := trick()
+		if tr.flips > 0: jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": true, "trick": tr}; events.append("jumped")
+		rail = r; riding = true; rail_u = maxf(u, r.a); rail_v = vf * sqrt(1.0 + slope * slope); rail_side = wrapf(yaw - r.yaw, -PI, PI)
+		_rail = {"v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": roundi(absf(spin) / (PI / 2.0)) * 90 if tr.flips == 0 else 0, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "held": false}
+		if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
+		flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
+		return true
+	return false
+
+## sur le rail : flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
+func _slide(dt: float, inp: Dictionary, steer: float) -> void:
+	var r := rail; var slope := (Parc.rail_y(r, minf(rail_u + 0.3, r.b)) - Parc.rail_y(r, rail_u - 0.3)) / (minf(rail_u + 0.3, r.b) - rail_u + 0.3); var c := 1.0 / sqrt(1.0 + slope * slope)
+	var across := absf(sin(rail_side)); rail_v += (-G * SLOPE_BOOST * slope * c - signf(rail_v) * G * (0.03 + 0.05 * across)) * dt
+	rail_u += rail_v * c * dt; _rail.t += dt; grab = maxf(0.0, grab - dt * 6.0)
+	var left: float = (r.b - rail_u) / maxf(1.0, rail_v)
+	if absf(steer) > 0.3:
+		if signf(steer) != _rail.way:
+			if _rail.way != 0.0 and _rail.slide > 0.1: _rail.swap += 1; events.append("trick")
+			_rail.way = signf(steer)
+	elif r.box: _rail.way = 0.0
+	var goal: float = _rail.base - _rail.way * 1.48
+	if left < 0.16 and not inp.jump: goal = roundf(rail_side / PI) * PI                      # au bout, on se remet dans l'axe
+	var before := rail_side; rail_side = lerpf(rail_side, goal, 1.0 - exp(-dt * 13.0)); spin_v = (rail_side - before) / dt
+	if across > 0.7: _rail.slide += dt
+	_rail.v *= exp(-dt / 0.07); _rail.y *= exp(-dt / 0.05)
+	var p := Parc.rail_at(r, rail_u); pos = p + Vector3(r.w.x, 0, r.w.y) * _rail.v + Vector3.UP * _rail.y
+	var f3 := Vector3(r.f.x, slope, r.f.y).normalized(); vel = f3 * rail_v; yaw = r.yaw + rail_side; normal = Vector3(-slope * r.f.x, 1.0, -slope * r.f.y).normalized()
+	on_piste = 1.0; mogul = 0.0; on_rock = 0; lean *= exp(-dt * 10.0); skid = 0.0; carve = 0.0; air_time = 0.0
+	if not inp.jump: _need_release = false
+	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 3.5)
+	elif not _jump_held: compress *= exp(-dt * 6.0)
+	if rail_u >= r.b or rail_v < 0.8: _leave(_jump_held)
+	elif _jump_held and not inp.jump: _leave(true)
+
+func _leave(pop: bool) -> void:
+	var L: float = rail_u - _rail.u0; var sl: bool = _rail.slide > 0.25; var name := ("Slide" if sl else "50-50") + (" sur box" if rail.box else " sur rail")
+	if _rail.swap > 0: name += " + swap" if _rail.swap == 1 else " + %d swaps" % _rail.swap
+	if _rail.deg >= 180: name = "%d in, " % _rail.deg + name
+	rail_info = {"name": name, "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
+	riding = false; rail = {}; _rail_no = 0.35
+	if pop: _pop(normal); _need_release = true
+	var kept := _popped; _take_off(); _popped = kept
+	if L > 2.5: events.append("railed")
+
+## skis contre le flanc d'un rail : petit choc, on est repoussé, jamais de chute
+func _graze() -> void:
+	for r in parc.rails_at(pos.x, pos.z):
+		var q := Vector2(pos.x, pos.z) - (r.o as Vector2); var u := q.dot(r.f); var v := q.dot(r.w); var lim: float = r.hw + 0.26
+		if u < r.a or u > r.b or absf(v) > lim: continue
+		var up := Parc.rail_y(r, u) - pos.y
+		if up < 0.12 or up > 1.4: continue
+		var sg := 1.0 if v >= 0.0 else -1.0; var w3 := Vector3(r.w.x, 0, r.w.y); var vw := vel.dot(w3) * sg; pos += w3 * sg * (lim - absf(v))
+		if vw < 0.0:
+			vel -= w3 * sg * vw * 1.15
+			if vw < -1.8: vel *= 0.92; _stagger(minf(0.8, -vw / 9.0)); events.append("metal")
+		return
+
+## une grosse figure est en cours : salto, plus d'un tour, ou un tour avec grab, sur un vrai saut
+func epic() -> bool:
+	return not grounded and not riding and crash_t <= 0.0 and big and air_time + eta > 1.15 and (absf(_flips) + absf(flip) > 0.6 or absf(spin) > TAU * 1.12 or (absf(spin) > PI * 1.4 and grab > 0.3))
 
 ## le sol fuit-il plus vite que la chute libre ? (bosse, rupture de pente, tremplin)
 func _lifts_off(sp: float) -> bool:

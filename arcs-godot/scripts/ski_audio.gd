@@ -4,13 +4,15 @@
 class_name SkiAudio
 extends Node
 
-const LOOPS := ["glide", "carve", "scrape", "powder", "rockslide", "wind", "wind_air", "ambience", "trees_wind", "lift"]
+const LOOPS := ["glide", "carve", "scrape", "powder", "rockslide", "wind", "wind_air", "ambience", "trees_wind", "lift", "rail"]
 const SHOTS := {"land": 6, "crash": 5, "tree": 4, "branch": 5, "rock": 4, "wood": 4, "metal": 4, "flex": 4, "net": 3, "pole": 6, "jump": 3, "whoosh": 3}      # nombre de versions
 const PLAIN := ["beep", "go", "gate", "miss", "medal", "star", "find"]
 var loops := {}
 var gains := {}
 var shots := {}
 var muted := false
+var slow := 1.0                  # vitesse du temps : au ralenti, le vent descend et s'étouffe
+var _sl := 1.0
 var _last := {}
 var _when := {}                   # dernier instant joué, pour ne pas doubler un même choc
 var _pool: Array[AudioStreamPlayer] = []
@@ -110,6 +112,7 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 		"carve": (edge * v8 * (0.45 + 0.55 * on) * cres * (0.95 + bump)) if g and not rock else 0.0,
 		"scrape": (skid * (0.35 + 0.65 * on) * 1.1 * pow(clampf(speed / 27.0, 0.0, 1.0), 1.15)) if g and not rock else 0.0,      # le freinage s'éteint avec la vitesse
 		"powder": ((1.0 - on) * clampf(speed / 7.0, 0.0, 1.0) * (0.2 + 0.8 * cres) * (0.6 + 0.35 * maxf(edge, skid) + bump)) if g and not rock else 0.0,
+		"rail": (0.30 + 0.45 * fast) * v8 * (0.75 + 0.25 * absf(sin(s.rail_side))) if s.riding and not frozen else 0.0,
 		"rockslide": (0.3 + 0.5 * fast) * v8 if g and rock else 0.0,
 		"wind": 0.0 if frozen else pow(clampf(speed / 31.0, 0.0, 1.0), 1.9) * (0.75 if s.grounded else 0.9) * (1.0 - 0.25 * _trees) + 0.13 * smoothstep(2550.0, 3150.0, s.pos.y) * (0.75 + 0.25 * sin(_t * 0.7) * sin(_t * 0.31)),      # là-haut, il souffle même à l'arrêt
 		"wind_air": 0.0 if frozen else pow(clampf((speed - 9.0) / 24.0, 0.0, 1.0), 1.8) * 0.4,
@@ -124,13 +127,15 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 		var p: AudioStreamPlayer = loops[n]; var silent: bool = muted or gains[n] < 0.002
 		p.volume_db = -80.0 if silent else linear_to_db(gains[n])
 		if p.stream_paused != silent: p.stream_paused = silent
+	loops["rail"].pitch_scale = (0.80 + clampf(speed / 40.0, 0.0, 0.5)) * (1.0 if s.rail.is_empty() or not s.rail.box else 0.72)
 	loops["glide"].pitch_scale = 0.75 + clampf(speed / 45.0, 0.0, 0.65)
 	loops["carve"].pitch_scale = 0.72 + clampf(speed / 50.0, 0.0, 0.5)
 	loops["scrape"].pitch_scale = 0.70 + clampf(speed / 40.0, 0.0, 0.5)
 	loops["powder"].pitch_scale = 0.85 + clampf(speed / 60.0, 0.0, 0.35)
-	loops["wind"].pitch_scale = 0.8 + clampf(speed / 60.0, 0.0, 0.5)
-	loops["wind_air"].pitch_scale = 0.85 + clampf(speed / 70.0, 0.0, 0.45)
-	_low.cutoff_hz = lerpf(_low.cutoff_hz, 1800.0 if frozen else 20000.0, minf(1.0, dt * 6.0))
+	_sl = lerpf(_sl, slow, minf(1.0, dt / maxf(slow, 0.2) * 8.0)); var low := lerpf(0.62, 1.0, clampf((_sl - 0.36) / 0.64, 0.0, 1.0))
+	loops["wind"].pitch_scale = (0.8 + clampf(speed / 60.0, 0.0, 0.5)) * low
+	loops["wind_air"].pitch_scale = (0.85 + clampf(speed / 70.0, 0.0, 0.45)) * low
+	_low.cutoff_hz = lerpf(_low.cutoff_hz, 1800.0 if frozen else (20000.0 if low > 0.97 else 5200.0 * low), minf(1.0, dt * 6.0))
 	# le skieur le plus proche : on l'entend passer
 	var best := 40.0; var w = null
 	for q in crowd:

@@ -62,7 +62,11 @@ func at(i: int, j: int) -> float:
 	return data[j * n + i]
 
 ## interpolation bilinéaire (identique au filtrage de texture du rendu)
-func height(x: float, z: float) -> float: return base(x, z) + _bump(x, z, 0) * BUMP
+func height(x: float, z: float) -> float:
+	var g := base(x, z) + _bump(x, z, 0) * BUMP
+	return g if parc == null or not parc_box.has_point(Vector2(x, z)) else maxf(g, parc.h(x, z))
+var parc: Parc                   # snowpark : ses tables font partie du sol
+var parc_box := Rect2()
 
 ## relief sans les bosses
 func base(x: float, z: float) -> float:
@@ -80,6 +84,9 @@ func base(x: float, z: float) -> float:
 	return a * (1.0 - v) + b * v
 
 func normal(x: float, z: float, step := 1.5) -> Vector3:
+	if parc != null and parc_box.has_point(Vector2(x, z)):
+		var e := parc.normal(x, z, base(x, z))
+		if e != Vector3.ZERO: return e
 	var hl := height(x - step, z)
 	var hr := height(x + step, z)
 	var hd := height(x, z - step)

@@ -36,7 +36,7 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 		if j is Dictionary: best = j
 	var by := {}
 	for p in features["pistes"]:
-		if p.get("area", false) or str(p["name"]) == "": continue
+		if p.get("area", false) or str(p["name"]) == "" or p["diff"] == "park": continue
 		var q := PackedVector2Array(); for e in p["pts"]: q.append(Vector2(e[0], e[1]))
 		if not by.has(p["name"]): by[p["name"]] = []
 		by[p["name"]].append([q, p["diff"]])

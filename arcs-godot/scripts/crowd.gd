@@ -60,7 +60,7 @@ var _rng := RandomNumberGenerator.new()
 func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -> void:
 	hf = h; _rng.seed = 5; station_ = station
 	for p in features["pistes"]:
-		if p.get("area", false): continue
+		if p.get("area", false) or p["diff"] == "park": continue
 		var pts := PackedVector2Array()
 		for q in p["pts"]:
 			if hf.inside(q[0], q[1], 80.0): pts.append(Vector2(q[0], q[1]))

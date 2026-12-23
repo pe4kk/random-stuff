@@ -32,7 +32,7 @@ img[edge] *= 0.86; img[major] *= 0.84
 im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 d = ImageDraw.Draw(im)
 P = lambda p: ((p[0] + half) / 2, (p[1] + half) / 2)
-COL = {'novice': (34, 163, 74), 'easy': (31, 111, 224), 'intermediate': (216, 38, 44), 'advanced': (17, 17, 17), 'expert': (17, 17, 17), 'freeride': (240, 138, 28)}
+COL = {'novice': (34, 163, 74), 'easy': (31, 111, 224), 'intermediate': (216, 38, 44), 'advanced': (17, 17, 17), 'expert': (17, 17, 17), 'freeride': (240, 138, 28), 'park': (128, 60, 200)}
 for b in f['buildings']:
     if len(b['pts']) >= 3: d.polygon([P(p) for p in b['pts']], fill=(150, 110, 90))
 for p in f['pistes']:

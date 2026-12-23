@@ -2,7 +2,7 @@
 """Sons du jeu fabriqués à partir de vraies prises (tools/sons_src, voir CREDITS.md). Usage : python make_sounds.py  (numpy, scipy, ffmpeg)
 Glisse : nuages de milliers de grains de vraie neige, posés sur un anneau (boucles sans couture), gauche et droite différentes.
 Chocs : couches de vrais impacts, 4 à 6 versions de chacun. Les bips du chronomètre viennent de make_sounds_synth.py."""
-import numpy as np, wave, os, subprocess
+import numpy as np, wave, os, subprocess, sys
 from scipy.signal import butter, sosfilt, resample_poly, fftconvolve
 from scipy.ndimage import gaussian_filter1d
 SR = 44100; R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = os.path.join(R, "tools", "sons_src"); OUT = os.path.join(R, "sounds"); rng = np.random.default_rng(3); C = {}
@@ -107,4 +107,9 @@ def shots():
     for i, (n, f) in enumerate((("corneille1", 1.22), ("corneille2", 1.12), ("corneille3", 1.3), ("corneille4", 1.18))):
         a = pitch(src(n), f); a = np.where(gaussian_filter1d(np.abs(a), 900) > .02, a, a * .3); save("bird_%d" % i, far(a, 500, 4200, .7))
     save("bells_0", far(src("cloches") * np.clip(np.linspace(0, 6, len(src("cloches"))), 0, 1), 150, 1600, 1.0))
-loops(); shots()
+def rail():
+    """ski sur un rail d'acier : grains de métal très courts, serrés, et la vibration du tube"""
+    P = crunch(["impact_metal_light_00%d" % i for i in range(5)] + ["impact_metal_medium_00%d" % i for i in range(5)]); s = 6
+    save("rail", stereo(lambda: shape(cloud(P, s, 620, (.02, .09), (.45, .9), .6) + .35 * cloud(GLACE, s, 420, (.02, .06), (.8, 1.5), .6), [(70, -16), (220, -2), (520, 0), (1100, -5), (2400, -9), (5000, -17), (10000, -34)])), rms=-21)
+if sys.argv[1:] == ["rail"]: rail(); sys.exit()
+loops(); shots(); rail()

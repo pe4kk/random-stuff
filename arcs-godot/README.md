@@ -49,6 +49,16 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
 
+## Snowpark
+
+À sa vraie place, au téléski Snow Park (Arc 1800) : plan (**M**), puis clic sur le rond blanc « Snow Park » ou n'importe où sur la ligne violette.
+Trois lignes côte à côte : **bleue** à droite (sauts de 7 à 8 m, box), **rouge** au milieu (12 à 15 m), **noire** à gauche (17 à 20 m, longs rails).
+
+- **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
+- **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
+- Les points de tout le passage s'additionnent, avec un record.
+- **Ralenti** sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), partout sur la montagne sauf en slalom. Réglages → « Ralenti des grosses figures ».
+
 ## Hors-piste
 
 Près de 1000 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et plus de 200 petits tremplins et des séries d'ondulations sur les pistes qui n'en avaient pas.
@@ -66,6 +76,8 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 
 Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour une zone : `tools/fetch_zone.sh`, `build_zone.py`, `steepen`, `make_lowpoly_terrain`, `make_moguls`,
 `place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `make_itineraires.py data` (une seule fois après `stitch.py`), `place_monde.gd` (lieux et étoiles), `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
+
+Le snowpark se pose en dernier : `make_parc.py data` (une seule fois sur un terrain sans parc ; `--plan` montre les vols sans rien écrire), puis `make_map.py`. Les formes des sauts sont dans `data/parc.json`, lues par `scripts/parc.gd` pour l'image et pour la glisse. Contrôle : `tests/banc.sh parc`.
 
 ## Données et licences
 

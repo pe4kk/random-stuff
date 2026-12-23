@@ -120,7 +120,7 @@ func _lift(l: Dictionary) -> void:
 	var gap := 1.1 if drag else (5.0 if tram else 2.9)
 	var towers: Array[Vector2] = []
 	for i in range(1, pts.size() - 1):
-		if pts[i].distance_to(a) > 20.0 and pts[i].distance_to(b) > 20.0: towers.append(pts[i])
+		if pts[i].distance_to(a) > 20.0 and pts[i].distance_to(b) > 20.0 and not _in_park(pts[i]): towers.append(pts[i])
 	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 8.0 if tram else 5.0), a.y)]
 	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (18.0 if tram else (13.0 if cabin else 10.0))), q.y))
 	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 8.0 if tram else 5.0), b.y))
@@ -134,10 +134,18 @@ func _lift(l: Dictionary) -> void:
 				var u := s * 4.0 / L; var c := knots[i].lerp(knots[i + 1], u); c.y -= 4.0 * u * (1.0 - u) * L * L * 0.00022
 				var ends := minf(Vector2(c.x, c.z).distance_to(a), Vector2(c.x, c.z).distance_to(b)); var want := lerpf(minf(need, 3.3 if drag else 4.9), need, smoothstep(4.0, 24.0, ends))
 				var g := maxf(_ground(c.x - kd.z * gap, c.z + kd.x * gap), _ground(c.x + kd.z * gap, c.z - kd.x * gap))
+				if drag and _in_park(Vector2(c.x, c.z)): want = 5.6                       # le téléski passe au-dessus de l'entrée du snowpark
 				if g + want - c.y > worst: worst = g + want - c.y; wi = i; wp = Vector2(c.x, c.z); wu = u
 		if wi < 0: break
 		var ni := wi if wu < 0.5 else wi + 1; var w := (1.0 - wu) if ni == wi else wu
 		var tall := knots[ni].y - _ground(knots[ni].x, knots[ni].z)
+		var bord := wp                                                          # jamais de pylône dans le parc : on le pose juste avant ou juste après
+		if _in_park(wp):
+			var along := Vector2(knots[wi + 1].x - knots[wi].x, knots[wi + 1].z - knots[wi].z).normalized() * (-1.0 if wu < 0.5 else 1.0)
+			while _in_park(bord): bord += along * 2.0
+			bord += along * 4.0
+			if minf(bord.distance_to(Vector2(knots[wi].x, knots[wi].z)), bord.distance_to(Vector2(knots[wi + 1].x, knots[wi + 1].z))) < 12.0 and ni > 0 and ni < knots.size() - 1: knots[ni].y += worst / w + 0.05; continue
+			wp = bord
 		if ni > 0 and ni < knots.size() - 1 and tall + worst / w < (9.0 if drag else 17.0): knots[ni].y += worst / w + 0.05
 		else: knots.insert(wi + 1, Vector3(wp.x, _ground(wp.x, wp.y) + need + 1.5, wp.y))
 	var root := Node3D.new(); add_child(root)
@@ -492,6 +500,8 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 		return best if not best.is_empty() else any
 	return pylon(p, r)
 
+func _in_park(q: Vector2) -> bool: return hf.parc != null and hf.parc.where(q).x > 0.0
+
 func pylon(p: Vector2, r: float) -> Array:
 	var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 	for i in range(-1, 2):
@@ -542,7 +552,7 @@ func _marks(pistes: Array) -> void:
 	var signed := {}
 	var col0 := Color(1.0, 0.42, 0.02)
 	for p in pistes:
-		if p.get("area", false): continue
+		if p.get("area", false) or p["diff"] == "park": continue
 		var pts: Array[Vector2] = []
 		for q in p["pts"]:
 			if hf.inside(q[0], q[1], 60.0): pts.append(Vector2(q[0], q[1]))
