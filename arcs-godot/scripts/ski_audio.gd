@@ -6,7 +6,7 @@ extends Node
 
 const LOOPS := ["glide", "carve", "scrape", "powder", "rockslide", "wind", "wind_air", "ambience", "trees_wind", "lift"]
 const SHOTS := {"land": 6, "crash": 5, "tree": 4, "branch": 5, "rock": 4, "wood": 4, "metal": 4, "flex": 4, "net": 3, "pole": 6, "jump": 3, "whoosh": 3}      # nombre de versions
-const PLAIN := ["beep", "go", "gate", "miss", "medal"]
+const PLAIN := ["beep", "go", "gate", "miss", "medal", "star", "find"]
 var loops := {}
 var gains := {}
 var shots := {}

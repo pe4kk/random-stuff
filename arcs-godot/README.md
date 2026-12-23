@@ -35,13 +35,22 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Regarder autour | clic droit maintenu | stick droit |
 | Zoom | molette | |
 | Plan des pistes (clic n'importe où : partir de là) | M | Select |
+| Prendre la remontée (au pied) | E | RB |
 | Couper / remettre le son | N | |
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
 
+## Explorer
+
+- **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
+- Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
+- Menu → **Carnet de découvertes** : le compte par secteur. Les étoiles débloquent des **tenues** (Réglages → Tenue).
+- Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
+- **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
+
 ## Hors-piste
 
-Près de 350 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et plus de 200 petits tremplins et des séries d'ondulations sur les pistes qui n'en avaient pas.
+Près de 1000 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et plus de 200 petits tremplins et des séries d'ondulations sur les pistes qui n'en avaient pas.
 Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu Échap montre tes médailles et tes exploits.
 
 ## Chrono
@@ -55,7 +64,7 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 ## Agrandir le terrain
 
 Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour une zone : `tools/fetch_zone.sh`, `build_zone.py`, `steepen`, `make_lowpoly_terrain`, `make_moguls`,
-`place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
+`place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `make_itineraires.py data` (une seule fois après `stitch.py`), `place_monde.gd` (lieux et étoiles), `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
 
 ## Données et licences
 

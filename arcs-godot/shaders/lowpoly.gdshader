@@ -22,6 +22,7 @@ void fragment() {
 	float white = step(0.5, min(c.r, min(c.g, c.b)));
 	c *= mix(v_tint, vec3(1.0), white);
 	c *= mix(vec3(1.0), vec3(0.62, 0.69, 0.82), max(cliff, snow_on_top) * (1.0 - white));      // schiste froid : le soleil le réchauffe assez
+	c *= mix(vec3(1.0), vec3(1.60, 0.90, 0.60), max(cliff, snow_on_top) * (1.0 - white) * (1.0 - smoothstep(420.0, 900.0, distance(v_w.xz, vec2(3760.0, 4090.0)))));      // la roche rouille qui donne son nom à l'Aiguille Rouge
 	float vire = 0.0;
 	float rk = max(cliff, snow_on_top) * (1.0 - white);
 	if (rk > 0.0) {      // schiste : bancs inclinés, clairs et sombres, et à l'ombre un gris moins bleu
@@ -40,7 +41,7 @@ void fragment() {
 		vec3 t = abs(fract(vec3(dot(g, vec2(0.17, 0.08)), dot(g, vec2(-0.09, 0.21)), dot(g, vec2(0.24, -0.19)))) - 0.5);
 		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.09 + (air_noise(v_w.xz / 13.0 + 7.0) - 0.5) * 0.24 + (air_noise(v_w.xz / 3.1) - 0.5) * 0.05, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
 	}      // pans les moins raides : la neige les mange, plus de triangle nu posé sur la pente
-	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91), s);
+	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91) * mix(mix(vec3(1.0), vec3(0.84, 0.89, 0.97), cliff), vec3(1.0), v_sunlit), s);      // à l'ombre, la neige des vires a le bleu de celle du sol
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }

@@ -32,7 +32,7 @@ void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - eye; vec3 d = focus - eye; float l = length(d); d /= l; float a = dot(w, d);
 	if (!IN_SHADOW_PASS && a < l + 0.4 && v_h < 1.02 * (1.0 - smoothstep(0.9, 2.1, length(w - d * a)))) discard;"""
 # rameaux tout proches : le bord des palmes est découpé en aiguilles (UV : mètres le long du rameau et en travers, voir tools/make_sapins.py)
-const NEEDLES := """if (UV.x > -1.0) { float ph = (UV.x - UV.y * 1.1) / 0.034, fw = max(fwidth(ph), 0.001), t = abs(fract(ph) - 0.5) * 2.0, cut = mix(0.66, 1.05, smoothstep(0.25, 0.7, fw)); if (UV.y > 0.007 && t > cut) discard; }"""
+const NEEDLES := """if (UV.x > -1.0) { float ph = (UV.x - UV.y * 1.1) / 0.034, fw = max(fwidth(ph), 0.001), t = abs(fract(ph) - 0.5) * 2.0, cut = mix(0.66, 1.05, smoothstep(0.12, 0.42, fw)); if (UV.y > 0.007 && t > cut) discard; }"""
 
 # ombre des arbres proches : la place des sommets de sapin.gdshader, rien d'autre
 const CAST := """shader_type spatial;

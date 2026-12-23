@@ -48,6 +48,10 @@ var _style := {"last": "", "n": 0}
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
 var chrono: Chrono
 var glades: Array = []
+var _map_seen := false
+var _wild: Array = []                 # tronçons des itinéraires : [a, b, nom]
+var _area := ""                      # hors-piste : nom de l'itinéraire ou du lieu connu le plus proche
+var _area_t := 0.0
 var hud_title: Label
 var hud_bar: ProgressBar
 var _whoosh_t := 0.0
@@ -65,6 +69,7 @@ const STEP := 1.0 / 120.0
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
+var monde: Monde
 var _high := -1.0
 var station: Station
 var crowd: Crowd
@@ -112,7 +117,8 @@ func _ready() -> void:
 	font = load("res://fonts/BarlowCondensed-SemiBold.ttf"); font_bold = load("res://fonts/BarlowCondensed-Bold.ttf")
 	features = JSON.parse_string(FileAccess.get_file_as_string("res://data/features.json"))
 	station = Station.new(features, core, mid, mask, font_bold, solids)
-	add_child(station); skier.station = station; solids.finish(); skier.solids = solids
+	add_child(station); monde = Monde.new(core, station); monde.save = not (args.has("sim") or args.has("shot")); add_child(monde); monde.discovered.connect(_found); monde.star.connect(_star)
+	skier.station = station; solids.finish(); skier.solids = solids
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
 	slalom = Slalom.new(features, core, station, font_bold); add_child(slalom)
 	station.saplings(_saplings, _tree_mat)
@@ -123,7 +129,11 @@ func _ready() -> void:
 	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json")):      # couloirs en forêt (tools/make_glades.py)
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		glades.append(gl)
-	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades); add_child(chrono); chrono.save = not args.has("sim")
+	var wild := []                      # grands itinéraires hors-piste (tools/make_itineraires.py)
+	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/itineraires.json")):
+		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
+		wild.append([str(g.nom), gl]); for i in gl.size() - 1: _wild.append([gl[i], gl[i + 1], str(g.nom)])
+	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim")
 	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
@@ -374,6 +384,8 @@ func _apply_options() -> void:
 	env.glow_enabled = q > 0
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
+	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
+	body.wear(w if args.has("tenue") or monde.total_stars().x >= int(Monde.WEAR[w][1]) else 0)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not menu.visible:
@@ -393,6 +405,7 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
+		if Input.is_action_just_pressed("lift") and not menu.visible and not map_view.visible: _ride()
 		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
 		if bench.on:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
@@ -473,6 +486,7 @@ func _process(dt: float) -> void:
 	var fs := clampf((skier.speed() - 6.0) / 22.0, 0.0, 1.0)
 	flakes.global_position = camera.position + skier.vel * 0.45
 	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", skier.vel)
+	_shade(dt)
 	flakes.amount_ratio = 0.15 + 0.85 * fs
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
@@ -651,7 +665,7 @@ func _pilot() -> Dictionary:
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "fullscreen": [KEY_F11]}
+		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "fullscreen": [KEY_F11]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
@@ -664,7 +678,7 @@ func _inputs() -> void:
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
 	var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_A; InputMap.action_add_event("jump", b)
-	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER]]:
+	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
 ## vue de côté pour les captures
@@ -761,6 +775,7 @@ func _update_body(dt: float) -> void:
 				lift = maxf(lift, core.height(p.x + hd2.x * d + side.x * sd, p.z + hd2.y * d + side.y * sd) - p.y - tan_s * d)
 	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
 	if _lift > 0.002: body.global_position.y += _lift
+	if menu.visible and menu.page == "home": body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
 	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += 0.09 * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
@@ -1015,6 +1030,9 @@ func _build_ui() -> void:
 		var bb := StyleBoxFlat.new(); bb.bg_color = e[1]; bb.set_corner_radius_all(3); hud_bar.add_theme_stylebox_override(e[0], bb)
 	hud_info = _label(28, Color(1, 1, 1, 0.92)); hud_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hv.add_child(hud_info)
 	hud_fps = _label(26, Color(0.75, 1.0, 0.7)); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(24, 16))
+	# découvertes : une ligne en bas, au milieu
+	hud_find = _panel(Color(GameMenu.INK, 0.74), 24, 7); _place(hud_find, Control.PRESET_CENTER_BOTTOM, Vector2(0, -118)); hud_find.visible = false
+	hud_found = _label(30, Color.WHITE, font_bold); hud_found.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hud_find.add_child(hud_found)
 	# rappel des commandes, seulement au début
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    R recommencer    T revenir sur la piste    M plan    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
@@ -1033,7 +1051,7 @@ func _build_ui() -> void:
 	map_view.teleport.connect(_spawn_at_lift); map_view.teleport_at.connect(_spawn_at); map_view.info = _map_info
 	for l in chrono.lines:
 		if not l.has("glade"): map_view.races.append({"at": l.a[0], "col": DIFF.get(l.diff, ["", Color.GRAY])[1], "line": l})
-	map_view.chrono = chrono; map_view.race.connect(_start_race)
+	map_view.wild = wild_lines(); mini_map.wild = map_view.wild; map_view.chrono = chrono; map_view.race.connect(_start_race)
 	map_view.closed.connect(func(): _toggle_map(false))
 	ui.add_child(map_view)
 	menu = GameMenu.new(font, font_bold); menu.action.connect(_menu); ui.add_child(menu)
@@ -1045,8 +1063,59 @@ func _build_ui() -> void:
 		else: t += ("\n" if t != "" else "") + "Record  " + GameMenu.fmt(r.best)
 		if g != "": t += "\n" + g
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
+	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(_fade)
+	map_view.places = monde.places; map_view.found = monde.found; mini_map.places = monde.places; mini_map.found = monde.found; menu.carnet = _carnet
 	flakes = _make_flakes(); add_child(flakes)
 	_apply_options()
+
+## à l'ombre d'une montagne trop lointaine pour la carte d'ombres : un écran invisible, entre le soleil et le skieur, lui coupe la lumière
+var _screen: MeshInstance3D
+var _shade_t := 0.0
+var _shade_k := 0.0
+var _shaded := false
+func _shade(dt: float) -> void:
+	_shade_t -= dt; var d := sun.global_basis.z.normalized()
+	if _shade_t <= 0.0:
+		_shade_t = 0.2; _shaded = false; var r := 25.0
+		while r < 5000.0 and not _shaded:
+			var p := v_pos + d * r; _shaded = _ground(p.x, p.z) > p.y + 1.5 + r * 0.004; r *= 1.16
+	_shade_k = move_toward(_shade_k, 1.0 if _shaded else 0.0, dt * 1.6)
+	if _screen == null:
+		_screen = MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(7, 7, 0.1); _screen.mesh = b; _screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(_screen)
+	_screen.visible = _shade_k > 0.0
+	if _screen.visible: _screen.global_basis = sun.global_basis; _screen.global_position = v_pos + d * 9.0 + sun.global_basis.x * 7.5 * (1.0 - _shade_k)
+
+## ligne de découverte, en bas de l'écran ; une nouvelle remplace la précédente
+var hud_find: PanelContainer
+var hud_found: Label
+var _find_t := 0.0
+func _tell(t: String, dur := 4.0, col := Color.WHITE) -> void:
+	hud_found.text = t; hud_found.modulate = col; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
+const SORT := {"sommet": "Sommet", "col": "Col", "village": "Village", "restaurant": "Restaurant", "trouvaille": "Trouvaille", "secret": "Secret", "lieu": "Lieu"}
+func _found(l: Dictionary, n: int, total: int) -> void:
+	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.queue_redraw(); mini_map.queue_redraw()
+	_tell("%s découvert   ·   %s   ·   %s" % [SORT[l.k], l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]] if l.k != "trouvaille" else "%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
+func _star(n: int, total: int, row: int) -> void:
+	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)])); feats.style += 10 * mini(row, 8)
+	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total] + ("   ·   %d à la suite" % row if row > 1 else "")
+	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0: t = "%d étoiles : tenue « %s » débloquée   (Échap, Réglages)" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0, Color(1.0, 0.84, 0.45)); return
+	_tell(t, 2.6, Color(1.0, 0.88, 0.58))
+
+## remontée la plus proche, quand on s'arrête à son départ
+var _at_lift := -1
+func _lift_here() -> void:
+	_at_lift = -1; var p := Vector2(skier.pos.x, skier.pos.z); var bd := 34.0
+	if slalom.state != "off" or skier.speed() > 7.0 or skier.crash_t > 0.0: return
+	for i in lifts.size():
+		if lifts[i].has("line"): continue
+		var d: float = p.distance_to(lifts[i].bottom)
+		if d < bd: bd = d; _at_lift = i
+	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)], 0.3)
+func _ride() -> void:
+	if _at_lift < 0 or _fade.color.a > 0.0: return
+	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
+	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): _spawn_at_lift(i)); tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
+var _fade: ColorRect
 
 func _open_pause() -> void:
 	menu.open("pause", {"slalom": slalom.state != "off", "start": home_spot[3], "feats": _feats()})
@@ -1064,7 +1133,8 @@ func _menu(id: String) -> void:
 		"slalom": menu.close(); _start_slalom()
 		"restart": menu.close(); _restart()
 		"map": menu.close(); _toggle_map(true)
-		"options": menu.open("options")
+		"options": menu.stars = monde.total_stars().x; menu.open("options")
+		"carnet": menu.open("carnet")
 		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
 		"back": menu.open("options") if menu.page == "bench" else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
@@ -1108,7 +1178,7 @@ func _toggle_map(on: bool) -> void:
 	skier._need_release = true
 	if on:
 		map_view.center = Vector2(skier.pos.x, skier.pos.z)
-		map_view.mpp = 2.4
+		map_view.mpp = 14.0 if not _map_seen else 3.2; _map_seen = true      # la première fois, tout le domaine
 		map_view.player = skier.pos; map_view.player_yaw = skier.yaw
 		map_view.queue_redraw()
 
@@ -1255,7 +1325,7 @@ func _track_run(dt: float) -> void:
 	var stepd := skier.pos.distance_to(run.last)
 	if stepd < 10.0: run.dist += stepd
 	run.last = skier.pos
-	chrono.step(dt, skier, run); _brush_end(dt)
+	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos); _lift_here()
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -1281,6 +1351,12 @@ func _brush_end(dt: float) -> void:
 	var n: int = _brush[0]; _brush = [0, 0.0]
 	if n < 3: return
 	var pts := 10 * n * (n + 1) / 2; feats.style += pts; feats.near = maxi(feats.near, n); _message("%d sapins frôlés   +%d" % [n, pts], 1.8)
+
+## progression par secteur, pour la page « Carnet » du menu
+func _carnet() -> Array:
+	var o := []
+	for s in ["Arc 1600", "Arc 1800", "Vallandry – Peisey", "Arc 2000", "Aiguille Rouge", "Villaroger"]: o.append([s, monde.total_places(s), monde.total_stars(s)])
+	o.append(["Tout le domaine", monde.total_places(), monde.total_stars()]); return o
 
 ## exploits depuis le lancement du jeu, montrés dans le menu Échap
 var feats := {"style": 0, "jump": 0.0, "pts": 0, "trick": "", "near": 0}
@@ -1320,6 +1396,7 @@ func _jumped(j: Dictionary) -> void:
 	_message("%s%s   +%d" % [k.name, "  posé !" if j.clean else "", pts], 2.4)
 	if pts >= 500: audio.play("gate", 0.35)
 
+func wild_lines() -> Array: return chrono.lines.filter(func(l): return l.has("free"))
 const DIFF := {"novice": ["verte", Color(0.13, 0.64, 0.29)], "easy": ["bleue", Color(0.12, 0.44, 0.88)], "intermediate": ["rouge", Color(0.85, 0.15, 0.17)],
 	"advanced": ["noire", Color(0.1, 0.1, 0.1)], "expert": ["noire", Color(0.1, 0.1, 0.1)], "freeride": ["itinéraire", Color(0.94, 0.54, 0.11)]}
 
@@ -1346,6 +1423,21 @@ func _piste_at(x: float, z: float) -> Array:
 				if d < bd: bd = d; best = seg
 	return best
 
+## hors-piste : l'itinéraire suivi, sinon le lieu déjà découvert le plus proche
+func _where(p: Vector2) -> String:
+	var bd := 45.0; var o := ""
+	for s in _wild:
+		if absf(s[0].x - p.x) > 80.0 or absf(s[0].y - p.y) > 80.0: continue
+		var d := Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p)
+		if d < bd: bd = d; o = "   ·   " + str(s[2])
+	if o != "": return o
+	bd = 650.0
+	for l in monde.places:
+		if l.k in ["trouvaille", "decor", "secret"] or not monde.found.has(l.n): continue
+		var d := Vector2(l.x, l.z).distance_to(p)
+		if d < bd: bd = d; o = "   ·   " + str(l.n)
+	return o
+
 func _update_hud(dt: float) -> void:
 	var hide := menu.visible
 	for c in [hud_badge, mini_map, hud_speed.get_parent().get_parent(), hud_msg]: c.visible = not hide
@@ -1357,7 +1449,9 @@ func _update_hud(dt: float) -> void:
 		var dinfo: Array = DIFF.get(ps[3], ["", Color.GRAY])
 		hud_piste.text = str(ps[2]); tone = dinfo[1]
 	else:
-		hud_piste.text = "Hors-piste" if skier.on_piste < 0.3 else "Liaison"
+		_area_t -= dt
+		if _area_t <= 0.0: _area_t = 0.4; _area = _where(Vector2(skier.pos.x, skier.pos.z))
+		hud_piste.text = ("Hors-piste" + _area) if skier.on_piste < 0.3 else "Liaison"
 		tone = Color(0.78, 0.40, 0.05) if skier.on_piste < 0.3 else Color(0.25, 0.32, 0.42)
 	if sb.bg_color != tone: sb.bg_color = tone
 	var racing := slalom.state in ["run", "count"] and not hide
@@ -1385,6 +1479,7 @@ func _update_hud(dt: float) -> void:
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
 	hud_fps.visible = bench.on or bool(menu.opts.fps)
 	if hud_fps.visible: hud_fps.text = bench.label() if bench.on else "%d images/s" % Engine.get_frames_per_second()
+	_find_t -= dt; hud_find.visible = _find_t > 0.0 and not hide and not map_view.visible; hud_find.modulate.a = clampf(_find_t * 2.5, 0.0, 1.0); hud_find.position.x = (hud_find.get_parent_control().size.x if hud_find.get_parent_control() != null else get_viewport().get_visible_rect().size.x) / 2.0 - hud_find.size.x / 2.0
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""

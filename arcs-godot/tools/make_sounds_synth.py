@@ -75,6 +75,11 @@ m = np.zeros(int(SR * 1.9))
 for i, f in enumerate((659, 831, 988, 1319)):
     x = tone([f], 1.2, .38); a = int(SR * .13 * i); m[a:a + len(x)] += x[:len(m) - a]
 save('medal.wav', m, .6)
+save('star.wav', tone([1047, 1568], .7, .16, harm=(1, .22, .06)) + np.pad(tone([2093], .62, .12, harm=(1, .1)), (int(SR * .7) - int(SR * .62), 0)) * .5, .34)
+m = np.zeros(int(SR * 1.8))
+for i, f in enumerate((523, 784, 1047)):
+    x = tone([f], 1.3, .42, att=.012, harm=(1, .25, .05)); a = int(SR * .16 * i); m[a:a + len(x)] += x[:len(m) - a]
+save('find.wav', m, .42)
 n = int(SR * .5); save('jump.wav', band(rng.standard_normal(n), 300, 2600) * env(n, .03, .11) + band(pink(n), 60, 260) * env(n, .005, .06) * 1.5, .6)
 n = int(SR * .55); t = np.arange(n) / SR; save('whoosh.wav', band(pink(n), 250, 2400) * np.exp(-((t - .2) / .09) ** 2), .8)
 N = SR * 4; t = np.arange(N + SR) / SR; mot = sum(np.sin(2 * np.pi * f * t + p) * a for f, p, a in ((50, 0, 1), (100, 1, .6), (149.5, 2, .3), (212, .4, .15)))

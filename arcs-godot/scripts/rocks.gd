@@ -76,10 +76,13 @@ func _cell(cell: Vector2i, all: PackedInt32Array) -> Array:
 		var ids: PackedInt32Array = sets[k]; var b := PackedFloat32Array(); b.resize(ids.size() * 16); var o := 0
 		for i in ids:
 			var r := _raw[i * 6 + 2]; var q := _basis(i, k == 20).scaled_local(Vector3.ONE * r); var v := 0.85 + fmod(i * 0.618, 1.0) * 0.35
-			b[o] = q.x.x; b[o + 1] = q.y.x; b[o + 2] = q.z.x; b[o + 3] = xs[i] - c.x; b[o + 4] = q.x.y; b[o + 5] = q.y.y; b[o + 6] = q.z.y; b[o + 7] = _hf.height(xs[i], zs[i]) - r * (0.02 if k == 20 else 0.12) - c.y
+			b[o] = q.x.x; b[o + 1] = q.y.x; b[o + 2] = q.z.x; b[o + 3] = xs[i] - c.x; b[o + 4] = q.x.y; b[o + 5] = q.y.y; b[o + 6] = q.z.y; b[o + 7] = _hf.height(xs[i], zs[i]) - (r * 0.02 if k == 20 else _sink(i)) - c.y
 			b[o + 8] = q.x.z; b[o + 9] = q.y.z; b[o + 10] = q.z.z; b[o + 11] = zs[i] - c.z; b[o + 12] = v; b[o + 13] = v * 0.985; b[o + 14] = v * 0.97; b[o + 15] = 1.0; o += 16
 		out.append([k, c, b])
 	return out
+
+## enfoncement : sur une pente raide, le bloc sort de la neige au lieu d'y être posé comme une barque
+func _sink(i: int) -> float: return _raw[i * 6 + 2] * (0.12 + 0.42 * smoothstep(0.90, 0.62, _hf.normal(xs[i], zs[i], 4.0).y))
 
 ## le bloc penche à moitié avec la pente, comme une dalle qui affleure
 func _basis(i: int, talus := false) -> Basis:
@@ -102,7 +105,7 @@ func _sdf(k: int, q: Vector3) -> float:
 	return lerpf(a, lerpf(lerpf(_vol[o + X], _vol[o + X + 1], w), lerpf(_vol[o + X + NX], _vol[o + X + NX + 1], w), v), u)
 
 func _frame(i: int) -> Array:
-	if not _inv.has(i): var b := _basis(i); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - _raw[i * 6 + 2] * 0.12, zs[i])]
+	if not _inv.has(i): var b := _basis(i); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - _sink(i), zs[i])]
 	return _inv[i]
 
 ## dessus de rocher à la verticale de (x, z), sous la hauteur y (-INF s'il n'y en a pas)

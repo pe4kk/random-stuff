@@ -4,8 +4,9 @@ shader_type spatial;
 varying vec4 v_air;
 uniform float flat_deck = 1.0;      // balcons dessinés à plat (au loin) ; près des pistes, ils sont en relief (Station._balconies)
 global uniform vec3 g_mood;
+#include "res://shaders/ombre.gdshaderinc"
 varying flat vec2 v_b;      // constant par façade : interpolé, le tirage des vitres grésillait
-void vertex() { v_b = UV2; if (!IN_SHADOW_PASS) v_air = air_objet((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
+void vertex() { v_b = UV2; if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(w); } }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void fragment() {
 	vec3 c = COLOR.rgb;
@@ -29,7 +30,7 @@ void fragment() {
 	float on = step(mix(0.93, 0.62, g_mood.z), h); glass = mix(glass, lit * 0.5, on);
 	float hb2 = hash12(id * 1.7 + v_b.x * 31.0); lit = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2);      // lampes chaudes ou claires, fortes ou tamisées
 	lit *= 1.0 - 0.55 * step(f.y, 0.30 + 0.5 * fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1));      // rideaux, meubles
-	EMISSION = lit * on * win * fade * (0.12 + 0.9 * g_mood.z);
+	EMISSION = lit * on * win * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
 	fr *= step(0.13, hb);
 	vec3 wood = vec3(0.24, 0.125, 0.065) * (0.85 + 0.15 * step(0.5, fract(UV.x * 5.0)));
 	vec3 wall = mix(mix(c, c * 0.62, slab), wood, step(UV.y, 1.05));                       // soubassement en bois

@@ -24,7 +24,7 @@ var hf: HeightField
 var mask: Mask
 var sounds: Array[String] = []
 
-func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Font, spawns: Array, glades: Array) -> void:
+func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Font, spawns: Array, glades: Array, wild := []) -> void:
 	hf = h; mask = m
 	var gj = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else null
 	if gj is Dictionary: guide = gj
@@ -44,6 +44,7 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 	var todo := []
 	for nm in by: todo.append(_line(nm, by[nm], spawns))
 	for i in glades.size(): todo.append(_glade("Forêt %d" % (i + 1), glades[i], flags))
+	for w in wild: var l := _glade(w[0], w[1], flags, 6.5); l.erase("glade"); l.free = true; todo.append(l)
 	for l in todo:
 		if l.is_empty(): continue
 		var nm: String = l.name
@@ -71,13 +72,13 @@ static func paint(tool: SurfaceTool, h: HeightField, e: Array, finish: bool) -> 
 			for k in [0, 2, 1, 0, 3, 2]: tool.set_color(col); tool.set_normal(Vector3.UP); tool.add_vertex(v[k])
 
 ## couloir en forêt : mêmes lignes, et des fanions verts de part et d'autre pour suivre le tracé
-func _glade(nm: String, raw: PackedVector2Array, flags: Array) -> Dictionary:
+func _glade(nm: String, raw: PackedVector2Array, flags: Array, wide := 3.6) -> Dictionary:
 	var cv := Curve2D.new(); for q in raw: cv.add_point(q)
 	var p := PackedVector2Array(); for i in int(cv.get_baked_length() / 6.0) + 1: p.append(cv.sample_baked(i * 6.0))
-	var a := _gate(p, 3); var b := _gate(p, p.size() - 3); a[2] = 4.0; b[2] = 4.0; var sd := 1.0
+	var a := _gate(p, 3); var b := _gate(p, p.size() - 3); a[2] = wide + 0.4; b[2] = wide + 0.4; var sd := 1.0
 	for k in range(10, p.size() - 8, 9):
-		var d := (p[k + 1] - p[k - 1]).normalized(); var q := p[k] + Vector2(-d.y, d.x) * sd * 3.6; sd = -sd
-		flags.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + (PI if sd > 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, hf.height(q.x, q.y), q.y)), Color(0.10, 0.75, 0.32)])
+		var d := (p[k + 1] - p[k - 1]).normalized(); var q := p[k] + Vector2(-d.y, d.x) * sd * wide; sd = -sd
+		flags.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + (PI if sd > 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, hf.height(q.x, q.y), q.y)), Color(0.10, 0.75, 0.32) if wide < 5.0 else Color(0.98, 0.50, 0.05)])
 	return {"name": nm, "diff": "freeride", "p": p, "s0": 3, "s1": p.size() - 3, "a": a, "b": b, "glade": true}
 
 func medal(nm: String, t: float) -> String:
@@ -207,10 +208,10 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if u >= 0.0: r.time += dt * u; live.erase(r); _done(r, run); continue
 		r.time += dt
 		var bd := INF; var bk: int = r.k
-		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + 14)):
+		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
 			var d: float = l.p[k].distance_to(p)
 			if d < bd: bd = d; bk = k
-		r.k = bk; r.away = r.away + dt if bd > (26.0 if l.has("glade") else LEAVE) or sk.pos.y > r.top + 8.0 else 0.0
+		r.k = bk; r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE) or sk.pos.y > r.top + 8.0 else 0.0
 		var f: float = float(r.k - l.s0) / (l.s1 - l.s0)
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1

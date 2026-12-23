@@ -19,6 +19,15 @@ var meshes: Array[MeshInstance3D] = []
 var cuffs: Array[Node3D] = []          # colliers des chaussures : suivent le tibia
 const ANKLE := Vector3(0, 0.173, -0.045)   # pivot de cheville dans le repère du ski
 
+## tenues débloquées avec les étoiles : [veste, pantalon, bandes]
+const WEAR := [[Color(0.72, 0.07, 0.09), Color(0.05, 0.055, 0.07), Color(0.05, 0.06, 0.08)], [Color(0.045, 0.07, 0.20), Color(0.045, 0.05, 0.07), Color(0.80, 0.42, 0.05)], [Color(0.03, 0.22, 0.13), Color(0.20, 0.15, 0.10), Color(0.75, 0.66, 0.45)],
+	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)]]
+var _wear := {}
+func wear(i: int) -> void:
+	for nm in _wear:
+		var up: bool = nm in ["Veste", "Manches"]
+		_wear[nm].set_shader_parameter("main_color", WEAR[i][0 if up else 1]); _wear[nm].set_shader_parameter("accent", WEAR[i][2] if up else (WEAR[i][1] as Color) * 1.5)
+
 func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07)) -> void:
 	var sc: Node3D = load("res://models/human.glb").instantiate()
 	add_child(sc)
@@ -54,7 +63,7 @@ func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
-	cloth = mat_for["Veste"]
+	cloth = mat_for["Veste"]; _wear = mat_for
 	var P := func(nb: String) -> Vector3: return t * (rest[nb] as Transform3D).origin
 	var pelvis: Vector3 = P.call("pelvis")
 	var head_j: Vector3 = P.call("head")

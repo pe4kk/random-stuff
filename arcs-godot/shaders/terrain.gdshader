@@ -225,6 +225,7 @@ void fragment() {
 	nw = mix(nw, n, rock);
 	// --- forêts lointaines et fond de vallée
 	float forest = in_core ? m.g * smoothstep(2900.0, 3300.0, dist) : texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
+	if (!in_core) forest = max(forest, 0.10 * (1.0 - smoothstep(1100.0, 2600.0, mc - core_half)) * (1.0 - smoothstep(1700.0, 1950.0, p.y)));
 	if (forest > 0.02) {
 		// masses pleines à lisière déchiquetée, percées de clairières
 		float e = vnoise(p.xz / 85.0) * 0.55 + vnoise(p.xz / 26.0) * 0.25 + mix(vnoise(p.xz / 4.0), 0.5, smoothstep(2500.0, 7000.0, dist)) * 0.20;
@@ -232,10 +233,16 @@ void fragment() {
 		float gully = in_core ? 0.0 : (H(p.xz + vec2(70.0, 0.0)) + H(p.xz - vec2(70.0, 0.0)) + H(p.xz + vec2(0.0, 70.0)) + H(p.xz - vec2(0.0, 70.0))) * 0.25 - p.y;
 		forest *= 1.0 - 0.8 * smoothstep(1.5, 7.0, gully);
 		float cover = smoothstep(0.38, 0.52, forest + (e - 0.5) * 0.75);
+		if (!in_core) {      // juste après le dernier vrai sapin : la même forêt clairsemée, dessinée arbre par arbre
+			float ring = 1.0 - smoothstep(1100.0, 2600.0, mc - core_half); vec2 tq = p.xz / 13.0, tc = floor(tq); float fwt = max(fwidth(tq.x), fwidth(tq.y)), th = hash12(tc), dens = (0.16 + 0.75 * forest) * smoothstep(0.30, 0.62, vnoise(p.xz / 120.0) + 0.35 * forest) * (1.0 - smoothstep(1650.0, 1950.0, p.y));
+			float dot_ = step(th, dens) * (1.0 - smoothstep(0.13 + 0.10 * fract(th * 23.0), 0.17 + 0.10 * fract(th * 23.0) + max(0.06, fwt), length((fract(tq) - 0.5 - (vec2(fract(th * 57.0), fract(th * 91.0)) - 0.5) * 0.4) * vec2(1.0, 1.25))));
+			cover = mix(cover, mix(dot_, dens * 0.22, smoothstep(0.25, 0.7, fwt)), ring);
+		}
 		alb = mix(alb, mix(vec3(0.042, 0.082, 0.085), vec3(0.055, 0.100, 0.098), step(0.5, vnoise(p.xz / 210.0))) * (0.85 + 0.3 * id), cover * (1.0 - rock));
 	}
 	float line = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
 	float ground = in_core ? 0.0 : 1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0);
+	ground *= smoothstep(1800.0, 5200.0, mc - core_half);      // pas de terre nue au pied des pistes
 	alb = mix(alb, mix(vec3(0.27, 0.28, 0.19), vec3(0.38, 0.35, 0.25), id), ground * (1.0 - forest * 0.7));
 
 	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);

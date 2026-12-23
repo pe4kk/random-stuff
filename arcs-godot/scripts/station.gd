@@ -33,6 +33,8 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/objet.gdshader")
 	var g: Node3D = load("res://models/station.glb").instantiate()
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
+	g.free(); g = load("res://models/monde.glb").instantiate()
+	for mi in g.find_children("GareTram", "MeshInstance3D", true, false): kit["GareTram"] = mi.mesh
 	g.free()
 	for l in features["lifts"]: _lift(l)
 	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
@@ -91,6 +93,7 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
 			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
 			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
+		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 13.0, "Gare !"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
 		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.5, "Cabane !")
 		"Depart", "Arrivee":
 			var w := 3.6 if nm == "Depart" else 7.1
@@ -119,9 +122,9 @@ func _lift(l: Dictionary) -> void:
 	var towers: Array[Vector2] = []
 	for i in range(1, pts.size() - 1):
 		if pts[i].distance_to(a) > 20.0 and pts[i].distance_to(b) > 20.0: towers.append(pts[i])
-	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 5.0), a.y)]
+	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 8.0 if tram else 5.0), a.y)]
 	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (18.0 if tram else (13.0 if cabin else 10.0))), q.y))
-	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 5.0), b.y))
+	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 8.0 if tram else 5.0), b.y))
 	# un siège descend à 2,9 m sous le câble (une perche à 2,5 m) : on rehausse ou on ajoute des pylônes jusqu'à ce que tout passe au-dessus de la neige
 	var need := 3.6 if drag else ((8.6 if tram else 6.6) if cabin else 5.7)
 	for pass_ in 40:
@@ -190,7 +193,11 @@ func _lift(l: Dictionary) -> void:
 		var yaw := atan2(d.x, d.z)
 		var gy := _ground(k.x, k.z)
 		if drag:
-			_many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.2, k.z) + Vector3(d.z, 0, -d.x) * 4.0), tint]], 1500.0, root)
+			var sd := 4.0 if mask.piste(k.x + d.z * 4.0, k.z - d.x * 4.0) <= mask.piste(k.x - d.z * 4.0, k.z + d.x * 4.0) else -4.0      # du côté où l'on ne skie pas
+			if mask.piste(k.x + d.z * sd, k.z - d.x * sd) < 0.6: _many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.2, k.z) + Vector3(d.z, 0, -d.x) * sd), tint]], 1500.0, root)
+		elif tram:
+			_many("GareTram", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy, k.z)), Color(0.45, 0.035, 0.03)]], 4000.0, root)
+			_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 1.9, k.z) + d * 9.88, yaw, 0.012, 350.0, Color(1, 1, 1))
 		else:
 			_many("Gare", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.25, k.z)), tint]], 3000.0, root)
 			_many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, _ground(k.x + d.z * 8.5, k.z - d.x * 8.5) - 0.3, k.z) + Vector3(d.z, 0, -d.x) * 8.5), tint]], 1500.0, root)

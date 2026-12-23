@@ -14,8 +14,12 @@ func _initialize() -> void:
 		for i in 60 * (420 if l.p.size() < 700 else 900):
 			var q := Vector2(s.pos.x, s.pos.z)
 			while k < p.size() - 1 and q.distance_to(p[k]) < maxf(8.0, s.speed() * 0.8): k += 1
+			if l.has("free"):                                          # hors-piste : on ne remonte pas chercher un point manqué
+				var bi := k; var bq := 1e9
+				for j in range(maxi(0, k - 12), mini(p.size(), k + 25)): if p[j].distance_to(q) < bq: bq = p[j].distance_to(q); bi = j
+				k = mini(p.size() - 1, maxi(k if k - bi < 12 else bi, bi + 3 + int(s.speed() * 0.15)))
 			var a := p[k] - q; var e := wrapf(s.yaw - atan2(a.x, a.y), -PI, PI)
-			var vm := 55.0 if not l.has("glade") else 36.0
+			var vm := 55.0 if not l.has("glade") and not l.has("free") else 36.0 if l.has("glade") else 46.0
 			if fast:                                                    # freine avant les courbes : plus le tracé tourne dans les 60 m, moins il va vite
 				var bend := 0.0; var j := k
 				while j < p.size() - 4 and (j - k) * 6 < 60: bend = maxf(bend, absf((p[j + 1] - p[j]).angle_to(p[j + 3] - p[j + 2]))); j += 1
