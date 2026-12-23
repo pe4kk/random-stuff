@@ -4,3 +4,4 @@
 zones/A/core_steep.f32
 zones/[B-Z]/*
 !zones/[B-Z]/zone.json
+__pycache__/
