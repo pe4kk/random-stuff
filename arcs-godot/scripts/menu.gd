@@ -7,6 +7,7 @@ const ACCENT := Color(1.0, 0.48, 0.12)
 const INK := Color(0.045, 0.085, 0.14)
 var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0}
 var page := ""
+var result := ""
 var bold: Font
 var _box: VBoxContainer
 var _shade: TextureRect
@@ -72,7 +73,10 @@ func open(p: String, data := {}) -> void:
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_cycle("Secousses de caméra", ["Non", "Oui"], "shake")
-			_gap(12); button("Retour", "back")
+			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
+		"bench":
+			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
+			first = button("Copier le résultat", "copy"); button("Refaire le test", "bench"); button("Retour", "back")
 	if first: first.grab_focus.call_deferred()
 
 ## la crête des Arcs, au trait, au-dessus du titre

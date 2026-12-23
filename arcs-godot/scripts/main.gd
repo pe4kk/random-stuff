@@ -17,6 +17,7 @@ var hud_piste: Label
 var hud_msg: Label
 var tracks: Tracks
 var wake: Wake
+var bench: Bench
 var spray: GPUParticles3D
 var plume: GPUParticles3D          # poudreuse : grande gerbe d'éclats
 var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrière
@@ -128,6 +129,8 @@ func _ready() -> void:
 	tracks = Tracks.new(Mood.sun_dir(1))
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	wake = Wake.new(core, tex.sun_core); add_child(wake)
+	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
+	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
@@ -387,13 +390,15 @@ func _process(dt: float) -> void:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
 		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
-		if Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
+		if bench.on:
+			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
+		elif Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page == "options": _menu("back")
+			elif menu.page in ["options", "bench"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
 			elif not menu.visible: _open_pause()
-		if Input.is_action_just_pressed("map") and not menu.visible: _toggle_map(not map_view.visible)
-		if Input.is_action_just_pressed("reset") and not menu.visible: _restart()
+		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
+		if Input.is_action_just_pressed("reset") and not menu.visible and not bench.on: _restart()
 		if Input.is_action_just_pressed("camera") and not menu.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
 		var frozen := menu.visible or map_view.visible
 		var hold := frozen or slalom.state == "count"
@@ -402,6 +407,7 @@ func _process(dt: float) -> void:
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"),
 			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
 		}
+		if bench.on: inp = bench.input()
 		if not args.has("shot") and not hold:
 			acc += dt
 			while acc >= STEP:
@@ -1044,7 +1050,9 @@ func _menu(id: String) -> void:
 		"restart": menu.close(); _restart()
 		"map": menu.close(); _toggle_map(true)
 		"options": menu.open("options")
-		"back": menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
+		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
+		"back": menu.open("options") if menu.page == "bench" else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
@@ -1360,7 +1368,8 @@ func _update_hud(dt: float) -> void:
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
 	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _hint_t = 12.0      # première fois sur les skis, d'où qu'on parte
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
-	if hud_fps.visible: hud_fps.text = "%d images/s" % Engine.get_frames_per_second()
+	hud_fps.visible = bench.on or bool(menu.opts.fps)
+	if hud_fps.visible: hud_fps.text = bench.label() if bench.on else "%d images/s" % Engine.get_frames_per_second()
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
