@@ -102,7 +102,7 @@ func _ready() -> void:
 	terrain = Terrain.new(core, mid, far, tex)
 	add_child(terrain)
 	mask = Mask.new("res://data/core_mask_low.png")
-	forest = Forest.new("res://data/forest.f32", core, mask)
+	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
 	solids = Solids.new(core); _nature()
@@ -1329,13 +1329,14 @@ func _update_hud(dt: float) -> void:
 	hud_speed.text = str(roundi(skier.speed() * 3.6))
 	hud_alt.text = "km/h   ·   %d m" % roundi(skier.pos.y)
 	var ps := _piste_at(skier.pos.x, skier.pos.z)
-	var sb: StyleBoxFlat = hud_badge.get_theme_stylebox("panel")
+	var sb: StyleBoxFlat = hud_badge.get_theme_stylebox("panel"); var tone: Color
 	if ps.size() > 0 and str(ps[2]) != "":
 		var dinfo: Array = DIFF.get(ps[3], ["", Color.GRAY])
-		hud_piste.text = str(ps[2]); sb.bg_color = dinfo[1]
+		hud_piste.text = str(ps[2]); tone = dinfo[1]
 	else:
 		hud_piste.text = "Hors-piste" if skier.on_piste < 0.3 else "Liaison"
-		sb.bg_color = Color(0.78, 0.40, 0.05) if skier.on_piste < 0.3 else Color(0.25, 0.32, 0.42)
+		tone = Color(0.78, 0.40, 0.05) if skier.on_piste < 0.3 else Color(0.25, 0.32, 0.42)
+	if sb.bg_color != tone: sb.bg_color = tone
 	var racing := slalom.state in ["run", "count"] and not hide
 	hud_msg.modulate = Color(1.0, 0.36, 0.30) if racing and slalom.bad and slalom.split_t > 0.0 else Color.WHITE
 	if slalom.state == "done":
@@ -1363,7 +1364,8 @@ func _update_hud(dt: float) -> void:
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
-	hud_msg.visible = hud_msg.text != "" and not hide; hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
+	hud_msg.visible = hud_msg.text != "" and not hide
+	if hud_msg.offset_left != 0.0 or hud_msg.offset_right != 0.0: hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	var at := Vector2(skier.pos.x, skier.pos.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
 	if at.distance_squared_to(mini_map.center) > 0.5 or absf(angle_difference(skier.yaw, mini_map.player_yaw)) > 0.02:
 		mini_map.center = at; mini_map.player = skier.pos; mini_map.player_yaw = skier.yaw; mini_map.queue_redraw()

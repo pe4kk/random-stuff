@@ -11,7 +11,7 @@ uniform float shadow_all = 0.0;          // 1 : porte aussi l'ombre du niveau pl
 global uniform vec3 g_eye;
 varying flat vec2 v_show;
 varying vec3 v_tint;
-void vertex() { float v = INSTANCE_CUSTOM.r; v_tint = vec3(v, v * INSTANCE_CUSTOM.a, v * 0.98);
+void vertex() { float v = abs(INSTANCE_CUSTOM.r); v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);      // signes : espèce, pour les modèles de loin
 	// le pied (bourrelet de neige, bas du tronc) suit la pente du terrain
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);

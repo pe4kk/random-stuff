@@ -193,10 +193,15 @@ func _lift(l: Dictionary) -> void:
 	for q in path: box = box.expand(q)
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
-	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "half": cum[up.size() - 1], "t": -1.0})
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0})
+
+func _outside(b: AABB, planes: Array[Plane]) -> bool:
+	for p in planes:
+		if p.distance_to(b.get_support(-p.normal)) > 0.0: return true
+	return false
 
 func update(dt: float, cam: Vector3) -> void:
-	_t += dt
+	_t += dt; var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
 	lift_near = 1e9
 	for l in lines:
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
@@ -208,6 +213,8 @@ func update(dt: float, cam: Vector3) -> void:
 			for m in l.mms:
 				if m.visible_instance_count != 0: m.visible_instance_count = 0
 			l.t = -1.0
+		# câble entier hors champ, et assez loin pour que ses sièges ne projettent pas d'ombre : rien à déplacer (remis en place dès qu'il revient)
+		if vis and dc > 165.0 and l.mms.size() > 1 and _outside(l.far_box, planes): l.t = -1.0; continue
 		# au loin, on ne déplace les sièges que lorsqu'ils ont avancé de près d'un pixel
 		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013): continue
 		l.t = _t

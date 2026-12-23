@@ -9,6 +9,7 @@ const BASE := 1.0         # taille de maille du niveau 0 (m)
 
 var material: ShaderMaterial
 const Q := N / 4          # côté d'un bloc
+const STRIP := 8
 var rings: Array = []     # par niveau : [[MeshInstance3D, Rect2i], …]
 var _last: Array[Vector2] = []
 var _cache := {}
@@ -41,7 +42,7 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 				mi.mesh = _block(r); mi.material_override = material
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
-				blocks.append([mi, r])
+				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
 		rings.append(blocks); _tiles.append({})
 		_last.append(Vector2(INF, INF))
 
@@ -53,10 +54,11 @@ func _block(r: Rect2i) -> ArrayMesh:
 	var idx := PackedInt32Array()
 	for j in range(r.position.y, r.end.y + 1):
 		for i in range(r.position.x, r.end.x + 1): verts.append(Vector3(i, 0, j))
-	for j in r.size.y:
-		for i in r.size.x:
-			var a := j * w + i
-			idx.append_array(PackedInt32Array([a, a + 1, a + w, a + 1, a + w + 1, a + w]))
+	for i0 in range(0, r.size.x, STRIP):      # par bandes étroites : la carte garde les sommets de la rangée précédente en mémoire
+		for j in r.size.y:
+			for i in range(i0, mini(i0 + STRIP, r.size.x)):
+				var a := j * w + i
+				idx.append_array(PackedInt32Array([a, a + 1, a + w, a + 1, a + w + 1, a + w]))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -87,13 +89,18 @@ func _tile(l: int, k: Vector2i, t: float) -> Vector2:
 	return d[k]
 
 ## boîte englobante d'un bloc, avec une marge selon sa taille
-func _bounds(l: int, r: Rect2i, s: float, c: Vector2) -> AABB:
-	var lo := INF; var hi := -INF; var t := s * Q / 2.0
+func _bounds(l: int, b: Array, s: float, c: Vector2) -> AABB:
+	var r: Rect2i = b[1]; var t := s * Q / 2.0
 	var x0 := c.x + r.position.x * s; var z0 := c.y + r.position.y * s; var size := Vector2(r.size) * s
-	for j in range(floori(z0 / t), ceili((z0 + size.y) / t)):
-		for i in range(floori(x0 / t), ceili((x0 + size.x) / t)):
-			var v := _tile(l, Vector2i(i, j), t)
-			lo = minf(lo, v.x); hi = maxf(hi, v.y)
+	var i0 := floori(x0 / t); var j0 := floori(z0 / t); var span := Rect2i(i0, j0, ceili((x0 + size.x) / t) - i0, ceili((z0 + size.y) / t) - j0)
+	if span != b[2]:                      # mêmes carreaux qu'au recentrage précédent : mêmes altitudes
+		var a := INF; var z := -INF
+		for j in range(span.position.y, span.end.y):
+			for i in range(span.position.x, span.end.x):
+				var v := _tile(l, Vector2i(i, j), t)
+				a = minf(a, v.x); z = maxf(z, v.y)
+		b[2] = span; b[3] = Vector2(a, z)
+	var lo: float = b[3].x; var hi: float = b[3].y
 	var pad := minf(size.x * 0.22 + 4.0, 900.0); var deep := 400.0 if s > 100.0 else 0.0
 	return AABB(Vector3(r.position.x * s, lo - pad - deep, r.position.y * s), Vector3(size.x, hi - lo + 2.0 * pad + deep, size.y)).grow(s * 2.0)
 
@@ -113,7 +120,7 @@ func update(cam: Vector3) -> void:
 				var mi: MeshInstance3D = b[0]
 				if me:
 					mi.position = Vector3(c.x, 0.0, c.y)
-					mi.custom_aabb = _bounds(l, b[1], s, c)
+					mi.custom_aabb = _bounds(l, b, s, c)
 					if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0))
 		_last[l] = c

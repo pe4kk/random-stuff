@@ -256,5 +256,12 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 	if rec:
 		best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec}
 		if save:
-			var f := FileAccess.open(SAVE, FileAccess.WRITE)
-			if f: f.store_string(JSON.stringify(best))
+			_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
+			_writing = WorkerThreadPool.add_task(func():      # 20 ms de mise en forme et d'écriture : hors de l'image
+				var f := FileAccess.open(SAVE, FileAccess.WRITE)
+				if f: f.store_string(JSON.stringify(copy)))
+
+var _writing := -1
+func _flush() -> void:
+	if _writing >= 0: WorkerThreadPool.wait_for_task_completion(_writing); _writing = -1
+func _exit_tree() -> void: _flush()

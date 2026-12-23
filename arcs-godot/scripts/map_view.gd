@@ -25,6 +25,7 @@ var _moved := false
 var font: Font
 var info: Callable                # (monde) -> texte affiché sous la souris
 var _hover := Vector2(-1, -1)
+var _disc := PackedVector2Array()
 const BAR := 74.0                # bandeau du haut
 var sel := -1                    # sommet choisi au clavier ou à la manette
 
@@ -58,6 +59,9 @@ const GLADE := Color(0.25, 0.85, 0.45)
 func _glades(rad: float) -> void:
 	for l in lifts:
 		if not l.has("line"): continue
+		if mini:
+			if not l.has("line_box"): var b := Rect2(l.line[0], Vector2.ZERO); for q in l.line: b = b.expand(q); l.line_box = b
+			if not (l.line_box as Rect2).grow(rad * mpp + 1.0).has_point(center): continue
 		for q in l.line:
 			var p := world_to_screen(q)
 			if p.distance_to(size / 2.0) < rad: draw_circle(p, 2.6 if mini else 3.4, GLADE)
@@ -81,6 +85,12 @@ func _draw() -> void:
 		# carte circulaire : on dessine en bandes horizontales découpées au disque
 		var rad := size.x / 2.0
 		var n := 48
+		if maxf(absf(center.x), absf(center.y)) + rad * mpp < half:      # loin des bords du relevé : un seul polygone au lieu de 96 rectangles
+			n = 0
+			if _disc.is_empty(): for i in 96: _disc.append(Vector2.from_angle(TAU * i / 96.0))
+			var pts := PackedVector2Array(); var uvs := PackedVector2Array(); var o := (center + Vector2(half, half)) / (2.0 * half); var w := rad * mpp / (2.0 * half)
+			for d in _disc: pts.append(size / 2.0 + d * rad); uvs.append(o + d * w)
+			draw_colored_polygon(pts, Color(0.86, 0.89, 0.96), uvs, tex)
 		for i in n:
 			var y0 := size.y * i / n
 			var y1 := size.y * (i + 1) / n
