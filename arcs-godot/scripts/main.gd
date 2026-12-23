@@ -24,6 +24,7 @@ var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrièr
 var map_view: MapView
 var mini_map: MapView
 var cam_zoom := 1.0
+var _snowy := 0.0
 var features: Dictionary
 var lifts: Array = []
 var _piste_grid := {}
@@ -775,10 +776,14 @@ func _update_body(dt: float) -> void:
 				lift = maxf(lift, core.height(p.x + hd2.x * d + side.x * sd, p.z + hd2.y * d + side.y * sd) - p.y - tan_s * d)
 	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
 	if _lift > 0.002: body.global_position.y += _lift
-	if menu.visible and menu.page == "home": body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
+	if menu.visible and (menu.page == "home" or (menu.page == "options" and menu._from == "home")): body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
 	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += 0.09 * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
+	# poudre accrochée : elle vient avec la neige profonde et les chutes, elle s'envole avec la vitesse
+	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
+	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
+	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
 	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
@@ -812,8 +817,8 @@ func _update_camera(dt: float, snap: bool) -> void:
 	var look: Vector3
 	body.set_first_person(cam_mode == 2 and skier.crash_t <= 0.0)
 	if hands.is_empty():
-		for nm in ["MainD", "MainG"]:
-			var h := MeshInstance3D.new(); h.mesh = station.kit[nm]; h.material_override = station.mat; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; camera.add_child(h); hands.append(h)
+		for nm in ["g", "d"]:      # les vrais gants, manches et bâtons du skieur (tools/bake_mains.gd)
+			var h := MeshInstance3D.new(); h.mesh = load("res://models/main_%s.res" % nm); body.dress_hand(h); h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; camera.add_child(h); hands.append(h)
 	for i in 2:                               # deux mains symétriques devant soi : elles vivent avec la vitesse, les virages et l'élan
 		var sd := -1.0 if i == 0 else 1.0; var h: Node3D = hands[i]; h.visible = cam_mode == 2 and skier.crash_t <= 0.0
 		var bob := sin(skier.t * 9.0 + i * 1.3) * 0.004 * minf(1.0, sp / 12.0)
@@ -839,8 +844,8 @@ func _update_camera(dt: float, snap: bool) -> void:
 		return
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
-		var dist := ((6.6 - 0.5 * fast) if cam_mode == 0 else 16.0) * cam_zoom
-		var height := ((4.0 - 1.1 * fast) if cam_mode == 0 else 9.6) * cam_zoom
+		var far: Array = [[0.62, 0.70], [0.80, 0.85], [1.0, 1.0]][clampi(int(args.get("camd", menu.opts.get("cam", 0))), 0, 2)]; var dist := ((6.6 - 0.5 * fast) * float(far[0]) if cam_mode == 0 else 16.0) * cam_zoom
+		var height := ((4.0 - 1.1 * fast) * float(far[1]) if cam_mode == 0 else 9.6) * cam_zoom
 		dist *= 1.0 - 0.26 * _show; height *= 1.0 - 0.55 * _show      # figure : la caméra descend, le skieur se découpe sur le ciel
 		var back := cam_dir.rotated(Vector3.UP, look_off.x + 0.42 * _show * smoothstep(0.1, 0.6, skier.eta))
 		# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans

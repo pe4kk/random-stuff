@@ -1,11 +1,11 @@
 """Étape 2 : tenue et matériel de ski modélisés sur mesure autour du corps (Blender 4.2).
-Usage : python (avec bpy) make_outfit.py corps.blend dossier_models/   -> human.glb (corps + tenue) et gear.glb (skis, chaussures, bâtons)
+Usage : python (avec bpy) make_outfit.py dossier_tissus corps.blend dossier_models/   -> human.glb (corps + tenue) et gear.glb (skis, chaussures, bâtons)
 Repère Blender : Z haut, le skieur regarde vers -Y ; +X = sa gauche."""
 import bpy, bmesh, sys, os, math
 import numpy as np
 from mathutils import Vector, noise
 from mathutils.kdtree import KDTree
-src, outdir = sys.argv[-2], sys.argv[-1]
+src, outdir = sys.argv[-2], sys.argv[-1]      # avant eux : dossier des tissus simulés
 bpy.ops.wm.open_mainfile(filepath=src)
 human = bpy.data.objects["Human"]
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
@@ -25,12 +25,12 @@ def material(name, color, rough=0.5, metal=0.0, coat=0.0, tex=None):
 
 NOIR = material("noir", (0.018, 0.019, 0.022), 0.55)
 MOUSSE = material("mousse", (0.03, 0.03, 0.033), 0.95)
-COQUE = material("coque", (0.86, 0.87, 0.88), 0.28, 0.0, 0.6)
+COQUE = material("coque", (0.009, 0.0095, 0.012), 0.42, 0.0, 0.3)
 ECRAN = material("ecran", (0.95, 0.34, 0.05), 0.07, 0.85)
 SANGLE = material("sangle", (0.04, 0.042, 0.05), 0.85)
-ROUGE = material("rouge", (0.62, 0.03, 0.04), 0.35, 0.0, 0.4)
+ROUGE = material("rouge", (0.030, 0.031, 0.036), 0.35, 0.0, 0.4)
 PLAST = material("plastique", (0.035, 0.038, 0.045), 0.32, 0.0, 0.3)
-GRIS = material("gris", (0.32, 0.33, 0.35), 0.4)
+GRIS = material("gris", (0.060, 0.062, 0.068), 0.4)
 MAT_V = material("mat_v", (1, 1, 1), 0.45); METAL_V = material("metal_v", (1, 1, 1), 0.3, 0.9)
 METAL = material("metal", (0.72, 0.73, 0.75), 0.28, 0.95)
 
@@ -222,7 +222,7 @@ def finish_cloth(ob, uv0, uv1, cav):
         l.data.foreach_set("uv", A[L].ravel())
     ca = ob.data.color_attributes.new("creux", 'FLOAT_COLOR', 'POINT')
     ca.data.foreach_set("color", np.stack([cav, cav, cav, np.ones_like(cav)], 1).ravel()); ob.data.color_attributes.active_color = ca
-    ob.data.materials.append(bpy.data.materials.new(ob.name + "_mat")); flat(ob)
+    ob.data.materials.append(bpy.data.materials.new(ob.name + "_mat")); shade(ob, 180)
 
 def nz(P, s, seed=0.0): return np.array([noise.noise(Vector((p[0] * s[0] + seed, p[1] * s[1], p[2] * s[2]))) for p in P])
 
@@ -235,75 +235,53 @@ def arm_coord(P):
     t1, d1, L1 = seg(a, b); t2, d2, L2 = seg(b, c)
     return np.where(d1 < d2, t1, L1 + t2), L1 + L2
 
-HEM = 0.925
-def cut_jacket(bm):
-    bisect(bm, (0, 0, HEM), (0, 0, -1), lambda c: abs(c.x) < 0.4)
-    bisect(bm, (0, 0, 1.612), (0, 0.22, 1))
-    for s in "lr":
-        sg = 1 if s == "l" else -1
-        bisect(bm, WR[s] - FA[s] * 0.012, FA[s], lambda c: c.x * sg > 0.42)
-v = cut_copy("Veste", cut_jacket)
-P = coords(v); P = relax(v, P, 14); set_coords(v, P); N = normals(v)
-ac, AL = arm_coord(P)
-off = 0.026 + 0.010 * smooth(1.35, 1.15, P[:, 2]) * (abs(P[:, 0]) < 0.3) + 0.012 * smooth(1.02, HEM, P[:, 2]) * (abs(P[:, 0]) < 0.3)
-off = np.where(P[:, 2] > 1.55, 0.026 - 0.010 * smooth(1.55, 1.61, P[:, 2]), off)
-off = np.where(abs(P[:, 0]) > 0.4, 0.024 - 0.010 * smooth(AL - 0.09, AL - 0.01, ac), off)
-P = relax(v, P + N * off[:, None], 5); set_coords(v, P)
-smooth_weights(v, 3)
-apply_mod(v, 'SUBSURF', levels=1, render_levels=1)
-P = coords(v); N = normals(v); ac, AL = arm_coord(P)
-# couture d'emmanchure : plan incliné à la tête de l'humérus
-ax = np.abs(P[:, 0]); d_arm = (ax - 0.205) * 0.88 + (1.47 - P[:, 2]) * 0.18
-d_arm = np.where(P[:, 2] < 1.20, np.where(ax > 0.30, 0.1, -0.1), d_arm)
-sleeve = d_arm > 0
-hz = P[:, 2] + 0.012 * nz(P, (5, 5, 1)) * 0.3
-ph = np.where(sleeve, ac / 0.080, (hz - HEM - 0.045) / 0.088)
-q = np.abs(np.sin(np.pi * ph)) ** 0.55
-yoke_z = 1.425 + 0.02 * (ax / 0.2) ** 2
-d_yoke = np.where(sleeve, 0.055 - ac, P[:, 2] - yoke_z)
-seam = np.minimum(1, np.minimum(np.abs(d_arm), np.abs(d_yoke)) / 0.012); q = np.where(d_yoke > 0, np.maximum(q * 0.0 + 0.75, 0), q) * smooth(0, 1, seam)
-front = P[:, 1] < B["spine_03"][0][1] - 0.02
-d_zip = np.where(front & ~sleeve, ax, 0.5)
-q = np.where(d_zip < 0.022, q * smooth(0.006, 0.022, d_zip), q)
-band = np.where(sleeve, AL - 0.012 - 0.028 - ac, P[:, 2] - HEM - 0.035)     # > 0 : hors bande élastique
-collar = P[:, 2] > 1.565
-q = np.where(band < 0, 0.25, q); q = np.where(collar & ~sleeve, 0.55 * smooth(0.006, 0.02, d_zip), q)
-wr = nz(P, (22, 22, 9)) * 0.5 + nz(P, (45, 45, 20), 7.0) * 0.25           # petits plis du tissu
-P = P + N * (0.017 * q - 0.007 + 0.004 * wr * (band > 0))[:, None]
-P = P - N * (0.006 * smooth(0.012, -0.004, band))[:, None]
-set_coords(v, P)
-uv0 = np.stack([np.maximum(d_yoke, -band), 1 - d_zip], 1)
-uv1 = np.stack([np.where(sleeve, np.arctan2(P[:, 1], P[:, 2]) * 0.1, P[:, 0] + P[:, 1]), np.where(sleeve, ac, P[:, 2])], 1)
-finish_cloth(v, uv0, uv1, 0.45 + 0.55 * smooth(0, 0.7, q))
-
-bpy.ops.object.select_all(action='DESELECT'); v.select_set(True); bpy.context.view_layer.objects.active = v
-for f in v.data.polygons: f.select = bool(min(d_arm[i] for i in f.vertices) > 0.02)
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
-next(o for o in bpy.context.selected_objects if o != v).name = "Manches"
-
-def cut_pants(bm):
-    bisect(bm, (0, 0, 1.0), (0, 0, 1)); bisect(bm, (0, 0, 0.135), (0, 0, -1))
-p = cut_copy("Pantalon", cut_pants)
-P = coords(p); P = relax(p, P, 12); set_coords(p, P); N = normals(p)
-off = 0.020 - 0.010 * smooth(0.93, 1.0, P[:, 2]) - 0.006 * smooth(0.12, 0.05, np.abs(P[:, 0])) * smooth(0.7, 0.85, P[:, 2])
-P = P + N * off[:, None]
-def widen(P, rmin):
-    for sg, s in ((1, "l"), (-1, "r")):
-        a, b = B["calf_" + s]; sel = P[:, 0] * sg > 0
-        t = (P[:, 2] - a[2]) / (b[2] - a[2]); c = a + (b - a) * t[:, None]
-        d = P - c; d[:, 2] = 0; r = np.linalg.norm(d, axis=1); k = smooth(0.56, 0.36, P[:, 2])
-        want = np.maximum(r, r * (1 - k) + k * rmin)
-        P = np.where((sel & (P[:, 2] < 0.6))[:, None], P + d / np.maximum(r, 1e-6)[:, None] * (want - r)[:, None], P)
-    return P
-P = widen(P, 0.092); P = relax(p, P, 3); set_coords(p, P); smooth_weights(p, 2)
-apply_mod(p, 'SUBSURF', levels=1, render_levels=1)
-P = coords(p); N = normals(p); ax = np.abs(P[:, 0])
-knee = smooth(0.16, 0.0, np.abs(P[:, 2] - 0.55)); low = smooth(0.42, 0.2, P[:, 2]); hip = smooth(0.78, 0.9, P[:, 2])
-f = nz(P, (7, 7, 26)) * (0.35 + 0.9 * knee + 0.8 * low + 0.5 * hip) + nz(P, (14, 14, 40), 3.0) * 0.35
-lc = 0.115 + (0.206 - 0.115) * np.clip((1.014 - P[:, 2]) / 0.94, 0, 1)      # axe de la jambe
-d_side = np.where(ax > lc, np.abs(P[:, 1] + 0.012), 0.5)                    # bande latérale
-P = P + N * (0.0085 * f - 0.0035 * smooth(0.004, 0.0, np.abs(d_side - 0.016)))[:, None]; set_coords(p, P)
-finish_cloth(p, np.stack([0.016 - d_side, 1 - P[:, 2]], 1), np.stack([P[:, 0] + P[:, 1], P[:, 2]], 1), 0.72 + 0.28 * smooth(-0.5, 0.4, f))
+# --- veste, pantalon et capuche : tissu simulé par tools/make_tenue.py, monté ici
+TN = sys.argv[-3] + "/"
+J_ = __import__("json").load(open(TN + "pose.json")); BN = J_["names"]; M8 = np.array(J_["steps"][8]).reshape(-1, 3, 4)
+g2 = lambda P: np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); b2 = lambda P: np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
+def top4(W): i = np.argsort(-W, 1)[:, 4:]; W = W.copy(); np.put_along_axis(W, i, 0, 1); return W / W.sum(1, keepdims=True)
+def monte(nm, uv, tex, lip=.006, sub=1, bulge=None, sharp=()):
+    z = np.load(TN + nm + ".npz"); F = [[int(i) for i in f if i >= 0] for f in z["F"]]; Q, P0, W = z["Q"], z["P0"], z["W"]
+    o = make(nm.split("_")[0].capitalize(), Q, F, [])
+    E = np.array([e.vertices[:] for e in o.data.edges]); cnt = {}
+    for p in o.data.polygons:
+        for k in p.edge_keys: cnt[k] = cnt.get(k, 0) + 1
+    be = np.array([e for e in E if cnt[tuple(sorted(e))] == 1]); nb = {}
+    for a, b in be: nb.setdefault(a, []).append(b); nb.setdefault(b, []).append(a)
+    ids = np.array(list(nb)); 
+    for _ in range(6): Q[ids] = .5 * Q[ids] + .5 * np.array([Q[nb[i]].mean(0) for i in ids])      # ourlets lissés
+    set_coords(o, Q); set_weights(o, W, BN)
+    at = o.data.attributes.new("patron", 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set("vector", P0.astype(np.float32).ravel())
+    if lip: apply_mod(o, 'SOLIDIFY', thickness=lip, offset=-1, use_rim=True, use_rim_only=True)
+    if sub: apply_mod(o, 'SUBSURF', levels=sub, render_levels=sub)
+    n = len(o.data.vertices); P0 = np.empty(n * 3); o.data.attributes["patron"].data.foreach_get("vector", P0); P0 = P0.reshape(-1, 3); Q = coords(o)
+    if bulge: Q = Q + normals(o) * bulge(P0)[:, None]; set_coords(o, Q)
+    W = np.zeros((n, len(BN))); gi = {g.index: BN.index(g.name) for g in o.vertex_groups}
+    for v in o.data.vertices:
+        for g in v.groups: W[v.index, gi[g.group]] = g.weight
+    W = top4(W); set_weights(o, W, BN); Nq = normals(o); bpy.data.objects.remove(o.copy()) 
+    # retour à la pose de repos : le squelette du jeu remet le tissu exactement dans ses plis
+    M = np.einsum('vb,bij->vij', W, M8); R = b2(np.linalg.solve(M[:, :, :3], (g2(Q) - M[:, :, 3])[:, :, None])[:, :, 0]); Nr = b2(np.linalg.solve(M[:, :, :3], g2(Nq)[:, :, None])[:, :, 0]); Nr /= np.linalg.norm(Nr, axis=1)[:, None]
+    set_coords(o, R); L = np.empty(len(o.data.loops), int); o.data.loops.foreach_get("vertex_index", L); uvs = np.zeros((len(L), 2))
+    for p in o.data.polygons:
+        li = list(p.loop_indices); vi = L[li]; uvs[li] = uv(P0[vi])
+    l = o.data.uv_layers.new(name="UVMap"); l.data.foreach_set("uv", uvs.ravel())
+    TENUE.append((o, Q, Nq)); o["n"] = 0; o.data.materials.append(bpy.data.materials.new(tex)); [setattr(p, "use_smooth", True) for p in o.data.polygons]
+    o.data.normals_split_custom_set_from_vertices([tuple(k) for k in Nr]); attach(o); return o
+TENUE = []
+def wrap(u): u = u.copy(); return u - np.round(u - u[0]) if np.ptp(u) > .5 else u
+def uv_veste(P):
+    ax = np.abs(P[:, 0]); d = (ax - 0.205) * 0.88 + (1.47 - P[:, 2]) * 0.18; d = np.where(P[:, 2] < 1.20, np.where(ax > 0.30, .1, -.1), d)
+    if d.mean() > 0:
+        ac, AL = arm_coord(P); s = np.sign(P[:, 0].mean()); Q = P * [s, 1, 1]; a, b, c = B["upperarm_l"][0], B["lowerarm_l"][0], B["hand_l"][0]; k = ac.mean() > np.linalg.norm(b - a); p0, dr = (b, c - b) if k else (a, b - a); dr = dr / np.linalg.norm(dr)
+        e1 = np.array([.35, .5, 1.]); e1 -= dr * (e1 @ dr); e1 /= np.linalg.norm(e1); e2 = np.cross(dr, e1); q = Q - p0; return np.stack([wrap(np.arctan2(q @ e2, q @ e1) / (2 * pi)) + .5, np.clip(ac * .645 / AL + .0, .002, .655) / .66 * .5], 1)
+    A = np.arctan2(P[:, 0], -P[:, 1] - .0); r = np.hypot(P[:, 0], P[:, 1]); z = P[:, 2] + np.where(P[:, 2] > 1.42, .75 * np.maximum(0, .20 - r), 0); return np.stack([wrap(A / (2 * pi)) + .5, .5 + np.clip((z - .78) / .96, .001, .999) * .5], 1)
+def uv_pant(P):
+    s = 1 if P[:, 0].mean() > 0 else -1; x = P[:, 0] * s; lc = 0.115 + (0.206 - 0.115) * np.clip((1.014 - P[:, 2]) / 0.94, 0, 1); return np.stack([wrap(np.arctan2(x - lc, -P[:, 1] - .0) / (2 * pi)) + .5, np.clip((P[:, 2] - .08) / 1.0, .001, .999)], 1)
+def poches(P):
+    s = np.sign(P[:, 0]); x = P[:, 0] * s; lc = 0.115 + (0.206 - 0.115) * np.clip((1.014 - P[:, 2]) / 0.94, 0, 1); X = np.arctan2(x - lc, -P[:, 1]) / (2 * pi) * .70; return .010 * smooth(.080, .058, np.abs(X - .195)) * smooth(.092, .070, np.abs(P[:, 2] - .755))
+monte("veste_c", uv_veste, "tenue_veste"); monte("pantalon_b", uv_pant, "tenue_pantalon", bulge=poches)
+monte("capuche", lambda P: np.stack([P[:, 0] / 1.26 + .25, P[:, 1] * .4 + P[:, 2] * .4 + .05], 1) * [1, 0] + np.stack([P[:, 0] * 0, .88 + P[:, 1] * .02], 1), "tenue_capuche", lip=.008, sub=1)
 
 g_parts = []
 for s, sg in (("l", 1), ("r", -1)):
@@ -311,22 +289,22 @@ for s, sg in (("l", 1), ("r", -1)):
                   bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().x * sg < 0.42], context='FACES'))
     P = coords(gl); P = relax(gl, P, 3); set_coords(gl, P); N = normals(gl)
     t = (P - WR[s]) @ FA[s]
-    P = P + N * (0.007 + 0.022 * smooth(0.0, -0.045, t))[:, None]; set_coords(gl, relax(gl, P, 1)); smooth_weights(gl, 1)
+    P = P + N * (0.0105 + 0.0185 * smooth(0.0, -0.045, t))[:, None]; set_coords(gl, relax(gl, P, 1)); smooth_weights(gl, 1)
     P = coords(gl); N = normals(gl); t = (P - WR[s]) @ FA[s]
     cuff = np.minimum(np.abs(t + 0.012), 0.02)                              # serrage au poignet
     P = P - N * (0.005 * smooth(0.010, 0.0, np.abs(t + 0.008)))[:, None]; set_coords(gl, P)
     finish_cloth(gl, np.stack([-t - 0.040, 1 - t], 1), P[:, [0, 2]], 0.6 + 0.4 * smooth(0.0, 0.01, np.abs(t + 0.008)))
     g_parts.append(gl)
-join("Gants", g_parts)
+gg = join("Gants", g_parts); apply_mod(gg, "SUBSURF", levels=1, render_levels=1); shade(gg, 180)
 
 # tour de cou : gaine lisse autour du cou et du bas du visage
-HP = coords(human); HP = HP[(np.abs(HP[:, 0]) < 0.12) & (HP[:, 2] > 1.5) & (HP[:, 2] < 1.76)]
+HP = coords(human); HP = HP[(np.abs(HP[:, 0]) < 0.12) & (HP[:, 2] > 1.5) & (HP[:, 2] < 1.79)]
 cy = lambda z: -0.045 - 0.035 * float(smooth(1.60, 1.69, z))
 NZ, NA = 22, 64
 Rm = np.zeros((NZ + 1, NA))
 for j in range(NZ + 1):
     for i in range(NA):
-        a = 2 * pi * i / NA; z = 1.575 + (0.122 + 0.0 * math.cos(a)) * j / NZ
+        a = 2 * pi * i / NA; z = 1.575 + 0.155 * j / NZ
         z += 0.012 * (j / NZ) * (-math.cos(a)) * 0.6
         Q = HP[np.abs(HP[:, 2] - z) < 0.016]; d = np.array([math.sin(a), -math.cos(a)])
         r = (Q[:, 0] * d[0] + (Q[:, 1] - cy(z)) * d[1]); perp = np.abs(Q[:, 0] * d[1] - (Q[:, 1] - cy(z)) * d[0])
@@ -334,12 +312,27 @@ for j in range(NZ + 1):
 for _ in range(10):
     Rm = 0.5 * Rm + 0.25 * (np.roll(Rm, 1, 1) + np.roll(Rm, -1, 1)); X = np.pad(Rm, ((1, 1), (0, 0)), 'edge'); Rm = 0.5 * Rm + 0.25 * (X[:-2] + X[2:])
 def buff(u, w):
-    i = int(round(u * NA)) % NA; j = int(round(w * NZ)); a = 2 * pi * u; z = 1.575 + 0.122 * w + 0.0072 * w * -math.cos(a)
+    i = int(round(u * NA)) % NA; j = int(round(w * NZ)); a = 2 * pi * u; z = 1.575 + 0.155 * w + 0.0072 * w * -math.cos(a)
     fold = 0.0022 * math.sin(w * 26 + 1.6 * math.sin(a * 2)) * (1 - w * 0.6)
     r = Rm[j, i] + 0.009 - 0.020 * float(smooth(0.30, 0.05, w)) + fold - (0.004 if j == NZ else 0)
     return (r * math.sin(a), cy(z) - r * math.cos(a), z)
 b = grid("Cagoule", buff, NA, NZ, SANGLE, closed=True); shade(b, 180)
 weights_from(b, human)
+
+# col montant : deux épaisseurs, ouvert en V sous le menton
+def col(u, w):
+    i = u * NA; k = int(i) % NA; f = i - int(i); a = 2 * pi * u; j = min(NZ, int(round((.10 + .50 * min(w, 1)) * NZ))); fr = float(smooth(-.80, -1.0, -math.cos(a) * -1)) if 0 else float(smooth(.90, 1.0, math.cos(a)))
+    rr = (Rm[j, k] * (1 - f) + Rm[j, (k + 1) % NA] * f); e = .034 + .010 * math.sin(pi * w) + .003 * math.sin(3 * a + 1.3) * w - .012 * w
+    z = 1.560 + w * (.098 - .020 * fr) + .010 * w * -math.cos(a) * -1; r_ = rr + e
+    return (r_ * math.sin(a), cy(1.60) - r_ * math.cos(a), z)
+co = grid("Col", col, 72, 8, [], closed=True); weights_from(co, human); apply_mod(co, 'SOLIDIFY', thickness=.011, offset=-1); apply_mod(co, 'SUBSURF', levels=1, render_levels=1)
+P = coords(co); Q8 = P; L = np.empty(len(co.data.loops), int); co.data.loops.foreach_get("vertex_index", L); uvs = np.zeros((len(L), 2))
+for p in co.data.polygons: li = list(p.loop_indices); V_ = P[L[li]]; A = np.arctan2(V_[:, 0], -(V_[:, 1] - cy(1.60))); uvs[li] = np.stack([wrap(A / (2 * pi)) + .5, .5 + (V_[:, 2] + .02 - .78) / .96 * .5], 1)
+co.data.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs.ravel()); co.data.materials.append(bpy.data.materials.new("tenue_col")); [setattr(p, "use_smooth", True) for p in co.data.polygons]; attach(co)
+W_ = np.zeros((len(P), len(BN))); gi = {g.index: BN.index(g.name) for g in co.vertex_groups}
+for v_ in co.data.vertices:
+    for g in v_.groups: W_[v_.index, gi[g.group]] = g.weight
+M_ = np.einsum('vb,bij->vij', W_, M8); Q8 = b2(np.einsum('vij,vj->vi', M_, np.c_[g2(P), np.ones(len(P))])); N8 = b2(np.einsum('vij,vj->vi', M_[:, :, :3], g2(normals(co)))); TENUE.append((co, Q8, N8 / np.linalg.norm(N8, axis=1)[:, None]))
 
 # ================================================================== casque et masque (repère du corps, liés à la tête)
 C = np.array([0.0, -0.058, 1.768]); RX, RY, RZ = 0.119, 0.141, 0.130
@@ -416,13 +409,21 @@ bake_materials(b)
 attach(b)
 
 # visage : tête et cou seulement ; cheveux sous le casque
-bm = bmesh.new(); bm.from_mesh(human.data); bisect(bm, (0, 0, 1.59), (0, 0, -1)); bm.to_mesh(human.data); bm.free()
-for o in list(bpy.data.objects):
-    if "short02" in o.name: bpy.data.objects.remove(o)
-for m in list(human.modifiers):
-    if m.type != 'ARMATURE': human.modifiers.remove(m)
+bpy.data.objects.remove(human)
+# ombre des creux : ciel visible depuis chaque sommet, tenue complète en position de descente
+from mathutils.bvhtree import BVHTree
+V = []; F = []
+for o, Q, Nq in TENUE: k = len(V); V += [Vector(q) for q in Q]; F += [[i + k for i in p.vertices] for p in o.data.polygons]
+bv = BVHTree.FromPolygons(V, F); rg = np.random.default_rng(1); D = rg.normal(size=(40, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
+for o, Q, Nq in TENUE:
+    ao = np.zeros(len(Q))
+    for i in range(len(Q)):
+        n = Nq[i]; d = D * np.where(D @ n < 0, -1, 1)[:, None]; p = Vector(Q[i] + n * .004); w = d @ n; ao[i] = sum(w[k] for k in range(40) if bv.ray_cast(p, Vector(d[k]), .35)[0] is None) / w.sum()
+    E = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get("vertices", E); E = E.reshape(-1, 2); I = np.r_[E[:, 0], E[:, 1]]; K = np.r_[E[:, 1], E[:, 0]]
+    for _ in range(2): ao = .5 * ao + .5 * np.bincount(I, ao[K], len(ao)) / np.maximum(np.bincount(I, minlength=len(ao)), 1)
+    ca = o.data.color_attributes.new("creux", 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set("color", np.stack([ao, ao, ao, ao * 0 + 1], 1).ravel()); o.data.color_attributes.active_color = ca; (o.data.attributes.remove(o.data.attributes["patron"]) if "patron" in o.data.attributes else None); print("AO", o.name, ao.min().round(2), ao.mean().round(2))
 
-GLB = dict(export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_animations=False, export_morph=False,
+GLB = dict(export_format='GLB', use_selection=True, export_apply=True, export_normals=True, export_yup=True, export_animations=False, export_morph=False,
            export_vertex_color='ACTIVE', export_image_format='JPEG', export_jpeg_quality=88)
 body = [o for o in bpy.data.objects]
 bpy.ops.object.select_all(action='SELECT')
@@ -435,18 +436,16 @@ def se(a, n): c, s = math.cos(a), math.sin(a); return math.copysign(abs(c) ** (2
 # --- ski de 1,72 m : ligne de cote, spatule et talon relevés, dessus imprimé, carres en acier
 W, Hh = 128, 2048
 yy, xx = np.mgrid[0:Hh, 0:W]; u = xx / W; t = yy / Hh
-im = np.zeros((Hh, W, 4)); im[..., 3] = 1
-base = np.array([0.012, 0.055, 0.24]); im[..., :3] = base * (0.7 + 0.9 * t[..., None])
-z1 = (t * 14 + np.abs(u - 0.5) * 1.6); ch = (np.mod(z1, 1) < 0.5) & (t > 0.66) & (t < 0.93); im[ch, :3] = (0.05, 0.28, 0.75)
-z2 = np.mod(t * 14 + np.abs(u - 0.5) * 1.6, 1); im[(z2 < 0.07) & (t > 0.66) & (t < 0.93), :3] = (0.85, 0.87, 0.9)
-im[(t < 0.34) & (np.abs(t * 9 - u * 0.9 - 1.5) < 0.16), :3] = (0.8, 0.05, 0.05); im[(t < 0.34) & (np.abs(t * 9 - u * 0.9 - 1.95) < 0.08), :3] = (0.85, 0.87, 0.9)
+im = np.zeros((Hh, W, 4)); im[..., 3] = 1; im[..., :3] = (0.011, 0.0115, 0.013)
+hh = sum(a * np.sin(xx / W * p + q) * np.sin(t * s + c) for a, p, q, s, c in ((1, 2.1, .3, 9, 0), (.6, 4.2, 1, 21, 2), (.4, 6.5, 4, 37, 1), (1.2, .8, 0, 5, 3))); iso = np.abs(np.mod(hh * 5, 1) - .5) < .045; im[iso, :3] = (0.050, 0.052, 0.058)
+for y0, hgt in ((.80, .10), (.74, .07), (.16, .06)): m = (t > y0) & (t < y0 + hgt * (1 - np.abs(u - .5) * 1.7) ); im[m, :3] = (0.028, 0.029, 0.033)
 im[(u < 0.05) | (u > 0.95), :3] = (0.02, 0.02, 0.025)
 try:
     from PIL import Image, ImageDraw, ImageFont
     fp = next(p for p in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf") if os.path.exists(p))
     tx = Image.new("L", (520, W), 0); ImageDraw.Draw(tx).text((10, 14), "ARC 1600", font=ImageFont.truetype(fp, 88), fill=255)
     A = np.rot90(np.array(tx) / 255.0, 1); y0 = int(0.10 * Hh); y0 = int(0.385 * Hh) - 260
-    im[int(0.13 * Hh):int(0.13 * Hh) + 520, :, :3] = im[int(0.13 * Hh):int(0.13 * Hh) + 520, :, :3] * (1 - A[..., None]) + 0.9 * A[..., None]
+    im[int(0.13 * Hh):int(0.13 * Hh) + 520, :, :3] = im[int(0.13 * Hh):int(0.13 * Hh) + 520, :, :3] * (1 - A[..., None]) + 0.30 * A[..., None]
 except Exception as e: print("TEXTE", e)
 img = bpy.data.images.new("ski_dessus", W, Hh); img.colorspace_settings.name = 'sRGB'
 srgb = np.where(im[..., :3] < 0.0031308, im[..., :3] * 12.92, 1.055 * np.power(np.maximum(im[..., :3], 1e-6), 1 / 2.4) - 0.055); im[..., :3] = srgb

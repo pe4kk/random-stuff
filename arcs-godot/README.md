@@ -73,12 +73,12 @@ Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour 
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
-- Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/make_outfit.py` (Blender 4.2).
+- Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
 
 ## Pour le développement
 
 - `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
-- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/facet_skier.py` taille le skieur en facettes.
+- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
 

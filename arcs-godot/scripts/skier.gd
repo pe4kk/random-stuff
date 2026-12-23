@@ -221,7 +221,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		floaty += (fl - floaty) * minf(1.0, dt * (2.2 if fl > floaty else 3.5))
 		deep += ((powder if on_rock == 0 else 0.0) * (1.0 - mogul) - deep) * minf(1.0, dt * 6.0)
 		var rise := smoothstep(0.0, 0.25, _since) * (1.0 - smoothstep(0.25, 0.75, _since))      # allègement entre deux virages
-		sink += (deep * (lerpf(0.27, 0.10, floaty) + 0.08 * carve - 0.08 * rise * floaty) - sink) * minf(1.0, dt * 9.0)
+		sink += (deep * (lerpf(0.17, 0.035, floaty) + 0.06 * carve - 0.05 * rise * floaty) - sink) * minf(1.0, dt * 9.0)
 		_since += dt
 		if _since > 2.6: rhythm = 0
 		var yaw_rate := -steer * (absf(vf) / R)

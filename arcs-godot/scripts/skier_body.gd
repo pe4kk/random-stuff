@@ -12,23 +12,37 @@ var bi := {}             # nom -> index d'os
 var dims := {}
 var skis: Array[Node3D] = []
 var poles: Array[Node3D] = []
-var cloth: ShaderMaterial
 var _curl := {}
+var _fist := {}
 var m2s := Transform3D()        # repère du skieur -> espace du squelette
 var meshes: Array[MeshInstance3D] = []
 var cuffs: Array[Node3D] = []          # colliers des chaussures : suivent le tibia
 const ANKLE := Vector3(0, 0.173, -0.045)   # pivot de cheville dans le repère du ski
 
 ## tenues débloquées avec les étoiles : [veste, pantalon, bandes]
-const WEAR := [[Color(0.72, 0.07, 0.09), Color(0.05, 0.055, 0.07), Color(0.05, 0.06, 0.08)], [Color(0.045, 0.07, 0.20), Color(0.045, 0.05, 0.07), Color(0.80, 0.42, 0.05)], [Color(0.03, 0.22, 0.13), Color(0.20, 0.15, 0.10), Color(0.75, 0.66, 0.45)],
+const WEAR := [[Color(0.108, 0.113, 0.128), Color(0.100, 0.105, 0.119), Color(0.066, 0.069, 0.080)], [Color(0.72, 0.07, 0.09), Color(0.05, 0.055, 0.07), Color(0.05, 0.06, 0.08)], [Color(0.045, 0.07, 0.20), Color(0.045, 0.05, 0.07), Color(0.80, 0.42, 0.05)], [Color(0.03, 0.22, 0.13), Color(0.20, 0.15, 0.10), Color(0.75, 0.66, 0.45)],
 	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)]]
 var _wear := {}
 func wear(i: int) -> void:
 	for nm in _wear:
-		var up: bool = nm in ["Veste", "Manches"]
-		_wear[nm].set_shader_parameter("main_color", WEAR[i][0 if up else 1]); _wear[nm].set_shader_parameter("accent", WEAR[i][2] if up else (WEAR[i][1] as Color) * 1.5)
+		if nm in ["Gants", "Cagoule"]: continue
+		var up: bool = nm != "Pantalon"
+		_wear[nm].set_shader_parameter("main_color", WEAR[i][0 if up else 1]); _wear[nm].set_shader_parameter("accent", WEAR[i][2] if up or i == 0 else (WEAR[i][1] as Color) * 1.5)
 
-func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07)) -> void:
+## poudre accrochée au tissu (0..1) et vent (0..1), réglés à chaque image par main.gd
+func weather(snow: float, wind: float) -> void:
+	for nm in _wear: _wear[nm].set_shader_parameter("neige", snow); _wear[nm].set_shader_parameter("vent", wind)
+
+## mains de la vue subjective : mêmes tissus que le skieur, ils changent avec la tenue
+func dress_hand(h: MeshInstance3D) -> void:
+	h.set_surface_override_material(0, _wear["Gants"]); h.set_surface_override_material(1, _wear["Veste"])
+	var q := poles[0].find_children("*", "MeshInstance3D", true, false); if poles[0] is MeshInstance3D: q.push_front(poles[0])
+	var i := 2
+	for m in q:
+		for f in m.mesh.get_surface_count():
+			if i < h.mesh.get_surface_count(): h.set_surface_override_material(i, m.get_active_material(f)); i += 1
+
+func _init() -> void:
 	var sc: Node3D = load("res://models/human.glb").instantiate()
 	add_child(sc)
 	sk = sc.find_children("*", "Skeleton3D", true, false)[0]
@@ -49,27 +63,23 @@ func _init(jacket := Color(0.72, 0.07, 0.09), pants := Color(0.05, 0.055, 0.07))
 		if t != Transform3D(): break
 	m2s = t.affine_inverse()
 	var mat_for := {}
-	for nm in ["Veste", "Manches", "Pantalon", "Gants"]:
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/ski_wear.gdshader")
-		m.set_shader_parameter("part", {"Veste": 0, "Manches": 0, "Pantalon": 1, "Gants": 2}[nm])
-		m.set_shader_parameter("main_color", jacket if nm in ["Veste", "Manches"] else pants)
-		m.set_shader_parameter("accent", Color(0.05, 0.06, 0.08) if nm in ["Veste", "Manches"] else pants * 1.5)
+	for nm in ["Veste", "Col", "Capuche", "Pantalon", "Gants", "Cagoule"]:
+		var m := ShaderMaterial.new(); var part: int = {"Veste": 0, "Col": 0, "Capuche": 3, "Pantalon": 1, "Gants": 2, "Cagoule": 4}[nm]
+		m.shader = load("res://shaders/ski_wear.gdshader"); m.set_shader_parameter("part", part)
+		if part < 2: var tx := "res://models/tenue_%s_" % ("pantalon" if part == 1 else "veste"); m.set_shader_parameter("relief", load(tx + "relief.png")); m.set_shader_parameter("matiere", load(tx + "matiere.png"))
+		if part == 2 or part == 4: m.set_shader_parameter("main_color", Color(0.088, 0.091, 0.102)); m.set_shader_parameter("accent", Color(0.088, 0.091, 0.102))
 		mat_for[nm] = m
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
-		if String(mi.name).begins_with("Human_") or String(mi.name).begins_with("Human."): mi.visible = false; continue      # yeux, cils et sourcils : derrière le masque
 		meshes.append(mi)
-		var big := ["Veste", "Manches", "Pantalon", "Casque"].any(func(q): return String(mi.name).begins_with(q))
+		var big := ["Veste", "Capuche", "Pantalon", "Casque"].any(func(q): return String(mi.name).begins_with(q))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
-	cloth = mat_for["Veste"]; _wear = mat_for
+	_wear = mat_for; wear(0)
 	var P := func(nb: String) -> Vector3: return t * (rest[nb] as Transform3D).origin
 	var pelvis: Vector3 = P.call("pelvis")
 	var head_j: Vector3 = P.call("head")
-	var top := head_j.y + 0.2
-	for mi in meshes:
-		if String(mi.name) == "Human": top = (mi.transform * mi.get_aabb()).end.y
+	var top := head_j.y + 0.154
 	dims = {
 		"thigh": P.call("calf_l").distance_to(P.call("thigh_l")), "shin": P.call("foot_l").distance_to(P.call("calf_l")),
 		"upper": P.call("lowerarm_l").distance_to(P.call("upperarm_l")), "fore": P.call("hand_l").distance_to(P.call("lowerarm_l")),
@@ -172,7 +182,7 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 func set_first_person(on: bool) -> void:
 	for p in poles: p.visible = not on
 	for mi in meshes:
-		for nm in ["Human", "Veste", "Manches", "Gants", "Cagoule", "Casque", "Masque"]:
+		for nm in ["Veste", "Col", "Capuche", "Gants", "Cagoule", "Casque", "Masque"]:
 			if String(mi.name).begins_with(nm): mi.visible = not on
 
 ## position des yeux (repère monde)
@@ -272,6 +282,9 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var wr_t := lo_t * Transform3D(_rx(1.3 + tuck * 0.95 - swing * 0.7 - pl * 0.9), Vector3(0, -dims.fore, 0))
 		elbow.append(lo_t.origin); wrist.append(wr_t.origin); upper_b.append(up_t.basis); lower_b.append(lo_t.basis)
 		poles[s].transform = wr_t * Transform3D(_rz(-sg * 0.12), Vector3.ZERO)
+		if tuck > 0.02 and air < 0.5:      # schuss : bâtons coincés sous les bras, pointes vers l'arrière
+			var y := lean_t.basis * Vector3(-sg * 0.13, -0.02, 1.0).normalized(); var x := Vector3.UP.cross(y).normalized()
+			poles[s].transform = Transform3D(poles[s].transform.basis.get_rotation_quaternion().slerp(Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion(), smoothstep(0.1, 0.8, tuck) * (1.0 - air * 2.0)), wr_t.origin)
 		if gw > 0.0 and held.has(s):
 			var S: Vector3 = up_t.origin; var W: Vector3 = (wrist[s] as Vector3).lerp(held[s], gw); var away := torso_t.basis * Vector3(sg * 0.9, 0.2, -0.6)
 			W = S + (W - S).limit_length((dims.upper + dims.fore) * 0.99); elbow[s] = (elbow[s] as Vector3).lerp(_elbow(S, W, away), gw); wrist[s] = W; bend[s] = away
@@ -303,6 +316,8 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		if bend[s] != Vector3.ZERO: var bn: Vector3 = m2s.basis * (bend[s] as Vector3).normalized(); pu = pu.lerp(bn, gw); pl2 = pl2.lerp(-bn, gw)
 		_aim(side.call("upperarm"), side.call("lowerarm"), elbow[s], Vector3.FORWARD, pu)
 		_aim(side.call("lowerarm"), side.call("hand"), wrist[s], Vector3.BACK, pl2)
+		var hn: String = side.call("hand"); var fn: String = side.call("lowerarm")
+		_set_q(hn, _gpose(fn).basis * (rest[fn] as Transform3D).basis.inverse() * (rest[hn] as Transform3D).basis); _grip(s, 1.0 - gw if held.has(s) else 1.0)
 	# jambes : IK à deux os vers la chaussure ; les genoux gardent 19 cm d'écart
 	var splay := _splay(ski_t, lean, ankle_y, lt, ls)
 	for s in 2:
@@ -383,9 +398,22 @@ func pose_doll(doll: Ragdoll, u: float, w: float, skis_off: bool, dt: float) -> 
 		skis[s].transform = st[s]
 		var ks := P[Ragdoll.KNE + s] - (P[Ragdoll.HIP + s] + m2s * (st[s] * ANKLE)) * 0.5
 		_leg(s, m2s * st[s], ks if ks.length() > 0.01 else bh.z)
-		_drag_pole(s, m * _gpose("hand" + e).origin, w, doll, dt)
+		_set_q("hand" + e, _gpose("lowerarm" + e).basis * (rest["lowerarm" + e] as Transform3D).basis.inverse() * (rest["hand" + e] as Transform3D).basis)
+		_drag_pole(s, m * _gpose("hand" + e).origin, w, doll, dt); _grip(s, 1.0)
 	_tips_on = true
 	_released(skis_off, doll)
+
+## le poing s'aligne sur le bâton (le poignet plie, 65° au plus) et le bâton passe au creux des doigts, pas par le poignet
+func _grip(s: int, k: float) -> void:
+	var e := "_l" if s == 1 else "_r"; var h := _gpose("hand" + e)
+	if not _fist.has(s):
+		var a := _gpose("middle_01" + e).origin; var b := _gpose("middle_02" + e).origin; var c := _gpose("middle_03" + e).origin
+		var q := (b - a).cross(c - b).normalized(); if q.dot(m2s.basis * poles[s].transform.basis.y) < 0.0: q = -q
+		_fist[s] = [h.affine_inverse() * ((a + b + c) / 3.0), h.basis.inverse() * q]      # creux et axe du poing, dans le repère de la main
+	var ax: Vector3 = (h.basis * (_fist[s][1] as Vector3)).normalized(); var up := (m2s.basis * poles[s].transform.basis.y).normalized()
+	var n := ax.cross(up); var g := minf(ax.angle_to(up), 1.13) * k
+	if n.length() > 0.001 and g > 0.001: _set_q("hand" + e, Basis(n.normalized(), g) * h.basis); h = _gpose("hand" + e)
+	poles[s].transform.origin = m2s.affine_inverse() * (h * (_fist[s][0] as Vector3))
 
 func _drag_pole(s: int, hand: Vector3, w: float, doll: Ragdoll, dt: float) -> void:
 	var h := global_transform * hand; var held := poles[s].transform

@@ -5,7 +5,7 @@ extends Control
 signal action(id: String)
 const ACCENT := Color(1.0, 0.48, 0.12)
 const INK := Color(0.045, 0.085, 0.14)
-var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0}
+var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0, "cam": 0}
 var page := ""
 var result := ""
 var bold: Font
@@ -86,7 +86,7 @@ func open(p: String, data := {}) -> void:
 		"options":
 			label("Réglages", 76, Color.WHITE, bold); _gap(16)
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
-			_cycle("Tenue", Monde.WEAR.map(func(w): return w[0] if stars >= int(w[1]) else "%s (%d étoiles)" % w), "wear"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake")
+			_cycle("Tenue", Monde.WEAR.map(func(w): return w[0] if stars >= int(w[1]) else "%s (%d étoiles)" % w), "wear"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake")
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
@@ -109,6 +109,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		match key:
 			"fps": return int(opts.fps)
 			"shake": return int(opts.shake)
+			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
 			"mood": return int(opts.mood)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
 			"trees": return clampi(int(opts.trees), 0, 5)
@@ -122,6 +123,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		match key:
 			"fps": opts.fps = i == 1
 			"shake": opts.shake = i == 1
+			"cam": opts.cam = i
 			"mood": opts.mood = i
 			"trees": opts.trees = i
 			"wear": opts.wear = i

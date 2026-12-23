@@ -2,29 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6jqmfw17vudj"
-path="res://.godot/imported/human_brown_eye.png-4071faa0926d4634e2f6f9efabdea622.ctex"
+uid="uid://dlxx7wnlgntk1"
+path.s3tc="res://.godot/imported/tenue_pantalon_matiere.png-0c0ba2bc0eb52b8114a82df674f61595.s3tc.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "1b93ce1fc9dfa16177a6d61005cdb4fd"
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://models/human_brown_eye.png"
-dest_files=["res://.godot/imported/human_brown_eye.png-4071faa0926d4634e2f6f9efabdea622.ctex"]
+source_file="res://models/tenue_pantalon_matiere.png"
+dest_files=["res://.godot/imported/tenue_pantalon_matiere.png-0c0ba2bc0eb52b8114a82df674f61595.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +38,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
