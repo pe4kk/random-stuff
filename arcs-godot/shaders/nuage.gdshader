@@ -1,6 +1,7 @@
 // Nuage de poudreuse : bouffées légères rongées par un bruit, dorées face au soleil, bleutées dessous. Peu nombreuses, jamais opaques.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, unshaded;
+#include "res://shaders/carte.gdshaderinc"
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform float thick = 1.0;                 // plus léger quand on file droit : il ne cache pas le skieur
@@ -22,7 +23,7 @@ void vertex() {
 	// face à l'œil quel que soit le cap : l'orientation du lanceur faisait voir les bouffées par la tranche (lames verticales)
 	float sz = length(MODEL_MATRIX[0].xyz); MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sz, INV_VIEW_MATRIX[1] * sz, INV_VIEW_MATRIX[2] * sz, MODEL_MATRIX[3]);
 	v_seed = fract(float(INSTANCE_ID) * 0.6180339) * 50.0; v_a = COLOR.a;
-	v_lit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, (MODEL_MATRIX[3].xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)) * clear_sky;
+	v_lit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(MODEL_MATRIX[3].xz), 0.0).rgb, g_mood)) * clear_sky;
 	v_z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; v_sun = normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xy + 1e-4);
 	if (v_z < 1.2 || v_a * thick < 0.001) MODELVIEW_MATRIX = mat4(0.0);      // invisible (trop près de l'œil, ou dissipée) : aucun pixel à calculer
 	v_back = pow(max(dot(normalize((MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD)), g_sun), 0.0), 6.0);

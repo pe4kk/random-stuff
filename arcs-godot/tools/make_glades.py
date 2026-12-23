@@ -34,7 +34,7 @@ for t in T[rng.permutation(len(T))[:9000]]:
     end = L[-1] + (L[-1] - L[-4]) * 4; near = min(kt.query(L[0])[0], 9); jj, ii = ij(end); out = piste[max(0, jj - 14):jj + 15, max(0, ii - 14):ii + 15].any(); cand.append((dens * min(len(L) * 3, 600) * (1.5 if out else 1), L, dens, out))
 cand.sort(key=lambda c: -c[0]); keep = []
 for c in cand:
-    if len(keep) < 16 and all(cKDTree(k[1]).query(c[1])[0].min() > 42 for k in keep): keep.append(c)
+    if len(keep) < (json.load(open(P("zone.json")))["glades"] if os.path.exists(P("zone.json")) else 16) and all(cKDTree(k[1]).query(c[1])[0].min() > 42 for k in keep): keep.append(c)
 X = T.copy(); wide = np.minimum(X[:, 2], 30) * .15; gone = np.zeros(len(T), bool); moved = 0
 for _, L, dens, out in keep:
     k = cKDTree(L); w = 4.0 + 1.3 * np.sin(np.arange(len(L)) * .13 + L[0, 0])          # le couloir s'ouvre et se resserre

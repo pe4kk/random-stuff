@@ -40,7 +40,7 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 		if sp < 5.5 and s.crash_t <= 0.0: slow += 1.0 / 60.0
 		if not s.grounded: air += 1.0 / 60.0
 		if c != null:
-			m._track_run(1.0 / 60.0); seen = seen or not c.live.is_empty()
+			m._track_run(1.0 / 60.0); seen = seen or c.live.any(func(r): return r.line == l)
 			if str(c.shown.get("title", "")).begins_with(l.name + "  ·"): return {"t": c.shown.time, "falls": falls, "v": vs / n, "vx": vx, "slow": slow, "j": jumps, "keys": keys, "end": "ok"}
 			if seen and c.live.filter(func(r): return r.line == l).is_empty(): return {"t": t, "falls": falls, "v": vs / n, "vx": vx, "slow": slow, "j": jumps, "keys": keys, "end": "ARRÊTÉ %d/%d" % [k, path.size()]}
 		elif k >= path.size() - 2: break
@@ -57,7 +57,7 @@ func _initialize() -> void:
 			var mode := "foret" if l.has("glade") and md == "balade" else md; var runs := []
 			for sd in int(a[2]):
 				c.best = {}; var k: int = maxi(0, l.s0 - 4); var p: PackedVector2Array = l.p.slice(k); var d := p[1] - p[0]; m._depart(Vector3(p[0].x, 0, p[0].y), atan2(d.x, d.y)); s.events.clear()
-				var r := human(s, p, mode, sd + 3, 420.0, c, l); runs.append({"ok": r.end == "ok", "t": snappedf(r.t, 0.01), "falls": r.falls.size(), "v": r.v, "slow": r.slow, "ghost": c.best[l.name].ghost if r.end == "ok" else []})
+				var r := human(s, p, mode, sd + 3, (420.0 if l.p.size() < 700 else 900.0), c, l); runs.append({"ok": r.end == "ok", "t": snappedf(r.t, 0.01), "falls": r.falls.size(), "v": r.v, "slow": r.slow, "ghost": c.best[l.name].ghost if r.end == "ok" else []})
 				if r.end != "ok": print("HUMAIN ? %s %s %s %s" % [l.name, mode, r.end, r.falls])
 			res[md] = runs
 		out[l.name] = res

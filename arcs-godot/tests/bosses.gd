@@ -1,7 +1,7 @@
 extends SceneTree
 # descente droite dans les bosses, chaque piste : vitesse, chutes, vols
 func _initialize() -> void:
-	var t0 := Time.get_ticks_msec(); var hf := HeightField.new("res://data/core_low.f32", 2048, 2048.0); t0 = Time.get_ticks_msec(); hf.add_bumps("res://data/moguls.bin"); print("MOG chargement %d ms" % (Time.get_ticks_msec() - t0))
+	var t0 := Time.get_ticks_msec(); var hf := HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048)); t0 = Time.get_ticks_msec(); hf.add_bumps("res://data/moguls.bin"); print("MOG chargement %d ms" % (Time.get_ticks_msec() - t0))
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); var s: Skier = m.skier
 	for on in [true]:

@@ -2,12 +2,13 @@
 // Fusion multiplicative dans le tampon HDR : facteur < 1 assombrit (paroi à l'ombre), > 1 éclaircit (bourrelet au soleil).
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://shaders/carte.gdshaderinc"
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
 varying float v_dist;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying float v_sunlit;
-void vertex() { v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); v_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
+void vertex() { v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz), 0.0).rgb, g_mood)); v_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
 void fragment() {
 	float x = UV.x, ax = abs(x), sx = sign(x);
 	float k = UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist));

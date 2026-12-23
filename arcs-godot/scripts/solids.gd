@@ -40,6 +40,7 @@ func add_cliffs(list: Array) -> void:
 
 func finish() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+	rocks.finish()
 	for k in rocks._near: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
 	for k in station._polys: _mark(k.x * 24.0, k.y * 24.0, k.x * 24.0 + 23.9, k.y * 24.0 + 23.9)
 	for k in boxes: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)

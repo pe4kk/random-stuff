@@ -4,10 +4,10 @@ func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); m.menu.close(); var s: Skier = m.skier; seed(7); var ds := []; var falls := {}; var still := 0; var none := 0; var slow := 0; var tmax := 0; var ex := []
 	for i in 600:
-		var w := Vector2(randf_range(-2048, 2048), randf_range(-2048, 2048)); if i < 60: w = Vector2(randf_range(-700, 100), randf_range(-1100, -200))      # village
+		var w := Vector2(randf_range(-2048, 6144), randf_range(-2048, 6144)); if i < 60: w = Vector2(randf_range(-700, 100), randf_range(-1100, -200))      # village
 		m.hud_msg.text = ""; m.run = {"on": false}; var t := Time.get_ticks_usec(); m._spawn_at(w); tmax = maxi(tmax, Time.get_ticks_usec() - t)
 		if m.hud_msg.text.begins_with("Pas"): none += 1; ex.append("aucune place %s" % w.round()); continue
-		var p := Vector2(s.pos.x, s.pos.z); ds.append(p.distance_to(w.clamp(Vector2(-1977, -1977), Vector2(1977, 1977)))); s.events.clear(); var hit := false
+		var p := Vector2(s.pos.x, s.pos.z); ds.append(p.distance_to(w.clamp(Vector2(-1977, -1977), Vector2(6073, 6073)))); s.events.clear(); var hit := false
 		for k in 300:
 			s.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})
 			if s.events.has("crash"): falls[s.crash_msg] = falls.get(s.crash_msg, 0) + 1; ex.append("%s %s en %.1f s" % [s.crash_msg, p.round(), k / 120.0]); s.events.clear(); hit = true; break

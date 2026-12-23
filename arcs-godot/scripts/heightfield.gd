@@ -1,4 +1,4 @@
-## Champ de hauteur régulier centré sur l'origine (X = est, Z = sud), lu depuis un fichier float32 brut.
+## Champ de hauteur régulier (X = est, Z = sud), lu depuis un fichier float32 brut, ou depuis quatre quarts (chemin avec %d : nord-ouest, nord-est, sud-ouest, sud-est).
 class_name HeightField
 extends RefCounted
 
@@ -8,41 +8,49 @@ var half: float
 var cell: float
 var texture: ImageTexture
 
-func _init(path: String, size: int, half_size: float) -> void:
-	n = size
+var cx: float                    # centre du carré
+var cz: float
+
+func _init(path: String, size: int, half_size: float, center := Vector2.ZERO) -> void:
+	n = size; cx = center.x; cz = center.y
 	half = half_size
 	cell = 2.0 * half / n
-	var bytes := FileAccess.get_file_as_bytes(path)
+	var bytes := PackedByteArray()
+	if path.contains("%d"):
+		var row := n * 2
+		for b in 2:
+			var l := FileAccess.get_file_as_bytes(path % (b * 2)); var r := FileAccess.get_file_as_bytes(path % (b * 2 + 1))
+			for j in n / 2: bytes.append_array(l.slice(j * row, (j + 1) * row)); bytes.append_array(r.slice(j * row, (j + 1) * row))
+	else: bytes = FileAccess.get_file_as_bytes(path)
 	data = bytes.to_float32_array()
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RF, bytes)
 	texture = ImageTexture.create_from_image(img)
 
-# champs de bosses : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets du terrain affiché (data/moguls.bin, tools/make_moguls.py), seulement là où il y en a
+# champs de bosses : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets du terrain affiché, seulement là où il y en a :
+# des pages de 128 m rangées dans une planche (data/moguls.bin, tools/stitch.py), et un index qui dit laquelle couvre chaque carré
 const BUMP := 1.2                # hauteur codée par la valeur 255
+const PAGE := 128
 var bumps: ImageTexture
+var bump_index: ImageTexture
 var _bd: PackedByteArray
-var _bn := 0
-var _bz: PackedByteArray         # cases de 32 m qui contiennent des bosses
+var _bw := 0                     # largeur de la planche
+var _bn := 0                     # pages par côté
+var _bp: PackedInt32Array        # page de chaque carré, ou -1
 
 func add_bumps(path: String) -> void:
-	var img := Image.new(); img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)); img.convert(Image.FORMAT_LA8)
-	_bn = img.get_width(); _bd = img.get_data(); bumps = ImageTexture.create_from_image(img)
-	_bz.resize(_bn / 32 * _bn / 32)
-	for tj in _bn / 32:
-		for ti in _bn / 32:
-			for j in range(0, 32, 4):
-				var o := ((tj * 32 + j) * _bn + ti * 32) * 2
-				if _bz[tj * (_bn / 32) + ti] == 0 and _bd.slice(o, o + 64).count(0) < 64:
-					for b in 9:
-						var x := ti + b % 3 - 1; var z := tj + b / 3 - 1
-						if x >= 0 and z >= 0 and x < _bn / 32 and z < _bn / 32: _bz[z * (_bn / 32) + x] = 1
+	var f := FileAccess.open(path, FileAccess.READ); _bn = int(2.0 * half) / PAGE; _bp.resize(_bn * _bn); _bp.fill(-1); var idx := PackedByteArray(); idx.resize(_bn * _bn)
+	for i in f.get_32():
+		var k := f.get_16(); k += f.get_16() * _bn; _bp[k] = i; idx[k] = i + 1
+	var img := Image.new(); img.load_png_from_buffer(f.get_buffer(f.get_length() - f.get_position())); img.convert(Image.FORMAT_LA8)
+	_bw = img.get_width(); _bd = img.get_data(); bumps = ImageTexture.create_from_image(img); bump_index = ImageTexture.create_from_image(Image.create_from_data(_bn, _bn, false, Image.FORMAT_R8, idx))
 
 func _bump(x: float, z: float, ch: int) -> float:
-	if _bn == 0: return 0.0
-	var fx := x + half; var fz := z + half
-	if fx < 1.0 or fz < 1.0 or fx >= _bn - 1 or fz >= _bn - 1 or _bz[(int(fz) >> 5) * (_bn >> 5) + (int(fx) >> 5)] == 0: return 0.0
-	var i := int(fx); var j := int(fz); var u := fx - i; var v := fz - j; var o := (j * _bn + i) * 2 + ch
-	return lerpf(lerpf(_bd[o], _bd[o + 2], u), lerpf(_bd[o + _bn * 2], _bd[o + _bn * 2 + 2], u), v) / 255.0
+	var fx := x - cx + half; var fz := z - cz + half
+	if _bn == 0 or fx < 0.0 or fz < 0.0 or fx >= 2.0 * half or fz >= 2.0 * half: return 0.0
+	var i := int(fx); var j := int(fz); var p := _bp[(j / PAGE) * _bn + i / PAGE]
+	if p < 0: return 0.0
+	var u := fx - i; var v := fz - j; var o := ((p / 16 * 130 + j % PAGE) * _bw + p % 16 * 130 + i % PAGE) * 2 + ch
+	return lerpf(lerpf(_bd[o], _bd[o + 2], u), lerpf(_bd[o + _bw * 2], _bd[o + _bw * 2 + 2], u), v) / 255.0
 
 ## hauteur de la bosse seule (m), et présence d'un champ de bosses (0..1)
 func bump(x: float, z: float) -> float: return _bump(x, z, 0) * BUMP
@@ -58,8 +66,8 @@ func height(x: float, z: float) -> float: return base(x, z) + _bump(x, z, 0) * B
 
 ## relief sans les bosses
 func base(x: float, z: float) -> float:
-	var fx := (x + half) / cell - 0.5
-	var fz := (z + half) / cell - 0.5
+	var fx := (x - cx + half) / cell - 0.5
+	var fz := (z - cz + half) / cell - 0.5
 	var i := floori(fx)
 	var j := floori(fz)
 	var u := fx - i
@@ -82,4 +90,7 @@ func base_normal(x: float, z: float, step := 1.5) -> Vector3:
 	return Vector3(base(x - step, z) - base(x + step, z), 2.0 * step, base(x, z - step) - base(x, z + step)).normalized()
 
 func inside(x: float, z: float, margin := 0.0) -> bool:
-	return absf(x) < half - margin and absf(z) < half - margin
+	return absf(x - cx) < half - margin and absf(z - cz) < half - margin
+
+## distance au centre du carré, selon l'axe le plus éloigné (half = bord)
+func reach(x: float, z: float) -> float: return maxf(absf(x - cx), absf(z - cz))

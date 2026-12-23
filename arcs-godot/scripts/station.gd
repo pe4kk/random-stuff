@@ -24,6 +24,8 @@ var lift_near := 1e9             # distance de la caméra au pylône ou à la ga
 var _t := 0.0
 var _job := -1
 var _far := []
+var _job2 := -1
+var _near_shapes := []
 
 func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font, so: Solids) -> void:
 	solids = so; solids.station = self; props = Props.new(); props.station = self
@@ -33,9 +35,9 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g.free()
 	for l in features["lifts"]: _lift(l)
-	_buildings(features["buildings"], 512.0, true)
+	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
-	_marks(features["pistes"]); _life()
+	_marks(features["pistes"]); finish_near(); _life()
 
 ## lampadaires, râteliers, tables, bonshommes de neige et gens arrêtés (data/village.json, tools/make_village.py)
 func _life() -> void:
@@ -112,15 +114,16 @@ func _lift(l: Dictionary) -> void:
 	var type: String = l["type"]
 	var drag := type in ["drag_lift", "t-bar", "platter"]
 	var cabin := type in ["gondola", "cable_car"]
-	var gap := 1.1 if drag else 2.9
+	var tram := type == "cable_car" and pts[0].distance_to(pts[-1]) > 500.0      # téléphérique : deux grandes bennes qui font la navette
+	var gap := 1.1 if drag else (5.0 if tram else 2.9)
 	var towers: Array[Vector2] = []
 	for i in range(1, pts.size() - 1):
 		if pts[i].distance_to(a) > 20.0 and pts[i].distance_to(b) > 20.0: towers.append(pts[i])
 	var knots: Array[Vector3] = [Vector3(a.x, _ground(a.x, a.y) + (3.6 if drag else 5.0), a.y)]
-	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (13.0 if cabin else 10.0)), q.y))
+	for q in towers: knots.append(Vector3(q.x, _ground(q.x, q.y) + (6.0 if drag else (18.0 if tram else (13.0 if cabin else 10.0))), q.y))
 	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 5.0), b.y))
 	# un siège descend à 2,9 m sous le câble (une perche à 2,5 m) : on rehausse ou on ajoute des pylônes jusqu'à ce que tout passe au-dessus de la neige
-	var need := 3.6 if drag else (6.6 if cabin else 5.7)
+	var need := 3.6 if drag else ((8.6 if tram else 6.6) if cabin else 5.7)
 	for pass_ in 40:
 		var worst := 0.05; var wi := -1; var wp := Vector2.ZERO; var wu := 0.0
 		for i in knots.size() - 1:
@@ -196,14 +199,14 @@ func _lift(l: Dictionary) -> void:
 	# véhicules
 	# [au loin (simplifié, sans ombre) vide, au loin occupé, de près vide, de près occupé 1 et 2]
 	var six: bool = l["name"] in SIX
-	var names := ["Perche"] if drag else (["Cabine"] if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
+	var names := ["Perche"] if drag else ([("Benne" if tram else "Cabine")] if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
 	var total := cum[-1]
-	var n := int(total / (12.0 if drag else (55.0 if cabin else 24.0)))
+	var n := 2 if tram else int(total / (12.0 if drag else (55.0 if cabin else 24.0)))
 	var mms: Array[MultiMesh] = []
 	var hue := fmod(absf(String(l["name"]).hash()) * 0.0000731, 1.0)
 	for nm in names:
 		var items := []
-		for i in n: items.append([Transform3D(Basis(), path[0]), Color.from_hsv(hue, 0.75, 0.38)])
+		for i in n: items.append([Transform3D(Basis(), path[0]), Color(0.62, 0.03, 0.03) if tram else Color.from_hsv(hue, 0.75, 0.38)])
 		var mi := _many(nm, items, 900.0, root, not nm.contains("_l") and not drag)
 		mi.position = Vector3.ZERO
 		mms.append(mi.multimesh)
@@ -215,7 +218,7 @@ func _lift(l: Dictionary) -> void:
 	for q in path: box = box.expand(q)
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
-	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0})
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram})
 
 func _outside(b: AABB, planes: Array[Plane]) -> bool:
 	for p in planes:
@@ -243,6 +246,13 @@ func update(dt: float, cam: Vector3) -> void:
 		var path: PackedVector3Array = l.path
 		var cum: PackedFloat32Array = l.cum; var turn: Array[Basis] = l.turn
 		var step: float = l.len / l.n
+		if l.tram:                           # l'une monte pendant que l'autre descend, 12 s d'arrêt en gare
+			var trip: float = l.half / 9.0; var q := fmod(_t + 30.0, 2.0 * (trip + 12.0)); var u := smoothstep(0.0, 1.0, clampf((q if q < trip + 12.0 else q - trip - 12.0) / trip, 0.0, 1.0))
+			if q >= trip + 12.0: u = 1.0 - u
+			for i in 2:
+				var a: float = lerpf(6.0, l.half - 6.0, u) + (l.half if i == 1 else 0.0); var b := clampi(cum.bsearch(a) - 1, 0, turn.size() - 1)
+				l.mms[0].set_instance_transform(i, Transform3D(turn[b], path[b].lerp(path[b + 1], (a - cum[b]) / maxf(0.001, cum[b + 1] - cum[b]))))
+			l.mms[0].visible_instance_count = 2; continue
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
 		var multi: bool = l.mms.size() > 1
@@ -265,7 +275,7 @@ func update(dt: float, cam: Vector3) -> void:
 		for q in used.size(): l.mms[q].visible_instance_count = used[q]
 
 # ------------------------------------------------------------------ bâtiments
-func _buildings(list: Array, chunk: float, solid: bool) -> void: _place(_shapes(list, chunk, solid), chunk, solid)
+func finish_near() -> void: WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []
 
 ## attend les bâtiments lointains et les pose (à la fin du chargement)
 func finish() -> void:

@@ -489,8 +489,8 @@ func trick() -> Dictionary:
 
 func _collide(dt: float) -> void:
 	var lim := hf.half - EDGE
-	if absf(pos.x) > lim or absf(pos.z) > lim:
-		pos.x = clampf(pos.x, -lim, lim); pos.z = clampf(pos.z, -lim, lim)
+	if hf.reach(pos.x, pos.z) > lim:
+		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
 		pos.y = hf.height(pos.x, pos.z)
 	if station != null: station.props.touch(self, dt)

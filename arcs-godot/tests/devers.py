@@ -1,14 +1,14 @@
 # dévers (pente en travers) des pistes et cassure au bord
 import numpy as np,json,sys
 from scipy.ndimage import map_coordinates as mc, gaussian_filter1d as gf
-h=np.fromfile(sys.argv[1],'<f4').reshape(2048,2048); H=lambda x,z:mc(h,[(z+2048)/2-.5,(x+2048)/2-.5],order=1,mode='nearest')
+q_=[np.fromfile('%s/core_low_%d.f32'%(sys.argv[1],k),'<f4').reshape(2048,2048) for k in range(4)]; h=np.block([[q_[0],q_[1]],[q_[2],q_[3]]])      # argument : le dossier data; H=lambda x,z:mc(h,[(z+2048)/2-.5,(x+2048)/2-.5],order=1,mode='nearest')
 P={}
 for p in json.load(open('data/features.json'))['pistes']:
     if p.get('area') or len(p['pts'])<2: continue
     q=np.array(p['pts'],float); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]
     if L[-1]<80: continue
     s=np.arange(0,L[-1],10.); c=np.stack([gf(np.interp(s,L,q[:,k]),2,mode='nearest') for k in(0,1)],1)
-    c=c[np.abs(c).max(1)<1950]
+    c=c[(np.abs(c-2048)<3998).all(1)]
     if len(c)<4: continue
     t=np.gradient(c,axis=0); t/=np.linalg.norm(t,axis=1)[:,None]; n=np.stack([-t[:,1],t[:,0]],1)
     f=lambda a:H(*(c+n*a).T)

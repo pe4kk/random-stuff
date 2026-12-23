@@ -1,0 +1,58 @@
+{
+ "seed": 24,
+ "glades": 4,
+ "kick": [
+  [
+   "Arandelières",
+   190,
+   9.0
+  ],
+  [
+   "Grand Col",
+   190,
+   9.0
+  ],
+  [
+   "Vallée de l'Arc 3",
+   220,
+   9.0
+  ],
+  [
+   "Refuge",
+   200,
+   8.0
+  ],
+  [
+   "Aiguille Rouge",
+   260,
+   8.0
+  ],
+  [
+   "Ninja",
+   150,
+   8.0
+  ]
+ ],
+ "waves": [
+  "Arandelières",
+  "Grand Col",
+  "Vallée de l'Arc 3"
+ ],
+ "narrow": "Refuge",
+ "mogul": [
+  "Varet",
+  "Robert Blanc",
+  "Dou de l'Homme",
+  "Dou de l'homme"
+ ],
+ "jumps": [
+  "Réservoir",
+  "Vallée de l'Arc 2",
+  "Lanches",
+  "Crêtes",
+  "Marmottes",
+  "Génépi",
+  "Saint-Jacques",
+  "Piste à Steph"
+ ]
+}

@@ -1,7 +1,7 @@
 # Les Arcs Ski (Godot, style à facettes)
 
-Ski libre et slalom chronométré à **Arc 1600** : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
-positions réelles, 48 600 sapins relevés un par un, montagnes jusqu'au Mont Blanc. Le relief affiché est aussi celui de la physique.
+Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger et l'Aiguille Rouge à 3 226 m ; 8 × 8 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
+positions réelles, 116 000 sapins relevés un par un, montagnes jusqu'au Mont Blanc. Le relief affiché est aussi celui de la physique.
 
 ## Lancer le jeu sur ton PC
 
@@ -13,7 +13,7 @@ positions réelles, 48 600 sapins relevés un par un, montagnes jusqu'au Mont Bl
    La première ouverture importe les fichiers (1 minute).
 4. Appuie sur **F5** (ou le bouton ▶ en haut à droite) pour jouer.
 
-Place nécessaire : environ 0,5 Go (Godot + projet + fichiers importés).
+Place nécessaire : environ 1 Go (Godot + projet + fichiers importés).
 
 ## Ambiances
 
@@ -41,16 +41,21 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 
 ## Hors-piste
 
-72 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et 28 petits tremplins et 28 séries d'ondulations sur les pistes qui n'en avaient pas.
+Près de 350 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et plus de 200 petits tremplins et des séries d'ondulations sur les pistes qui n'en avaient pas.
 Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu Échap montre tes médailles et tes exploits.
 
 ## Chrono
 
 Chaque piste a une ligne verte peinte en haut et un damier en bas. Le chrono part et s'arrête tout seul ; le panneau en haut à
 droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
-Les 16 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
+Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
 record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py` ; défauts à ne pas revoir : `tests/defauts.gd`.
+
+## Agrandir le terrain
+
+Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour une zone : `tools/fetch_zone.sh`, `build_zone.py`, `steepen`, `make_lowpoly_terrain`, `make_moguls`,
+`place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
 
 ## Données et licences
 

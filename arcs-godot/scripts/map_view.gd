@@ -1,4 +1,4 @@
-## Plan des pistes plein écran (M) et mini-carte. Le fond est data/map.png (2 m/px, ±2048 m).
+## Plan des pistes plein écran (M) et mini-carte. Le fond est data/map.jpg (2 m/px, tout le terrain).
 ## Molette : zoom ; glisser : déplacer ; clic : téléportation, n'importe où (les ronds sont des départs tout prêts).
 class_name MapView
 extends Control
@@ -11,7 +11,8 @@ var races: Array = []            # {at, col, line}
 var chrono: Chrono
 
 var tex: Texture2D
-var half := 2048.0
+var half := 4096.0
+var mid := Vector2.ZERO          # centre du terrain
 var mini := false
 var center := Vector2.ZERO       # monde (x, z) au centre de la vue
 var mpp := 3.0                   # mètres par pixel écran
@@ -70,7 +71,7 @@ func _draw() -> void:
 	if not mini:                      # la carte remplit toujours l'écran
 		mpp = minf(mpp, 2.0 * half / maxf(size.x, 1.0))
 		var lim := Vector2(half, half) - size * mpp / 2.0
-		center = center.clamp(-lim - Vector2(0, BAR * mpp), lim)      # le haut du terrain reste visible sous le bandeau
+		center = center.clamp(mid - lim - Vector2(0, BAR * mpp), mid + lim)      # le haut du terrain reste visible sous le bandeau
 	var r := Rect2(Vector2.ZERO, size)
 	if mini:
 		draw_circle(size / 2.0, size.x / 2.0, Color(0.045, 0.085, 0.14, 0.9))
@@ -80,15 +81,15 @@ func _draw() -> void:
 	var tl := screen_to_world(Vector2.ZERO)
 	var br := screen_to_world(size)
 	var px := tex.get_width() / (2.0 * half)
-	var src := Rect2((tl + Vector2(half, half)) * px, (br - tl) * px)
+	var src := Rect2((tl - mid + Vector2(half, half)) * px, (br - tl) * px)
 	if mini:
 		# carte circulaire : on dessine en bandes horizontales découpées au disque
 		var rad := size.x / 2.0
 		var n := 48
-		if maxf(absf(center.x), absf(center.y)) + rad * mpp < half:      # loin des bords du relevé : un seul polygone au lieu de 96 rectangles
+		if maxf(absf(center.x - mid.x), absf(center.y - mid.y)) + rad * mpp < half:      # loin des bords du relevé : un seul polygone au lieu de 96 rectangles
 			n = 0
 			if _disc.is_empty(): for i in 96: _disc.append(Vector2.from_angle(TAU * i / 96.0))
-			var pts := PackedVector2Array(); var uvs := PackedVector2Array(); var o := (center + Vector2(half, half)) / (2.0 * half); var w := rad * mpp / (2.0 * half)
+			var pts := PackedVector2Array(); var uvs := PackedVector2Array(); var o := (center - mid + Vector2(half, half)) / (2.0 * half); var w := rad * mpp / (2.0 * half)
 			for d in _disc: pts.append(size / 2.0 + d * rad); uvs.append(o + d * w)
 			draw_colored_polygon(pts, Color(0.86, 0.89, 0.96), uvs, tex)
 		for i in n:
@@ -100,22 +101,23 @@ func _draw() -> void:
 			var s0 := screen_to_world(dst.position)
 			var s1 := screen_to_world(dst.end)
 			draw_rect(dst.grow_individual(0, 0, 0, 0.5), Color(0.70, 0.76, 0.85))      # au-delà du terrain : fond uni
-			var in0 := s0.clamp(Vector2(-half, -half), Vector2(half, half)); var in1 := s1.clamp(Vector2(-half, -half), Vector2(half, half))
+			var in0 := s0.clamp(mid - Vector2(half, half), mid + Vector2(half, half)); var in1 := s1.clamp(mid - Vector2(half, half), mid + Vector2(half, half))
 			if in1.x <= in0.x or in1.y <= in0.y: continue
 			var k := dst.size / (s1 - s0)
-			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
+			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 - mid + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
 		draw_arc(size / 2.0, rad - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
 		_glades(size.x / 2.0 - 8.0)
 	else:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
-		var w0 := world_to_screen(Vector2(-half, -half)); var w1 := world_to_screen(Vector2(half, half))
+		var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
 		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
 		_glades(1e6)
 		var busy: Array[Rect2] = [Rect2(0, 0, size.x, 84)]
 		for i in lifts.size():
 			var l: Dictionary = lifts[i]
 			var p := world_to_screen(l.top)
-			var on := i == sel
+			var on := i == sel; var wood: bool = l.has("line") and mpp > 3.4 and not on      # vue d'ensemble : la forêt s'efface derrière les sommets
+			if wood: draw_circle(p, 6.0, Color(0.05, 0.09, 0.15)); draw_circle(p, 4.5, GLADE); continue
 			draw_circle(p, 15.0 if on else 11.0, Color(1.0, 0.48, 0.12) if on else (GLADE if l.has("line") else Color(1, 1, 1)))
 			draw_arc(p, 15.0 if on else 11.0, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0)
 			var fs := 30 if on else 25

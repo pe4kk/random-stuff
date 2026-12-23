@@ -79,6 +79,11 @@ def far_chair(name, n, riders):
     m.done(name)
 far_chair("Siege4_l0", 4, []); far_chair("Siege4_l1", 4, [0, 1, 3]); far_chair("Siege6_l0", 6, []); far_chair("Siege6_l1", 6, [0, 1, 2, 4, 5])
 m = M(); m.box((0, 0, 0), (.18, .5, .22), DARK, bev=.03); m.rod((0, 0, 0), (0, 0, -1.3), .05, STEEL); m.box((0, 0, -2.35), (1.75, 1.95, 1.95), KEY, bev=.28); m.box((0, 0, -2.15), (1.77, 1.30, .85), GLASS, bev=.05); m.box((0, 0, -2.15), (1.15, 1.97, .85), GLASS, bev=.05); m.box((0, 0, -1.36), (1.2, 1.4, .06), SNOW, bev=.02); m.box((.9, .2, -2.8), (.06, .9, .5), DARK); m.done("Cabine")
+# benne de téléphérique : grande cabine rouge et blanche, vitrée tout autour, suspendue à un long bras
+m = M(); m.box((0, 0, .12), (.5, 3.4, .34), DARK, bev=.06); m.rod((0, -.5, 0), (0, 0, -2.9), .11, STEEL); m.rod((0, .5, 0), (0, 0, -2.9), .11, STEEL); m.box((0, 0, -2.95), (1.6, 3.2, .16), DARK, bev=.03)
+m.box((0, 0, -4.35), (2.6, 4.8, 2.6), KEY, bev=.35); m.box((0, 0, -4.02), (2.63, 4.0, 1.05), GLASS, bev=.05); m.box((0, 0, -4.02), (1.9, 4.83, 1.05), GLASS, bev=.05); m.box((0, 0, -4.95), (2.64, 4.3, .30), WHITE, bev=.04); m.box((0, 0, -3.02), (2.2, 4.2, .12), SNOW, bev=.04)
+for s in (-1, 1): m.box((s * 1.33, 0, -4.3), (.05, .10, 2.0), DARK); [m.box((s * 1.33, y, -4.02), (.05, .07, 1.1), KEY) for y in (-1.35, 1.35)]
+m.done("Benne")
 m = M(); m.rod((0, 0, 0), (0, .1, -2.4), .018, STEEL, 5); m.box((0, .1, -2.45), (.36, .36, .05), DARK, bev=.01); m.done("Perche")
 # pylône : fût de hauteur 1 étiré, puis tête
 m = M(); m.rod((0, 0, 0), (0, 0, 1), .48, KEY, 10, .34); m.done("Fut")

@@ -12,7 +12,8 @@ def grow(a, r):
         a = o
     return a
 steep = slope.copy(); near = grow((slope > 0.33).astype(float), 10)
-rng = np.random.default_rng(4); out = []
+ZONE = json.load(open(os.path.join(d, "zone.json"))) if os.path.exists(os.path.join(d, "zone.json")) else {}      # réglages propres à une zone (tools/zones.py)
+rng = np.random.default_rng(ZONE.get("seed", 4)); out = []
 def scatter(step, cond, rmin, rmax, clear):
     block = np.maximum(grow(m[..., 0], clear), grow(m[..., 3], clear)); g = np.arange(-2000, 2000, step)
     X, Z = np.meshgrid(g, g); X = X + rng.uniform(-.45, .45, X.shape) * step; Z = Z + rng.uniform(-.45, .45, Z.shape) * step
@@ -25,7 +26,7 @@ scatter(12, lambda j, i, q: (near[j, i] > 0) & (steep[j, i] < 0.30) & (q < 0.20)
 scatter(26, lambda j, i, q: (m[j, i, 1] < 0.5) & (q < 0.22), 0.8, 3.0, 4)               # blocs isolés
 # portes de rochers : deux blocs face à face au bord de la piste, de loin en loin
 for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
-    if p["area"] or p["name"] not in ("Belvédère", "Cachette", "Mont-Blanc"): continue
+    if p["area"] or p["name"] not in ZONE.get("waves", ("Belvédère", "Cachette", "Mont-Blanc")): continue
     q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
     if len(q) < 2: continue
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)])
@@ -39,7 +40,7 @@ for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
 # trois passages étroits (~16 m) sur Belvédère, loin des tremplins
 kick = json.load(open(os.path.join(d, "kickers.json"))); narrow = 0
 for p in json.load(open(os.path.join(d, "features.json")))["pistes"]:
-    if p["area"] or p["name"] != "Belvédère": continue
+    if p["area"] or p["name"] != ZONE.get("narrow", "Belvédère"): continue
     q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
     if len(q) < 2: continue
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)]); s = 160.0
@@ -66,7 +67,7 @@ def place_group(c, t, w, big):
 T = np.fromfile(os.path.join(d, "trees.f32"), np.float32).reshape(-1, 3); F = json.load(open(os.path.join(d, "features.json"))); trees = []; spots = []
 lifts = np.vstack([np.array([np.linspace(l["pts"][i], l["pts"][i + 1], 40) for i in range(len(l["pts"]) - 1)]).reshape(-1, 2) for l in F["lifts"]])
 for p in F["pistes"]:
-    if p["area"] or p["name"] not in ("Belvédère", "Cachette", "Mont-Blanc"): continue
+    if p["area"] or p["name"] not in ZONE.get("waves", ("Belvédère", "Cachette", "Mont-Blanc")): continue
     q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
     if len(q) < 2: continue
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)])
@@ -82,7 +83,7 @@ for p in F["pistes"]:
 # le cadre : tous les 170 m, alternés gauche et droite, un bosquet serré ou une barre rocheuse trapue près du bord
 bars = []; side = 1
 for p in F["pistes"]:
-    if p["area"] or p["name"] not in ("Belvédère", "Cachette"): continue
+    if p["area"] or p["name"] not in ZONE.get("waves", ("Belvédère", "Cachette")): continue
     q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
     if len(q) < 2: continue
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); at = lambda s: np.array([np.interp(s, L, q[:, k]) for k in (0, 1)]); k = 0; s = 70.0

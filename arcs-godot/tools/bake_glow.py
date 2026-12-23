@@ -6,7 +6,7 @@ from PIL import Image
 from scipy.ndimage import convolve
 D = sys.argv[1]
 b = np.asarray(Image.open(D + "/core_mask_low.png").convert("RGBA"))[..., 3] / 255.0
-n = 1024; k = b.shape[0] // n; b = b.reshape(n, k, n, k).mean((1, 3)); px = 4096.0 / n
+n = 2048; k = b.shape[0] // n; b = b.reshape(n, k, n, k).mean((1, 3)); px = 8192.0 / n
 r = int(22 / px) + 1; y, x = np.mgrid[-r:r + 1, -r:r + 1] * px; w = np.clip(1 - np.hypot(x, y) / 22.0, 0, 1); w *= 12.0 / w.sum()
 g = 0.25 * convolve(b, w, mode="constant")
 v = D + "/village.json"                                    # ronds de lumière sous les lampadaires (tools/make_village.py)

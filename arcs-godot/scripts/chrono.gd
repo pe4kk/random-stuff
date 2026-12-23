@@ -122,19 +122,37 @@ func _line(nm: String, segs: Array, spawns: Array) -> Dictionary:
 		if hf.inside(q.x, q.y, 95.0): p.append(q)
 		else: p = PackedVector2Array()
 		if p.size() > best_p.size(): best_p = p.duplicate()
-	p = best_p
+	p = _downhill(best_p)
 	if p.size() < 50: return {}
 	var k0 := clampi(int(p.size() * 0.05), 3, 9); var k1 := p.size() - 3
 	for s in spawns:                                                            # un départ tout prêt doit se trouver avant la ligne
 		for k in int(p.size() * 0.3):
 			if p[k].distance_to(s) < 14.0: k0 = maxi(k0, k + 5)
-	while k1 > k0 + 30 and maxf(absf(p[k1].x), absf(p[k1].y)) > hf.half - Skier.EDGE - 130.0: k1 -= 1      # de quoi s'arrêter avant le bord du domaine
+	while k1 > k0 + 30 and hf.reach(p[k1].x, p[k1].y) > hf.half - Skier.EDGE - 130.0: k1 -= 1      # de quoi s'arrêter avant le bord du domaine
 	while k1 > k0 + 30 and not _clear(p, k1): k1 -= 1
 	while k1 > k0 + 30 and hf.height(p[k1 - 4].x, p[k1 - 4].y) - hf.height(p[k1].x, p[k1].y) < 24.0 * 0.06: k1 -= 1      # pas d'arrivée au bout d'un replat
 	if (k1 - k0) * 6 < 240 or hf.height(p[k0].x, p[k0].y) - hf.height(p[k1].x, p[k1].y) < 30.0: return {}
 	var a := _gate(p, k0); var b := _gate(p, k1)
 	if float(a[2]) < 6.0 or nm in NO_RACE: return {}                             # route forestière, espace débutants
 	return {"name": nm, "diff": segs[top[0]][1], "p": p, "s0": k0, "s1": k1, "a": a, "b": b}
+
+## tronçons mal raccordés : coupé là où le tracé repart en arrière ; et si le début remonte de plus de 7 m, on part d'en haut de la bosse
+func _downhill(p: PackedVector2Array) -> PackedVector2Array:
+	var from := 0; var best := Vector2i.ZERO; var n := p.size()
+	for i in range(8, n + 1):
+		if i < n and (i > n - 60 or (p[i] - p[i - 3]).normalized().dot((p[i + 3] - p[i]).normalized()) >= -0.9 or p[i - 8].distance_to(p[i + 8]) > 16.0): continue
+		if i - from > best.y - best.x: best = Vector2i(from, i)
+		from = i
+	p = p.slice(best.x, best.y); var low := INF; var k := 0
+	var li := 0
+	for i in mini(p.size(), 30):
+		var h := hf.height(p[i].x, p[i].y)
+		if h > low + 7.0 and li < 10:                                          # trop tôt pour avoir pris de l'élan
+			k = i
+			while k < p.size() - 1 and hf.height(p[k + 1].x, p[k + 1].y) > hf.height(p[k].x, p[k].y): k += 1
+			low = INF
+		if h < low: low = h; li = i
+	return p.slice(k) if k > 0 else p
 
 ## endroit droit, sans bâtiment dans les 45 m qui suivent
 func _clear(p: PackedVector2Array, k: int) -> bool:

@@ -14,17 +14,43 @@ var _near := {}                     # carrés de 8 m -> rochers qui les touchent
 var _inv := {}                      # rocher -> [repère inverse, repère, centre], calculé à la première approche
 var _vol: PackedFloat32Array
 
+var _job := -1
+
 func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: Mesh) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	var n := raw.size() / 6
 	_raw = raw; _hf = hf
 	_vol = FileAccess.get_file_as_bytes("res://data/rocks_sdf.f32").to_float32_array()
 	xs.resize(n); zs.resize(n); hs.resize(n); rs.resize(n)
-	var buckets := {}
+	for i in n: var r := raw[i * 6 + 2]; xs[i] = raw[i * 6]; zs[i] = raw[i * 6 + 1]; hs[i] = r * 0.8; rs[i] = r * 0.62
+	_job = WorkerThreadPool.add_task(_index, true)
+	# par carrés de 512 m, chacun sur le premier cœur libre : [clé, numéros, transformations]
+	var cells := {}
 	for i in n:
-		var x := raw[i * 6]; var z := raw[i * 6 + 1]; var r := raw[i * 6 + 2]
-		xs[i] = x; zs[i] = z; hs[i] = r * 0.8; rs[i] = r * 0.62
-		var g := Vector2i(floori(x / GCELL), floori(z / GCELL))
+		var k := Vector2i(floori(xs[i] / 512.0), floori(zs[i] / 512.0))
+		if not cells.has(k): cells[k] = PackedInt32Array()
+		cells[k].append(i)
+	var keys := cells.keys(); var out := []; out.resize(keys.size())
+	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _cell(keys[q], cells[keys[q]]), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+	for cell in out:
+		for e in cell:
+			var kz: int = e[0]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+			mm.mesh = talus if kz == 20 else meshes[kz % 10 + (4 if kz >= 10 else 0)]; mm.instance_count = e[2].size() / 16; mm.buffer = e[2]
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm; mi.material_override = mat; mi.position = e[1]
+			mi.visibility_range_end = 2600.0 if kz < 10 else (700.0 if kz < 20 else 900.0)
+			if kz == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			if kz < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
+				mi.visibility_range_end = 750.0
+				var m2 := MultiMesh.new(); m2.transform_format = mm.transform_format; m2.use_custom_data = true; m2.mesh = meshes[kz + 4]; m2.instance_count = mm.instance_count; m2.buffer = e[2]
+				var loin := MultiMeshInstance3D.new(); loin.multimesh = m2; loin.material_override = mat; loin.position = e[1]; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0; add_child(loin)
+
+## cases de recherche (collisions)
+func _index() -> void:
+	for i in xs.size():
+		var x := xs[i]; var z := zs[i]; var r := _raw[i * 6 + 2]; var g := Vector2i(floori(x / GCELL), floori(z / GCELL))
 		if not _grid.has(g): _grid[g] = PackedInt32Array()
 		_grid[g].append(i)
 		if r > 0.3:
@@ -33,37 +59,27 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: M
 					var c8 := Vector2i(ci, cj)
 					if not _near.has(c8): _near[c8] = PackedInt32Array()
 					_near[c8].append(i)
-		# petits et gros blocs séparés : les petits disparaissent bien avant ; clé z : modèle, +10 = petits, 20 = talus de neige
-		var small := 10 if r < 1.6 else 0
-		var ks := [Vector3i(floori(x / 512.0), floori(z / 512.0), int(raw[i * 6 + 5]) + small)]
-		if r > 1.2 and hf.normal(x, z, 3.0).y > 0.89: ks.append(Vector3i(ks[0].x, ks[0].y, 20))
-		for k in ks:
-			if not buckets.has(k): buckets[k] = PackedInt32Array()
-			buckets[k].append(i)
-	for k in buckets:
-		var ids: PackedInt32Array = buckets[k]
-		var c := Vector3((k.x + 0.5) * 512.0, 0, (k.y + 0.5) * 512.0)
-		c.y = hf.height(c.x, c.z)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-		mm.mesh = talus if k.z == 20 else meshes[k.z % 10 + (4 if k.z >= 10 else 0)]; mm.instance_count = ids.size()
-		for q in ids.size():
-			var i := ids[q]
-			var r := raw[i * 6 + 2]
-			var b := _basis(i, k.z == 20)
-			mm.set_instance_transform(q, Transform3D(b.scaled_local(Vector3.ONE * r), Vector3(xs[i], hf.height(xs[i], zs[i]) - r * (0.02 if k.z == 20 else 0.12), zs[i]) - c))
-			var v := 0.85 + fmod(i * 0.618, 1.0) * 0.35
-			mm.set_instance_custom_data(q, Color(v, v * 0.985, v * 0.97))
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm; mi.material_override = mat; mi.position = c
-		mi.visibility_range_end = 2600.0 if k.z < 10 else (700.0 if k.z < 20 else 900.0)
-		if k.z == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
-		if k.z < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
-			mi.visibility_range_end = 750.0
-			var m2 := MultiMesh.new(); m2.transform_format = mm.transform_format; m2.use_custom_data = mm.use_custom_data; m2.use_colors = mm.use_colors; m2.mesh = meshes[k.z + 4]; m2.instance_count = mm.instance_count; if not mm.buffer.is_empty(): m2.buffer = mm.buffer
-			var loin := MultiMeshInstance3D.new(); loin.multimesh = m2; loin.material_override = mat; loin.position = c; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0; add_child(loin)
+func finish() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+
+## un carré : petits et gros blocs séparés (les petits disparaissent bien avant) ; numéro de modèle, +10 = petits, 20 = talus de neige
+func _cell(cell: Vector2i, all: PackedInt32Array) -> Array:
+	var sets := {}; var out := []; var c := Vector3((cell.x + 0.5) * 512.0, 0, (cell.y + 0.5) * 512.0); c.y = _hf.height(c.x, c.z)
+	for i in all:
+		var r := _raw[i * 6 + 2]; var k := int(_raw[i * 6 + 5]) + (10 if r < 1.6 else 0)
+		if not sets.has(k): sets[k] = PackedInt32Array()
+		sets[k].append(i)
+		if r > 1.2 and _hf.normal(xs[i], zs[i], 3.0).y > 0.89:
+			if not sets.has(20): sets[20] = PackedInt32Array()
+			sets[20].append(i)
+	for k: int in sets:
+		var ids: PackedInt32Array = sets[k]; var b := PackedFloat32Array(); b.resize(ids.size() * 16); var o := 0
+		for i in ids:
+			var r := _raw[i * 6 + 2]; var q := _basis(i, k == 20).scaled_local(Vector3.ONE * r); var v := 0.85 + fmod(i * 0.618, 1.0) * 0.35
+			b[o] = q.x.x; b[o + 1] = q.y.x; b[o + 2] = q.z.x; b[o + 3] = xs[i] - c.x; b[o + 4] = q.x.y; b[o + 5] = q.y.y; b[o + 6] = q.z.y; b[o + 7] = _hf.height(xs[i], zs[i]) - r * (0.02 if k == 20 else 0.12) - c.y
+			b[o + 8] = q.x.z; b[o + 9] = q.y.z; b[o + 10] = q.z.z; b[o + 11] = zs[i] - c.z; b[o + 12] = v; b[o + 13] = v * 0.985; b[o + 14] = v * 0.97; b[o + 15] = 1.0; o += 16
+		out.append([k, c, b])
+	return out
 
 ## le bloc penche à moitié avec la pente, comme une dalle qui affleure
 func _basis(i: int, talus := false) -> Basis:

@@ -1,0 +1,55 @@
+{
+ "seed": 14,
+ "glades": 14,
+ "kick": [
+  [
+   "Aiguille Rouge",
+   190,
+   9.0
+  ],
+  [
+   "Lys",
+   210,
+   9.0
+  ],
+  [
+   "Rhonaz",
+   200,
+   9.0
+  ],
+  [
+   "Solliet",
+   190,
+   8.0
+  ],
+  [
+   "Villaroger",
+   230,
+   9.0
+  ],
+  [
+   "Sollières",
+   200,
+   8.0
+  ]
+ ],
+ "waves": [
+  "Aiguille Rouge",
+  "Lys",
+  "Villaroger"
+ ],
+ "narrow": "Solliet",
+ "mogul": [
+  "Droset"
+ ],
+ "jumps": [
+  "Route des Lys",
+  "Pré",
+  "Secret",
+  "Vallée de l'Arc 1",
+  "Planay",
+  "Rhonaz",
+  "Réservoir",
+  "Comborcière"
+ ]
+}

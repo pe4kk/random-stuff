@@ -111,7 +111,7 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 		"scrape": (skid * (0.35 + 0.65 * on) * 1.1 * pow(clampf(speed / 27.0, 0.0, 1.0), 1.15)) if g and not rock else 0.0,      # le freinage s'éteint avec la vitesse
 		"powder": ((1.0 - on) * clampf(speed / 7.0, 0.0, 1.0) * (0.2 + 0.8 * cres) * (0.6 + 0.35 * maxf(edge, skid) + bump)) if g and not rock else 0.0,
 		"rockslide": (0.3 + 0.5 * fast) * v8 if g and rock else 0.0,
-		"wind": 0.0 if frozen else pow(clampf(speed / 31.0, 0.0, 1.0), 1.9) * (0.75 if s.grounded else 0.9) * (1.0 - 0.25 * _trees),
+		"wind": 0.0 if frozen else pow(clampf(speed / 31.0, 0.0, 1.0), 1.9) * (0.75 if s.grounded else 0.9) * (1.0 - 0.25 * _trees) + 0.13 * smoothstep(2550.0, 3150.0, s.pos.y) * (0.75 + 0.25 * sin(_t * 0.7) * sin(_t * 0.31)),      # là-haut, il souffle même à l'arrêt
 		"wind_air": 0.0 if frozen else pow(clampf((speed - 9.0) / 24.0, 0.0, 1.0), 1.8) * 0.4,
 		"lift": 0.0 if frozen else 0.5 * pow(1.0 - smoothstep(6.0, 80.0, lift), 1.6),
 		"ambience": (0.4 if frozen else 0.42) * (1.0 - 0.5 * fast),

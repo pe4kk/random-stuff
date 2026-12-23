@@ -7,6 +7,8 @@ from PIL import Image, ImageDraw
 d = sys.argv[-1]; rng = np.random.default_rng(4); M = 4096; TOP = 1.2
 IDS = {"50118203": "Bois de l'Ours", "225831772": "Rouelles", "241935033": "Comborcière", "367871542": "Clair Blanc", "822124228": "Fond Blanc",
        "710263084": "Muguet (haut)", "682829747": "Malgovert", "819154052": "Malgovert", "1158361973": "Malgovert"}
+ZONE = json.load(open(os.path.join(d, "zone.json"))) if os.path.exists(os.path.join(d, "zone.json")) else None
+if ZONE: IDS = {p["id"]: p["name"] for p in json.load(open(os.path.join(d, "features.json")))["pistes"] if p["name"] in ZONE["mogul"] or p.get("bosses")}
 h = gaussian_filter(np.fromfile(os.path.join(d, "core_steep.f32"), np.float32).reshape(2048, 2048).astype(float), 5)
 H = lambda x, z: map_coordinates(h, [(np.atleast_1d(z) + 2048) / 2 - .5, (np.atleast_1d(x) + 2048) / 2 - .5], order=1)
 feat = json.load(open(os.path.join(d, "features.json")))["pistes"]; kick = json.load(open(os.path.join(d, "kickers.json")))

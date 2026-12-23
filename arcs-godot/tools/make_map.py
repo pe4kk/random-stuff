@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Plan des pistes (2048², 2 m/px) : relief ombré, courbes de niveau, forêt (arbres réels), pistes, remontées, lieux."""
+"""Plan des pistes (4096², 2 m/px) : relief ombré, courbes de niveau, forêt (arbres réels), pistes, remontées, lieux."""
 import json, numpy as np, os
+from scipy.ndimage import gaussian_filter
 from PIL import Image, ImageDraw, ImageFont
 D = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
 f = json.load(open(os.path.join(D, 'features.json')))
-H = np.fromfile(os.path.join(D, 'core_h.f32'), np.float32).reshape(2048, 2048)
-S, half = 2048, 2048.0
+Q = [np.fromfile(os.path.join(D, 'core_low_%d.f32' % k), np.float32).reshape(2048, 2048) for k in range(4)]; H = gaussian_filter(np.block([Q[:2], Q[2:]]), 1.6)
+S, half = 4096, 2048.0      # le carré va de -2048 à 6144 m
 dx = np.zeros_like(H); dz = np.zeros_like(H)
 dx[:, 1:-1] = (H[:, :-2] - H[:, 2:]) / 4; dz[1:-1, :] = (H[:-2, :] - H[2:, :]) / 4
 l = np.sqrt(dx * dx + 1 + dz * dz)
 sh = np.clip(0.35 + ((dx * -0.6 + 0.75 + dz * -0.55) / l) * 0.75, 0, 1)
 img = np.stack([160 + 95 * sh, 175 + 80 * sh, 200 + 55 * sh], -1)
 # forêt : densité des arbres réels
-tr = np.fromfile(os.path.join(D, 'trees.f32'), np.float32).reshape(-1, 3)
+tr = np.fromfile(os.path.join(D, 'forest.f32'), np.float32).reshape(-1, 3)
 dens = np.zeros((S, S))
 for x, z, h in tr:
     px, pz = (x + half) / 2, (z + half) / 2; rad = max(1.2, (1.2 + h * 0.22) / 2)
@@ -59,5 +60,5 @@ for p in sorted(f['pistes'], key=lambda p: -len(p['pts'])):
 for pl in f.get('places', []):
     x, y = P(pl['p'])
     if 0 < x < S and 0 < y < S: write(x, y, pl['name'], (30, 30, 30))
-im.save(os.path.join(D, 'map.png'))
+im.save(os.path.join(D, 'map.jpg'), quality=92, subsampling=0)
 print('ok')

@@ -1,11 +1,11 @@
 // Ciel peint : dégradé, disque et halo du soleil, longs nuages d'altitude à bords nets. Sans animation : rien à recalculer à chaque image.
 shader_type sky;
 #include "res://shaders/air.gdshaderinc"
-uniform vec3 zenith; uniform vec3 middle; uniform vec3 streak; uniform float streaks = 0.6; uniform float power = 1.0;
+uniform vec3 zenith; uniform vec3 middle; uniform vec3 streak; uniform float streaks = 0.6; uniform float power = 1.0; uniform float high = 0.0;      // altitude : 0 dans la vallée, 1 au sommet
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
 	vec3 low = air_color(d, 40000.0);
-	vec3 c = mix(low, middle, smoothstep(0.0, 0.20, h)); c = mix(c, zenith, smoothstep(0.12, 0.75, h));
+	vec3 c = mix(low, middle, smoothstep(0.0, 0.20, h)); c = mix(c, zenith * mix(vec3(1.0), vec3(0.52, 0.60, 0.74), high), smoothstep(0.12, mix(0.75, 0.60, high), h));
 	float s = max(dot(d, g_sun), 0.0);
 	if (h > 0.03 && h < 0.48) {      // plus bas et plus haut, aucune bande
 		// bandes horizontales enroulées autour du ciel (aucune convergence vers l'horizon)

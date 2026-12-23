@@ -146,8 +146,8 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 	_casters(eye, f, 1e9 if all else T, l)
 	if not _detail: return      # familles sans modèles de près : les carrés, eux, gardent des ombres à jour
 	for ids in _near_ids: ids.clear()
-	for tz in range(floori((eye.z - far + half) / TILE), floori((eye.z + far + half) / TILE) + 1):
-		for tx in range(floori((eye.x - far + half) / TILE), floori((eye.x + far + half) / TILE) + 1):
+	for tz in range(floori((eye.z - _hf.cz - far + half) / TILE), floori((eye.z - _hf.cz + far + half) / TILE) + 1):
+		for tx in range(floori((eye.x - _hf.cx - far + half) / TILE), floori((eye.x - _hf.cx + far + half) / TILE) + 1):
 			var t: Dictionary = _tiles.get(Vector2i(tx, tz), NONE)
 			for g: PackedInt32Array in t.get("runs", []):      # [espèce, premier, dernier + 1, x, z] par coin de carré
 				var bx := g[3]; var bz := g[4]
@@ -201,7 +201,7 @@ func _casters(eye: Vector3, f: Vector2, T: float, l: Vector2) -> void:
 		for tx in range(c.x - 5, c.x + 6):
 			var k := Vector2i(tx, tz); var t: Dictionary = _tiles.get(k, NONE)
 			if not t.has("mi"): continue
-			var ox := (tx + 0.5) * TILE - half - eye.x; var oz := (tz + 0.5) * TILE - half - eye.z; var on := true
+			var ox := (tx + 0.5) * TILE - half + _hf.cx - eye.x; var oz := (tz + 0.5) * TILE - half + _hf.cz - eye.z; var on := true
 			if T < 1e8:
 				if not _reach.has(k): _reach[k] = _shadow_reach(k, l)
 				var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var lo := 0.0; var hi: float = _reach[k]; var p0 := a + M; var p1 := T * a - w + G; var p2 := T * a + w + G
@@ -222,7 +222,7 @@ func _shadow_reach(k: Vector2i, l: Vector2) -> float:
 	var sl := sun.global_basis.z; var fall := sl.y / maxf(0.01, Vector2(sl.x, sl.z).length()); var top: float = _tiles[k].top; var n := int(_hf.half * 2.0 / 64.0)
 	if _low.is_empty():
 		_low.resize(n * n)
-		for j in n: for i in n: _low[j * n + i] = _hf.base((i + 0.5) * 64.0 - _hf.half, (j + 0.5) * 64.0 - _hf.half)
+		for j in n: for i in n: _low[j * n + i] = _hf.base((i + 0.5) * 64.0 - _hf.half + _hf.cx, (j + 0.5) * 64.0 - _hf.half + _hf.cz)
 	var d := 0.0
 	while d < 700.0:
 		var cx := floori(k.x * 2.0 + 0.5 + l.x * d / 64.0); var cz := floori(k.y * 2.0 + 0.5 + l.y * d / 64.0); var low := INF
@@ -234,7 +234,7 @@ func _shadow_reach(k: Vector2i, l: Vector2) -> float:
 
 ## niveau « tuile » (moins de 200 m) : créé à l'approche, rendu au loin ; un seul groupe par image (see_through), sauf urgence
 func _stream(eye: Vector3) -> void:
-	var half := _hf.half; var e := Vector2(eye.x + half, eye.z + half); _at = Vector2(eye.x, eye.z); _more = false
+	var half := _hf.half; var e := Vector2(eye.x - _hf.cx + half, eye.z - _hf.cz + half); _at = Vector2(eye.x, eye.z); _more = false
 	for r in 4:      # d'abord ce qui se voit déjà
 		for tz in range(floori(e.y / TILE) - r, floori(e.y / TILE) + r + 1):
 			for tx in range(floori(e.x / TILE) - r, floori(e.x / TILE) + r + 1):
@@ -294,7 +294,7 @@ func frame(dt: float) -> void:
 
 func _tile_of(x: float, z: float) -> Vector2i:
 	var n := int(2.0 * _hf.half / TILE) - 1
-	return Vector2i(clampi(floori((x + _hf.half) / TILE), 0, n), clampi(floori((z + _hf.half) / TILE), 0, n))
+	return Vector2i(clampi(floori((x - _hf.cx + _hf.half) / TILE), 0, n), clampi(floori((z - _hf.cz + _hf.half) / TILE), 0, n))
 
 ## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
 func see_through(eye: Vector3, focus: Vector3) -> void:
@@ -397,7 +397,7 @@ func _layout() -> void:
 			var up := clampf((ys[i] - 1500.0) / 700.0, 0.0, 1.0); var spot := 0.5 + 0.5 * sin(x * 0.021 + 1.7 * sin(z * 0.013)) * sin(z * 0.024)
 			var w0 := 0.29; var w1 := w0 + 0.31 - 0.08 * up; var w2 := w1 + 0.14 + 0.18 * up; var w3 := w2 + 0.10 + 0.26 * spot
 			var q := float((i * 2654435761) % 1000) / 1000.0 * w3; var sp := 0 if q < w0 else (1 if q < w1 else (2 if q < w2 else 3))
-			var t := _tile_of(x, z); var ux := clampi(floori((x + half - t.x * TILE) / SUB), 0, m - 1); var uz := clampi(floori((z + half - t.y * TILE) / SUB), 0, m - 1)
+			var t := _tile_of(x, z); var ux := clampi(floori((x - hf.cx + half - t.x * TILE) / SUB), 0, m - 1); var uz := clampi(floori((z - hf.cz + half - t.y * TILE) / SUB), 0, m - 1)
 			order[i] = ((((((t.y / 4) * 1024 + t.x / 4) * 16 + (t.y % 4) * 4 + t.x % 4) * 16 + uz * 4 + ux) * 4 + sp) << 24) + i
 		order.sort(); _buf.resize(count * 16)
 		for r in count:
@@ -421,6 +421,6 @@ func _layout() -> void:
 			if last >= 0: t.b = r
 			var q := g >> 6; var k := Vector2i(((q >> 4) & 1023) * 4 + (q & 3), (q >> 14) * 4 + ((q >> 2) & 3)); t = {"a": r, "b": count, "runs": [], "mi": null, "on": true, "top": -INF}; _tiles[k] = t; t.k = k
 		t.top = maxf(t.top, tall)
-		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + ((g >> 4) & 3) * SUB)])); last = g
+		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + hf.cx + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + hf.cz + ((g >> 4) & 3) * SUB)])); last = g
 const CACHE := "user://foret.bin"
 const LAYOUT := 1                   # à augmenter si ce calcul change

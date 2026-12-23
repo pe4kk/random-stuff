@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s86d56hhfu18"
-path="res://.godot/imported/core_mask.png-d1cac54391250db1417ea662f015561b.ctex"
+uid="uid://cfrawwjv5trik"
+path="res://.godot/imported/map.jpg-c3fd1e3cc2f92e1ab7a655b696076a59.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/core_mask.png"
-dest_files=["res://.godot/imported/core_mask.png-d1cac54391250db1417ea662f015561b.ctex"]
+source_file="res://data/map.jpg"
+dest_files=["res://.godot/imported/map.jpg-c3fd1e3cc2f92e1ab7a655b696076a59.ctex"]
 
 [params]
 

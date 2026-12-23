@@ -65,6 +65,7 @@ const STEP := 1.0 / 120.0
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
+var _high := -1.0
 var station: Station
 var crowd: Crowd
 var slalom: Slalom
@@ -90,19 +91,20 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	core = HeightField.new("res://data/core_low.f32", 2048, 2048.0); core.add_bumps("res://data/moguls.bin")
+	for f in ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
+	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048)); core.add_bumps("res://data/moguls.bin")
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
 	var tex := {
 		"glow_map": load("res://data/glow.png"), "core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
-		"groom": _groom_texture(), "mogul": core.bumps,
+		"groom": _groom_texture(), "mogul": core.bumps, "mogul_at": core.bump_index,
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
 	terrain = Terrain.new(core, mid, far, tex)
 	add_child(terrain)
-	mask = Mask.new("res://data/core_mask_low.png")
+	mask = Mask.new("res://data/core_mask_low.png", core)
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
@@ -122,7 +124,7 @@ func _ready() -> void:
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		glades.append(gl)
 	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades); add_child(chrono); chrono.save = not args.has("sim")
-	home_spot = [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc", "départ Belvédère"]
+	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
 	add_child(body)
@@ -265,8 +267,8 @@ func _raw_texture(path: String) -> Texture2D:
 	return ImageTexture.create_from_image((load(path) as Texture2D).get_image())
 
 func _groom_texture() -> ImageTexture:
-	var b := FileAccess.get_file_as_bytes("res://data/groom.f32")
-	return ImageTexture.create_from_image(Image.create_from_data(1024, 1024, false, Image.FORMAT_RGF, b))
+	var b := FileAccess.get_file_as_bytes("res://data/groom.f16")
+	return ImageTexture.create_from_image(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGH, b))
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
@@ -472,6 +474,8 @@ func _process(dt: float) -> void:
 	flakes.global_position = camera.position + skier.vel * 0.45
 	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", skier.vel)
 	flakes.amount_ratio = 0.15 + 0.85 * fs
+	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
+	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
 	terrain.update(camera.position)
 	frames += 1
 	if args.has("profil"): _profile()
@@ -1015,15 +1019,15 @@ func _build_ui() -> void:
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    R recommencer    T revenir sur la piste    M plan    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
-	var maptex: Texture2D = load("res://data/map.png")
+	var maptex: Texture2D = load("res://data/map.jpg")
 	for i in glades.size():
 		var l: PackedVector2Array = glades[i]
 		var dir := l[1] - l[0]; lifts.append({"name": "Forêt %d" % (i + 1), "top": l[0], "bottom": l[-1], "line": l, "yaw": atan2(dir.x, dir.y)})
-	mini_map = MapView.new(maptex, lifts, true)
+	mini_map = MapView.new(maptex, lifts, true); mini_map.mid = Vector2(core.cx, core.cz)
 	mini_map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mini_map.offset_left = 36; mini_map.offset_right = 276; mini_map.offset_top = -276; mini_map.offset_bottom = -36
 	mini_map.mpp = 2.2
 	ui.add_child(mini_map)
-	map_view = MapView.new(maptex, lifts, false)
+	map_view = MapView.new(maptex, lifts, false); map_view.mid = mini_map.mid
 	map_view.font = font
 	map_view.set_anchors_preset(Control.PRESET_FULL_RECT); map_view.visible = false
 	map_view.teleport.connect(_spawn_at_lift); map_view.teleport_at.connect(_spawn_at); map_view.info = _map_info
@@ -1047,10 +1051,16 @@ func _build_ui() -> void:
 func _open_pause() -> void:
 	menu.open("pause", {"slalom": slalom.state != "off", "start": home_spot[3], "feats": _feats()})
 
+func _first_spot() -> Array: return [spawn, spawn_yaw, "Belvédère, puis Cachette… ou la Mont-Blanc", "départ Belvédère"]
+
 func _menu(id: String) -> void:
 	match id:
 		"resume": menu.close(); skier._need_release = true
 		"free": menu.close(); slalom.stop(); _restart()
+		"arc1600": menu.close(); slalom.stop(); home_spot = _first_spot(); _restart()
+		"aiguille":
+			menu.close(); slalom.stop()
+			for l in chrono.lines: if l.name == "Aiguille Rouge": _start_race(l); break
 		"slalom": menu.close(); _start_slalom()
 		"restart": menu.close(); _restart()
 		"map": menu.close(); _toggle_map(true)
@@ -1148,7 +1158,7 @@ func _map_info(w: Vector2) -> String:
 ## départ libre : le point dégagé le plus proche du clic, face à la descente
 const EDGE := 100.0
 func _spawn_at(w: Vector2) -> void:
-	var lim := core.half - EDGE - 1.0; w = w.clamp(Vector2(-lim, -lim), Vector2(lim, lim))
+	var lim := core.half - EDGE - 1.0; var cc := Vector2(core.cx, core.cz); w = w.clamp(cc - Vector2(lim, lim), cc + Vector2(lim, lim))
 	var at := w; var found := false; var yaw := 0.0; var sc := -1e9; var tried := 0
 	for i in 4000:                         # spirale : du clic vers l'extérieur, jusqu'à 95 m
 		var c := w + Vector2.from_angle(i * 2.39996) * 1.5 * sqrt(float(i))
@@ -1218,7 +1228,7 @@ func _closures() -> void:
 				var c := (o + q) * 0.5
 				if core.inside(c.x, c.y, m): q = c
 				else: o = c
-			var e := Vector2(signf(q.x), 0) if absf(q.x) > absf(q.y) else Vector2(0, signf(q.y)); var side := Vector2(-e.y, e.x)
+			var qc := q - Vector2(core.cx, core.cz); var e := Vector2(signf(qc.x), 0) if absf(qc.x) > absf(qc.y) else Vector2(0, signf(qc.y)); var side := Vector2(-e.y, e.x)
 			if done.any(func(d): return d.distance_to(q) < 30.0): continue
 			done.append(q); var nets := []
 			for sd: float in [-1.0, 1.0]:
@@ -1231,7 +1241,7 @@ func _closures() -> void:
 var _edge_t := 0.0
 ## bord du terrain : prévient, puis ramène au départ au lieu de laisser le skieur coincé
 func _edge(dt: float) -> void:
-	var p := skier.pos; var m := maxf(absf(p.x), absf(p.z)); var end := core.half - Skier.EDGE
+	var p := skier.pos - Vector3(core.cx, 0, core.cz); var m := maxf(absf(p.x), absf(p.z)); var end := core.half - Skier.EDGE
 	if m > end - 14.0 and (skier.speed() < 3.0 or m > end - 1.0): _edge_t += dt
 	else: _edge_t = maxf(0.0, _edge_t - dt * 2.0)
 	var out := skier.vel.x * signf(p.x) if absf(p.x) > absf(p.z) else skier.vel.z * signf(p.z)

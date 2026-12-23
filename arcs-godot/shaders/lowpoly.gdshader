@@ -1,5 +1,6 @@
 // Végétation et rochers à facettes : couleur par sommet, une teinte par exemplaire ; la neige se pose sur les faces tournées vers le ciel.
 shader_type spatial;
+#include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -14,7 +15,7 @@ void vertex() { v_tint = INSTANCE_CUSTOM.rgb; v_w = (MODEL_MATRIX * vec4(VERTEX,
 	if (!IN_SHADOW_PASS) {                    // l'air et le soleil ne servent à rien dans les passes d'ombre
 	if (cliff > 0.5) { v_tint = vec3(1.0); v_id = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3))); }
 	vec3 o = cliff > 0.5 ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : MODEL_MATRIX[3].xyz;       // une seule évaluation par exemplaire suffit
-	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, (o.xz + 2048.0) / 4096.0, 0.0).rgb, g_mood)); } }
+	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)); } }
 void fragment() {
 	vec3 c = COLOR.rgb;
 	if (cliff > 0.5) c = mix(vec3(0.105, 0.102, 0.122), vec3(0.205, 0.192, 0.20), v_id);
@@ -34,8 +35,10 @@ void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float s = max(snow_on_top * smoothstep(0.60, 0.66, up), vire);
 	if (cliff > 0.5) {
-		vec3 t = abs(fract(vec3(dot(v_w.xz, vec2(0.23, 0.11)), dot(v_w.xz, vec2(-0.13, 0.29)), dot(v_w.xz, vec2(0.31, -0.24)))) - 0.5);      // découpe à arêtes droites
-		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.20, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
+		// découpe à arêtes droites, mais jamais deux fois la même : grille tordue, et de grandes plaques où la neige tient ou ne tient pas (à pas régulier, on voyait un damier)
+		vec2 g = v_w.xz + (vec2(air_noise(v_w.xz / 7.0), air_noise(v_w.zx / 7.0 + 31.0)) - 0.5) * 11.0;
+		vec3 t = abs(fract(vec3(dot(g, vec2(0.17, 0.08)), dot(g, vec2(-0.09, 0.21)), dot(g, vec2(0.24, -0.19)))) - 0.5);
+		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.09 + (air_noise(v_w.xz / 13.0 + 7.0) - 0.5) * 0.24 + (air_noise(v_w.xz / 3.1) - 0.5) * 0.05, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
 	}      // pans les moins raides : la neige les mange, plus de triangle nu posé sur la pente
 	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91), s);
 	ROUGHNESS = 0.9;

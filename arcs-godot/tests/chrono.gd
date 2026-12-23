@@ -6,12 +6,12 @@ extends SceneTree
 func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.set_process(false); m.menu.close(); var s: Skier = m.skier; var c: Chrono = m.chrono; c.save = false; c.best = {}; var ok := 0; var fast: bool = m.args.has("schuss"); var held: bool = m.args.has("tenu"); c.guide = {}; var out := {}
-	var half := OS.get_cmdline_user_args(); var part := int(half[0]) if half.size() > 0 else -1      # 0 ou 1 : une piste sur deux
+	var half := OS.get_cmdline_user_args(); var part := int(half[0].get_slice("/", 0)) if half.size() > 0 else -1; var by := int(half[0].get_slice("/", 1)) if half.size() > 0 and half[0].contains("/") else 2      # « 0/4 » : une piste sur quatre ; 0 ou 1 : une sur deux
 	for li in c.lines.size():
 		var l: Dictionary = c.lines[li]
-		if (part >= 0 and li % 2 != part) or (half.size() > 1 and not half[1].begins_with("--") and not half[1].split(",").has(l.name.replace(" ", "_"))): continue
+		if (part >= 0 and li % by != part) or (half.size() > 1 and not half[1].begins_with("--") and not half[1].split(",").has(l.name.replace(" ", "_"))): continue
 		var p: PackedVector2Array = l.p; var k: int = maxi(0, l.s0 - 3); var d := p[k + 1] - p[k]; m._depart(Vector3(p[k].x, 0, p[k].y), atan2(d.x, d.y)); s.events.clear(); var res := ""; var falls := 0; var t := 0.0; var seen := false
-		for i in 60 * 420:
+		for i in 60 * (420 if l.p.size() < 700 else 900):
 			var q := Vector2(s.pos.x, s.pos.z)
 			while k < p.size() - 1 and q.distance_to(p[k]) < maxf(8.0, s.speed() * 0.8): k += 1
 			var a := p[k] - q; var e := wrapf(s.yaw - atan2(a.x, a.y), -PI, PI)

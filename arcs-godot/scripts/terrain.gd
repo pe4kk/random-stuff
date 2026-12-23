@@ -21,7 +21,6 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	material.set_shader_parameter("core_h", core.texture)
 	material.set_shader_parameter("mid_h", mid.texture)
 	material.set_shader_parameter("far_h", far.texture)
-	material.set_shader_parameter("core_half", core.half)
 	material.set_shader_parameter("mid_half", mid.half)
 	material.set_shader_parameter("far_half", far.half)
 	for k in tex: material.set_shader_parameter(k, tex[k])

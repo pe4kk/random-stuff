@@ -8,6 +8,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filte
 from PIL import Image, ImageDraw
 d = sys.argv[-1]; rng = np.random.default_rng(11)
 CLIFF = []
+ZONE = json.load(open(os.path.join(d, "zone.json"))) if os.path.exists(os.path.join(d, "zone.json")) else {}      # réglages propres à une zone (tools/zones.py)
 def facets(h, cell, coarse, fine, k_ridge, jag, rough=0.0, keep_tris=False):
     """points : semis irrégulier + points de crête/creux (forte courbure) ; jag = relief ajouté aux parois raides (m)"""
     n = h.shape[0]; gz, gx = np.gradient(h, cell); slope = 1 - 1 / np.sqrt(1 + gx ** 2 + gz ** 2)
@@ -79,7 +80,7 @@ out = np.asarray(Image.open(os.path.join(d, "core_mask.png")).convert("RGBA")).c
 # --- tremplins sur le côté de la piste : élan de 13 m, lèvre franche
 def height(x, z): return map_coordinates(h, [[(z + 2048) / 2 - .5], [(x + 2048) / 2 - .5]], order=1)[0]
 kick = []; GX, GZ = np.meshgrid((np.arange(N) + .5) * 2 - 2048, (np.arange(N) + .5) * 2 - 2048); add = np.zeros((N, N))
-for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 190, 14.5), ("Mont-Blanc", 170, 9.0), ("Arpette", 200, 9.0), ("Clair Blanc", 200, 9.0), ("Vallée de l'Arc 1", 220, 9.0)):
+for name, step, off in ZONE.get("kick") or (("Belvédère", 170, 9.0), ("Cachette", 190, 14.5), ("Mont-Blanc", 170, 9.0), ("Arpette", 200, 9.0), ("Clair Blanc", 200, 9.0), ("Vallée de l'Arc 1", 220, 9.0)):
     side = 1; count = 0
     for p in feat["pistes"]:
         if p["area"] or p["name"] != name: continue
@@ -98,7 +99,7 @@ for name, step, off in (("Belvédère", 170, 9.0), ("Cachette", 190, 14.5), ("Mo
             else: s0 += 12
 # --- ondulations : trois vagues d'un demi-mètre en travers de la piste, entre les tremplins
 waves = []
-for name in ("Belvédère", "Cachette", "Mont-Blanc"):
+for name in ZONE.get("waves") or ("Belvédère", "Cachette", "Mont-Blanc"):
     for p in feat["pistes"]:
         if p["area"] or p["name"] != name: continue
         q = np.array(p["pts"], float); q = q[(np.abs(q) < 1950).all(1)]
@@ -137,5 +138,6 @@ with open(os.path.join(d, "cliffs.bin"), "wb") as f:
         o = od[st[i]:st[i + 1]]; c0 = np.array([(k % 16) * 256 - 1920, 0, (k // 16) * 256 - 1920], float); c0[1] = V[o][..., 1].mean()
         f.write(np.array([len(o) * 3], "<i4").tobytes()); f.write(c0.astype("<f4").tobytes()); f.write((V[o] - c0).astype("<f4").reshape(-1, 3).tobytes()); f.write(np.repeat(nr[o], 3, 0).astype("<f4").tobytes())
 print(ok.sum(), "faces de falaise")
+if ZONE: sys.exit()      # le relief lointain est commun à toutes les zones
 h = load("mid_h.f32", 1024); c, tint = facets(h, 16.0, 7.0, 4.0, 5.0, 9.0); c.astype(np.float32).tofile(os.path.join(d, "mid_low.f32")); Image.fromarray(tint).save(os.path.join(d, "mid_tint.png"))
 h = load("far_h.f32", 2048); c, tint = facets(h, 40.0, 8.0, 5.0, 12.0, 14.0); c.astype(np.float32).tofile(os.path.join(d, "far_low.f32"))

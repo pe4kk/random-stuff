@@ -1,0 +1,88 @@
+{
+ "seed": 34,
+ "glades": 14,
+ "kick": [
+  [
+   "Edelweiss",
+   200,
+   9.0
+  ],
+  [
+   "Grands Mélèzes",
+   190,
+   9.0
+  ],
+  [
+   "Grand Renard",
+   190,
+   9.0
+  ],
+  [
+   "Aigle",
+   200,
+   9.0
+  ],
+  [
+   "Charmettoger",
+   220,
+   9.0
+  ],
+  [
+   "Plagnettes",
+   190,
+   9.0
+  ],
+  [
+   "Vagère",
+   190,
+   9.0
+  ],
+  [
+   "Boardercross",
+   110,
+   7.0
+  ],
+  [
+   "Plan-Vert",
+   220,
+   9.0
+  ],
+  [
+   "Tuffes",
+   190,
+   9.0
+  ]
+ ],
+ "waves": [
+  "Edelweiss",
+  "Vagère",
+  "Renard",
+  "Boardercross"
+ ],
+ "narrow": "Écureuils",
+ "mogul": [
+  "Bosses"
+ ],
+ "jumps": [
+  "Rêches",
+  "Myrtilles",
+  "Ours",
+  "Golf",
+  "Lac",
+  "Dents du Peigne",
+  "Plan des Eaux",
+  "La Forêt",
+  "Belette",
+  "Teppes",
+  "Barmont",
+  "Morey",
+  "Combe",
+  "Rhodos",
+  "Chantel",
+  "Grive",
+  "Arpette",
+  "Accès Transarc",
+  "Marsupilami",
+  "Petit Renard"
+ ]
+}

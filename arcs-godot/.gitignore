@@ -1,3 +1,6 @@
 .godot/
 *.import.tmp
-data/core_steep.f32
+# zones du domaine : seules les données d'Arc 1600 (A) et les réglages des autres sont gardés ; le reste se refait avec tools/fetch_zone.sh, build_zone.py…
+zones/A/core_steep.f32
+zones/[B-Z]/*
+!zones/[B-Z]/zone.json

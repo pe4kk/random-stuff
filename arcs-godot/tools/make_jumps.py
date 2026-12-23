@@ -51,7 +51,7 @@ while len(keep) < nf + 45 and tries < 60000:                       # sur les pen
     put(p, f, rng.uniform(2.8, 4.6), rng.uniform(1.2, 1.9), "pente")
 # pistes sans tremplin : un petit saut sur le côté ou des ondulations, tous les 200 m environ
 KICK = np.array([[k["x"], k["z"]] for k in json.load(open(P("kickers.json")))]); on = distance_transform_edt(m[..., 0] > .8) * 2.0; no = nv = 0
-for name in ("Route des Espagnols", "Gollet", "Combettes", "Bois de Saule", "Clapet", "Vers Arc 1800", "Lutins", "Violettes", "Arolles", "Les Granges", "Secret", "Muguet", "Clocheret", "Stade Vezaille", "Froide Fontaine", "Col des Frettes"):
+for name in json.load(open(P("zone.json")))["jumps"] if os.path.exists(P("zone.json")) else ("Route des Espagnols", "Gollet", "Combettes", "Bois de Saule", "Clapet", "Vers Arc 1800", "Lutins", "Violettes", "Arolles", "Les Granges", "Secret", "Muguet", "Clocheret", "Stade Vezaille", "Froide Fontaine", "Col des Frettes"):
     for p in F["pistes"]:
         if p["area"] or p["name"] != name: continue
         q = np.array(p["pts"], float); q = q[(np.abs(q) < 1900).all(1)]
