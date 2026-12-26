@@ -31,6 +31,14 @@ summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--trait)}detai
 button{font:inherit;color:var(--doux);background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;cursor:pointer}
 button[aria-selected=true]{color:var(--texte);border-color:var(--or)}button:hover{color:var(--texte)}button:focus-visible{outline:2px solid var(--or);outline-offset:3px}
 .conseil{padding:18px 0;border-bottom:1px solid var(--trait)}.conseil h3{font-size:17px;margin:0 0 4px}.conseil p{margin:4px 0;max-width:68ch}.conseil .etiquette{color:var(--or);font-size:14px}.lien{color:var(--or);text-decoration:underline;padding:0}
+.tete{display:flex;align-items:center;gap:14px;margin:44px 0 12px}.tete h2{margin:0}.portrait{border-radius:50%;background:var(--carte);object-fit:cover;flex:none}
+button .portrait,summary .portrait,td .portrait{vertical-align:middle;margin-right:8px}
+.objets{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0}.objets span{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--doux)}.objets img{object-fit:contain}
+.videos{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px}.video{width:200px;font-size:14px;line-height:1.35}.video img{display:block;width:200px;height:112px;object-fit:cover;border-radius:4px;margin-bottom:6px;background:var(--carte)}.video .moments{display:flex;flex-wrap:wrap;gap:0 12px}
+.lieux{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:flex-start;margin-top:16px}.lieux>.table{flex:1 1 440px}
+.carte{position:relative;width:260px;aspect-ratio:1;flex:none;margin:0}.carte img{width:100%;height:100%;filter:invert(1) brightness(.62)}
+.carte span{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--mal);color:#14181a;font:600 12px/22px "Segoe UI",system-ui,sans-serif;text-align:center}
+#direct .mort{display:flex;gap:16px;padding:18px 0;border-top:1px solid var(--trait)}#direct .mort p{margin:2px 0;max-width:62ch}#direct h3{margin:0;font-size:17px}#direct .point{margin-top:10px!important}
 .vide{color:var(--doux);max-width:62ch}
 </style>
 <main>
@@ -38,6 +46,7 @@ button[aria-selected=true]{color:var(--texte);border-color:var(--or)}button:hove
   <p id="ia" class="note" role="status"></p>
   <nav id="onglets" role="tablist" aria-label="Rubriques"></nav>
   <div id="parties" role="tabpanel" aria-labelledby="onglet-parties">
+    <section id="direct" aria-live="polite"></section>
     <section id="objectif"></section>
     <section id="derniere"></section>
     <section id="profil"></section>
@@ -53,6 +62,27 @@ function el(nom, classe, ...enfants) {
   if (classe) e.className = classe;
   e.append(...enfants.filter(x => x != null));
   return e;
+}
+// Une image qui ne charge pas disparaît : le texte à côté suffit toujours.
+function image(adresse, taille, classe, alt = "") {
+  if (!adresse) return null;
+  const i = el("img", classe);
+  Object.assign(i, {alt, width: taille, height: taille, loading: "lazy", referrerPolicy: "no-referrer", src: adresse});
+  i.onerror = () => i.remove();
+  return i;
+}
+const portrait = (heros, taille = 28) => image(etat.images?.[heros], taille, "portrait");
+const CARTE = "https://assets-bucket.deadlock-api.com/assets-api-res/images/maps/minimap_midtown_mid.png";
+function carte(morts) {
+  const points = morts.map((m, i) => [m.numero ?? i + 1, m.carte]).filter(([, c]) => c);
+  if (!points.length) return null;
+  const c = el("figure", "carte", image(CARTE, 260, "", "Carte de tes morts, numérotées dans l'ordre"));
+  for (const [n, [x, y]] of points) {
+    const e = el("span", "", String(n));
+    e.style.left = `${x * 100}%`; e.style.top = `${y * 100}%`;
+    c.append(e);
+  }
+  return c;
 }
 const nombre = n => Math.round(n).toLocaleString("fr-FR");
 const fois = n => `${n} fois`;
@@ -137,13 +167,22 @@ function recit(t) {
   return el("div", "regle", el("b", "", "Le tournant de la défaite"), el("p", "", phrases.join(" ")));
 }
 
+// Une vignette par vidéo, puis un lien par moment utile.
 function liens(regle) {
-  return regle.sources.map(s => {
-    const a = el("a", "", `${s.titre}, ${Math.floor(s.seconde / 60)}:${String(s.seconde % 60).padStart(2, "0")}`);
+  const videos = new Map();
+  for (const s of regle.sources) videos.set(s.video, [...(videos.get(s.video) ?? []), s]);
+  const vers = (s, ...contenu) => {
+    const a = el("a", "", ...contenu);
     a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
     a.target = "_blank"; a.rel = "noopener";
-    return el("p", "", "Voir : ", a);
-  });
+    return a;
+  };
+  return el("div", "videos", ...[...videos.values()].map(l => {
+    const vignette = image(`https://i.ytimg.com/vi/${encodeURIComponent(l[0].video)}/mqdefault.jpg`, 200, "");
+    vignette.height = 112;
+    return el("div", "video", vignette, el("div", "", l[0].titre), el("div", "moments", ...l.map(s =>
+      vers(s, `à ${Math.floor(s.seconde / 60)}:${String(s.seconde % 60).padStart(2, "0")}`))));
+  }));
 }
 
 // Ce qui a manqué dans la partie, avec le conseil qui y répond et l'onglet où le creuser.
@@ -181,7 +220,8 @@ function conseils(d, o) {
     if (a_corriger.length) c.append(el("p", "etiquette", `À travailler pour toi : ${a_corriger.map(k => MESURES[k].toLowerCase()).join(", ")}`));
     c.append(el("p", "", r.quoi_faire));
     if (r.details) c.append(el("p", "note", r.details));
-    c.append(el("p", "note", `Erreur fréquente : ${r.erreur}`), ...liens(r));
+    if (r.objets?.length) c.append(el("div", "objets", ...r.objets.map(([nom, , adresse]) => el("span", "", image(adresse, 30), nom))));
+    c.append(el("p", "note", `Erreur fréquente : ${r.erreur}`), liens(r));
     return c;
   }));
   return bloc;
@@ -193,7 +233,7 @@ function ouvrir(nom) {
   ouvert = o ? nom : "parties";
   const noms = [{nom: "parties", titre: "Mes parties"}, ...etat.onglets];
   $("onglets").replaceChildren(...(etat.onglets.length ? noms.map(({nom, titre}, i) => {
-    const b = el("button", "", titre);
+    const b = el("button", "", portrait(titre, 24), titre);
     b.id = `onglet-${nom}`; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", nom === ouvert);
     b.setAttribute("aria-controls", nom === "parties" ? "parties" : "conseils"); b.tabIndex = nom === ouvert ? 0 : -1;
     b.onclick = () => { ouvrir(nom); $(`onglet-${nom}`).focus(); };
@@ -223,14 +263,32 @@ function partie(p) {
   bloc.push(...revue(p));
   const t = recit(p.tournant);
   if (t) bloc.push(t);
-  if (p.regle) bloc.push(el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire), ...liens(p.regle)));
+  if (p.regle) bloc.push(el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire), liens(p.regle)));
   if (!p.morts.length) return [...bloc, el("p", "", "Aucune mort dans cette partie.")];
-  bloc.push(tableau(["Temps", "Tué par", "Alliés / ennemis proches", "Constat"], p.morts.map(m =>
-    el("tr", "", el("td", "", m.temps), el("td", "", m.tueur),
+  const table = tableau(["", "Temps", "Tué par", "Alliés / ennemis proches", "Constat"], p.morts.map((m, i) =>
+    el("tr", "", el("td", "", String(i + 1)), el("td", "", m.temps), el("td", "", portrait(m.tueur, 24), m.tueur),
       el("td", "", m.allies == null ? "inconnu" : `${m.allies} / ${m.ennemis}`),
-      el("td", m.erreurs.length ? "mal" : "", m.erreurs.map(e => CONSTATS[e]).join(", ") || "rien à signaler")))));
+      el("td", m.erreurs.length ? "mal" : "", m.erreurs.map(e => CONSTATS[e]).join(", ") || "rien à signaler"))));
+  bloc.push(el("div", "lieux", table, carte(p.morts)));
   bloc.push(el("p", "note", "Proche : à moins de 35 m. À peine revenu : moins de 90 s après ton retour en jeu."));
   return bloc;
+}
+
+function direct(d) {
+  if (!d?.partie) return d?.message ? [el("p", "note", d.message)] : [];
+  const bloc = [el("h2", "", "Partie en cours"), el("p", "note", `${d.message}. ${d.morts.length ? "" : "Tes morts s'afficheront ici, environ 35 s après."}`)];
+  const cartes = [...d.morts].reverse().map(m => {
+    const c = el("div", "", el("h3", "", `${m.numero}. Mort à ${m.temps} contre ${m.tueur}`),
+      ...m.points.flatMap(p => [el("p", "point mal", p.titre), el("p", "", p.texte)]));
+    if (!m.points.length) c.append(el("p", "point", "Pas d'erreur évidente : combat perdu, ça arrive."));
+    if (m.conseil) {
+      const lien = el("button", "lien", m.conseil.titre);
+      lien.onclick = () => ouvrir(m.conseil.onglet);
+      c.append(el("p", "point", "Conseil : ", lien));
+    }
+    return el("article", "mort", portrait(m.tueur, 56), c);
+  });
+  return cartes.length ? [...bloc, el("div", "lieux", el("div", "table", ...cartes), carte(d.morts))] : bloc;
 }
 
 const jour = p => new Date(p.date * 1000).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"});
@@ -242,20 +300,21 @@ async function actualiser() {
   $("message").textContent = `${d.message}, ${d.maj}`;
   $("ia").textContent = [d.ia, d.videos].filter(Boolean).join(". ");
   if (!d.parties) return;
-  const contenu = JSON.stringify([d.objectif, d.dernier, d.suivi, d.profil, d.parties, d.onglets]);
+  const contenu = JSON.stringify([d.objectif, d.dernier, d.suivi, d.profil, d.parties, d.onglets, d.images, d.direct]);
   if (contenu === vu) return;
   vu = contenu; etat = d;
   const actif = document.activeElement?.id;
   ouvrir(ouvert);
   if (actif?.startsWith("onglet-")) $(actif)?.focus();
   const ouvertes = new Set([...document.querySelectorAll("details[open]")].map(e => e.dataset.id));
+  $("direct").replaceChildren(...direct(d.direct));
   $("objectif").replaceChildren(...objectif(d));
   const [p, ...reste] = d.parties;
-  $("derniere").replaceChildren(...(p ? [el("h2", "", `Dernière partie : ${p.heros}, ${jour(p)}`), ...partie(p)]
+  $("derniere").replaceChildren(...(p ? [el("div", "tete", portrait(p.heros, 52), el("h2", "", `Dernière partie : ${p.heros}, ${jour(p)}`)), ...partie(p)]
     : [el("p", "vide", "Aucune partie analysée pour l'instant. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique de parties, dans Deadlock.")]));
   $("profil").replaceChildren(...profil(d));
   $("avant").replaceChildren(...(reste.length ? [el("h2", "", "Parties précédentes"), ...reste.map(q => {
-    const e = el("details", "", el("summary", "", `${q.heros}, ${q.victoire ? "victoire" : "défaite"}, ${q.kda.join(" / ")}, ${jour(q)}`), ...partie(q));
+    const e = el("details", "", el("summary", "", portrait(q.heros, 28), `${q.heros}, ${q.victoire ? "victoire" : "défaite"}, ${q.kda.join(" / ")}, ${jour(q)}`), ...partie(q));
     e.dataset.id = q.id; e.open = ouvertes.has(String(q.id));  // ne pas refermer ce qui est en train d'être lu
     return e;
   })] : []));

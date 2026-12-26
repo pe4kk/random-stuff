@@ -15,6 +15,26 @@ bureau ouvre la page. Le menu Démarrer permet de mettre à jour ou de désinsta
 Tout est dans `C:\Users\<toi>\DeadlockCoach` : `programme` est remplacé à chaque mise à jour,
 `donnees` (clé, règles, historique) ne l'est jamais. En cas de souci : `donnees\journal.txt`.
 
+## Pendant la partie : une pop-up à chaque mort
+
+Elle dit ce qui n'allait pas entre ta mort précédente et celle-ci : seul chez eux, en infériorité, souls
+non dépensées, ultime gardé, farm trop lent, aucune structure frappée. Deux réglages, une seule fois :
+
+1. Steam > clic droit sur Deadlock > Propriétés > Options de lancement : écris `-condebug`. Le jeu tient
+   alors un journal, où Unlock lit le numéro de ta partie.
+2. Dans Deadlock, options vidéo : choisis « fenêtré sans bordure ». Une pop-up ne s'affiche pas
+   par-dessus le vrai plein écran.
+
+À savoir :
+
+- La pop-up arrive **environ 35 secondes après la mort** : c'est le retard de la diffusion spectateur. En
+  début de partie tu auras déjà réapparu ; en fin de partie tu seras encore mort.
+- Elle ne prend jamais la souris ni le clavier, et disparaît seule. Pour la couper ou la déplacer :
+  `[direct]` dans `config.toml`.
+- Une partie peut ne pas être diffusée. Elle est alors analysée après coup, comme d'habitude.
+- Elle ne parle que de ce qui t'est déjà arrivé, jamais de la position actuelle des ennemis. Valve n'a pas
+  publié de règle claire sur ce genre d'outil : à toi de voir si tu l'utilises en partie classée.
+
 ## Ce qu'il fait
 
 - **Parties** : récupère ton historique, puis chaque nouvelle partie. Si l'une manque au bout de
@@ -50,7 +70,9 @@ Tant que ces règles n'existent pas, c'est le PC qui regarde les vidéos.
 
 ## Vie privée et sécurité
 
-- Le coach ne modifie pas le jeu, ne lit pas sa mémoire et n'aide pas pendant la partie.
+- Le coach ne modifie pas le jeu et ne lit pas sa mémoire. Pendant la partie, il lit seulement le
+  journal du jeu et la diffusion spectateur.
+- Les images viennent de deadlock-api.com et de YouTube.
 - Les parties viennent de <https://deadlock-api.com>, un service communautaire indépendant de
   Valve : il reçoit l'identifiant de ton compte Steam et de tes parties, qui y sont publiques.
 - Gemini reçoit les statistiques de tes dernières parties. En version gratuite, Google peut

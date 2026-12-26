@@ -1,6 +1,7 @@
 """Unlock : tourne à côté du jeu et analyse tes parties tout seul.
 
-Il ne lit pas la mémoire du jeu, ne modifie rien et ne donne aucune aide pendant la partie.
+Il ne lit pas la mémoire du jeu et ne modifie rien. Pendant la partie, il explique tes morts après
+coup, sans jamais dire où sont les ennemis.
 
     python compagnon.py             lance le compagnon et ouvre la page
     python compagnon.py --discret   pareil, sans ouvrir la page (démarrage avec Windows)
@@ -24,6 +25,7 @@ from pathlib import Path
 
 import analyse
 import coach
+import direct
 from coach import Erreur
 
 API = "https://api.deadlock-api.com/v1"
@@ -158,9 +160,34 @@ def telecharger_regles(heros, dossier):
     return recues, True
 
 
-# ---------------------------------------------------------------- commentaire de l'IA
+# ---------------------------------------------------------------- images
 
-def onglets(dossier, heros):
+def illustrations():
+    """Noms et images des héros, des objets et des compétences, tels que le jeu les fournit."""
+    heros, objets = api("/assets/heroes"), api("/assets/items")
+
+    def adresse(objet, *champs):
+        lien = next((objet[c] for c in champs if objet.get(c)), "")
+        return lien if lien.startswith("https://assets-bucket.deadlock-api.com/") else None
+    return {
+        "noms": {h["id"]: h["name"] for h in heros},
+        "heros": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small_webp"))},
+        "portraits": {h["id"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small"))},
+        "objets": {o["name"]: [o["type"], a] for o in objets
+                   if (o.get("type") == "upgrade" and o.get("shopable") or o.get("type") == "ability")
+                   and len(o.get("name") or "") > 4
+                   and (a := adresse(o, "shop_image_webp", "image_webp", "shop_image", "image"))}}
+
+
+def cites(regle, objets):
+    """Les objets et compétences nommés dans une règle, dans l'ordre du texte : six au plus."""
+    texte = " ".join(regle.get(c) or "" for c in ("titre", "quoi_faire", "details", "erreur"))
+    trouves = sorted((m.start(), nom) for nom in objets
+                     if nom in texte and (m := re.search(rf"\b{re.escape(nom)}s?\b", texte)))
+    return [[nom, *objets[nom]] for _, nom in trouves[:6]]
+
+
+def onglets(dossier, heros, objets=None):
     """Un onglet par fichier de règles présent : d'abord les thèmes, puis les héros."""
     noms = {**THEMES, **{coach.slug(h): h for h in heros}, "general": "Autres conseils"}
     trouves = []
@@ -169,9 +196,12 @@ def onglets(dossier, heros):
             regles = json.loads((dossier / f"{nom}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        trouves.append({"nom": nom, "titre": titre, "heros": titre in heros, "regles": regles})
+        trouves.append({"nom": nom, "titre": titre, "heros": titre in heros,
+                        "regles": [{**r, "objets": cites(r, objets or {})} for r in regles]})
     return trouves
 
+
+# ---------------------------------------------------------------- commentaire de l'IA
 
 def regles_pour(dossier, heros):
     for nom in (coach.slug(heros), "general"):
@@ -258,6 +288,9 @@ class Compagnon:
         self.noms, self.message, self.ia, self.videos = {}, "Démarrage", "", ""
         self.echecs, self.sels_envoyes, self.erreur_historique = {}, set(), False
         self.etat, self.prochaines_regles = {}, 0
+        self.images, self.prochaines_images = {"heros": {}, "portraits": {}, "objets": {}}, 0
+        self.direct = direct.Direct(config.get("direct", {}), lambda: registre(r"Software\Valve\Steam", "SteamPath"),
+                                    lambda: self.compte, self.prevenir)
         self.reveil = threading.Event()  # l'IA a du nouveau à afficher
 
     # -- parties
@@ -345,7 +378,8 @@ class Compagnon:
             "message": self.message, "ia": self.ia, "videos": self.videos,
             "maj": datetime.now().strftime("%H:%M"), 
             "parties": [{**b, "revue": analyse.revue(b["mesures"])} for b in bilans[::-1][:10]],
-            "onglets": onglets(self.dossier_regles, self.config["heros"]), "nombre": len(comptees),
+            "onglets": onglets(self.dossier_regles, self.config["heros"], self.images["objets"]),
+            "images": self.images["heros"], "nombre": len(comptees),
             "profil": analyse.profil(comptees), "objectif": objectif, "dernier": dernier,
             "suivi": analyse.suivre(comptees, objectif) if objectif else None}
 
@@ -360,6 +394,67 @@ class Compagnon:
         if recues:
             self.memoire.ecrire("regles_en_ligne", True)
 
+    def actualiser_images(self):
+        """Une fois par jour : de nouveaux héros et objets sortent régulièrement."""
+        if time.time() < self.prochaines_images:
+            return
+        self.prochaines_images = time.time() + 600
+        self.images = illustrations()
+        self.noms = self.images["noms"]
+        self.prochaines_images = time.time() + 24 * 3600
+
+    # -- partie en cours
+
+    def conseil(self, heros, points):
+        """Le conseil vidéo qui répond à l'erreur la plus grave."""
+        rang = {"macro": 1, "combat": 2, "lane": 3}
+        propres = [o for o in onglets(self.dossier_regles, self.config["heros"]) if not o["heros"] or o["titre"] == heros]
+        for p in points:
+            for o in sorted(propres, key=lambda o: 0 if o["heros"] else rang.get(o["nom"], 4)):
+                for regle in o["regles"]:
+                    if p["mesure"] in regle.get("pour", []):
+                        return {"onglet": o["nom"], "titre": regle["titre"]}
+        return None
+
+    def portrait(self, heros):
+        """Le fichier image d'un héros, téléchargé la première fois. None si c'est impossible."""
+        fichier = coach.DONNEES / "images" / f"{heros}.png"
+        try:
+            if not fichier.exists() and heros in self.images["portraits"]:
+                with urllib.request.urlopen(self.images["portraits"][heros], timeout=5) as r:
+                    image = r.read(500_000)
+                fichier.parent.mkdir(parents=True, exist_ok=True)
+                fichier.write_bytes(image)
+        except OSError as e:
+            print(f"Portrait indisponible : {e}")
+        return str(fichier) if fichier.exists() else None
+
+    def prevenir(self, mort):
+        """Complète une mort avec les noms et le conseil, puis affiche la pop-up."""
+        reglages = self.config.get("direct", {})
+        contenu = {"titre": "Unlock suit ta partie", "duree": 7, "cote": reglages.get("cote", "droite"),
+                   "sous_titre": "Après chaque mort, je t'explique quoi corriger."}
+        if mort:
+            tueur, heros = self.noms.get(mort["tueur"]), self.noms.get(mort["heros"], "?")
+            mort = {**mort, "tueur": tueur or "sbires ou structure", "heros": heros,
+                    "conseil": self.conseil(heros, mort["points"])}
+            g, (minutes, secondes) = mort["gains"], divmod(mort["duree"], 60)
+            contenu |= {
+                "titre": f"Mort à {mort['temps']}" + (f" contre {tueur}" if tueur else ""),
+                "sous_titre": f"Cette vie : {minutes} min {secondes:02}, {direct.milliers(g['valeur'])} souls, "
+                              f"{g['kills']} kill{'s' * (g['kills'] > 1)}, {g['assists']} assist{'s' * (g['assists'] > 1)}",
+                "points": mort["points"] or [{"titre": "Pas d'erreur évidente", "texte": "Combat perdu, ça arrive."}],
+                "pied": f"Conseil : {mort['conseil']['titre']}" if mort["conseil"] else "",
+                "duree": reglages.get("duree", 14)}
+        if reglages.get("popup", True):
+            try:
+                if mort and tueur:
+                    contenu["image"] = self.portrait(next(i for i, n in self.noms.items() if n == tueur))
+                direct.montrer(contenu)
+            except OSError as e:
+                print(f"Pop-up impossible : {e}")
+        return mort
+
     # -- boucle principale
 
     def tourner(self):
@@ -367,6 +462,10 @@ class Compagnon:
         while not (ARRET.exists() and ARRET.stat().st_mtime > debut):
             try:
                 self.actualiser_regles()  # avant l'IA, qui a besoin de savoir si elles existent
+                try:
+                    self.actualiser_images()
+                except (OSError, ValueError, KeyError, http.client.HTTPException) as e:
+                    print(f"Images indisponibles : {type(e).__name__} {e}")
                 if not self.compte:
                     self.compte = compte_steam(self.config) or self.memoire.lire("compte")
                     if self.compte:
@@ -472,7 +571,7 @@ def servir(compagnon, port=PORT):
             if hote not in ("127.0.0.1", "localhost"):  # un site web ne doit pas pouvoir lire la page
                 return self.send_error(403)
             if self.path == "/etat.json":
-                corps, genre = json.dumps(compagnon.etat).encode(), "application/json"
+                corps, genre = json.dumps({**compagnon.etat, "direct": compagnon.direct.etat}).encode(), "application/json"
             elif self.path == "/":
                 corps, genre = page, "text/html; charset=utf-8"
             else:
@@ -511,6 +610,7 @@ def principal(args):
         print(f"{datetime.now():%d/%m %H:%M} Compagnon lancé : {adresse}")
         if "--discret" not in args:
             webbrowser.open(adresse)
+        threading.Thread(target=compagnon.direct.tourner, daemon=True).start()
         compagnon.tourner()
     except KeyboardInterrupt:
         pass

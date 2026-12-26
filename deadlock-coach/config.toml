@@ -71,3 +71,10 @@ modeles_commentaire = ["gemini-flash-lite-latest", "gemini-flash-latest"]
 [compagnon]
 # 0 = le compte connecté dans Steam sur ce PC. Sinon, ton SteamID64 (7656119...).
 compte = 0
+
+# Explications en pleine partie. Il faut l'option de lancement -condebug dans Steam et jouer en
+# « fenêtré sans bordure ».
+[direct]
+popup = true
+duree = 14          # secondes à l'écran
+cote = "droite"     # ou "gauche"

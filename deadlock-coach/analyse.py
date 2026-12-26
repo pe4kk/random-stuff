@@ -5,8 +5,9 @@ import statistics
 
 from coach import Erreur, horodatage
 
-VERSION = 3               # à augmenter quand les calculs changent : les parties sont alors refaites
+VERSION = 4               # à augmenter quand les calculs changent : les parties sont alors refaites
 UNITES_PAR_METRE = 39.37  # le moteur Source compte en pouces
+CARTE = 10752             # rayon de la carte, en unités du jeu
 RAYON = 35                # mètres : 90 % des tueurs sont plus près que ça
 FIN_DE_LANE = 8 * 60
 BILAN_DE_LANE = 9 * 60    # Valve fait un relevé à cette minute
@@ -17,6 +18,11 @@ MESURES = {  # nom : vrai si plus haut veut dire mieux
     "souls9": True, "sbires9": True, "morts9": False,
 }
 FACE_A_FACE = ("souls9", "sbires9", "morts9")  # comparées aux adversaires de la lane, pas aux coéquipiers
+
+
+def sur_carte(x, y):
+    """Position sur l'image de la carte : [part depuis la gauche, part depuis le haut]."""
+    return [round(min(1, max(0, (x / CARTE + 1) / 2)), 4), round(min(1, max(0, (1 - y / CARTE) / 2)), 4)]
 
 
 class Trajets:
@@ -122,6 +128,7 @@ def morts_de(moi, joueurs, trajets, lieux):
             erreurs.append("enchainee")
         retour = t + (m.get("death_duration_s") or 0)
         morts.append({"seconde": t, "allies": allies, "ennemis": ennemis, "avance": avance,
+                      "carte": sur_carte(*ici) if ici else None,
                       "tueur": tueur["hero_id"] if tueur else None, "erreurs": erreurs})
     return morts
 
