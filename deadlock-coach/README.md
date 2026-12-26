@@ -25,6 +25,25 @@ py coach.py nourrir
 
 Ne publie jamais `cles.toml`. Il est ignoré par git.
 
+## Le compagnon (à côté du jeu)
+
+Double-clique sur `lancer.bat`, puis joue. Une page s'ouvre dans ton navigateur ; mets-la sur
+ton deuxième écran ou regarde-la entre deux parties. Le compagnon :
+
+- trouve ton compte dans Steam et repère tes nouvelles parties ;
+- regarde, pour chaque mort, qui était à moins de 35 m et si tu venais de revenir en jeu ;
+- fixe un objectif pour 5 parties et compte ta progression ;
+- regarde aussi de nouvelles vidéos une fois par jour (`installer.bat` devient inutile).
+
+Si une partie n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique dans Deadlock.
+
+Il ne modifie pas le jeu, ne lit pas sa mémoire et n'aide pas pendant la partie. Les données
+viennent de <https://deadlock-api.com>, un service communautaire indépendant de Valve : il reçoit
+l'identifiant de ton compte Steam et de tes parties, et ces parties y sont publiques. Le bilan
+chiffré est aussi envoyé à Gemini pour le commentaire.
+
+Les données ne montrent ni la visée, ni les compétences utilisées : un Swap raté ne se voit pas.
+
 ## Utilisation
 
 - **Règles** : `donnees/regles/paradox.md` et `violet.md`, mises à jour après chaque passage.

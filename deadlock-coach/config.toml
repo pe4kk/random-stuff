@@ -48,3 +48,7 @@ zooms_par_video = 3         # passages revus image par image
 [ia]
 # Essayés dans l'ordre : si l'un est indisponible ou épuisé, on passe au suivant.
 modeles = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+
+[compagnon]
+# 0 = le compte connecté dans Steam sur ce PC. Sinon, ton SteamID64 (7656119...).
+compte = 0

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compagnon Deadlock</title>
+<style>
+:root{--fond:#14181a;--carte:#1d2325;--trait:#333c3e;--texte:#ece7da;--doux:#a3aba8;--or:#e3b25f;--bien:#7cc4a0;--mal:#ef8a74}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--doux);font-size:14px}
+h1{font-size:15px;font-weight:600;margin:0;color:var(--texte)}
+h2{font:600 22px/1.3 Georgia,serif;margin:44px 0 12px}
+#objectif{margin-top:24px;padding:24px;background:var(--carte);border:1px solid var(--trait);border-radius:6px}
+#objectif p{margin:0;color:var(--doux)}
+#objectif .but{font:600 clamp(24px,4.5vw,34px)/1.25 Georgia,serif;color:var(--or);margin:4px 0 14px;text-wrap:balance}
+.suivi{display:flex;gap:8px;margin-bottom:12px}
+.suivi span{width:44px;height:44px;display:grid;place-items:center;border:1px dashed var(--trait);border-radius:4px;font-weight:600}
+.suivi .ok{border:1px solid var(--bien);color:var(--bien)}.suivi .rate{border:1px solid var(--mal);color:var(--mal)}
+.chiffres{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 16px;color:var(--doux)}
+.chiffres b{color:var(--texte);font-variant-numeric:tabular-nums}
+.bien{color:var(--bien)!important}.mal{color:var(--mal)!important}
+.regle{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:14px 0;margin:16px 0}
+.regle p{margin:4px 0}
+a{color:var(--or)}a:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:3px}
+.table{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;color:var(--doux);font-weight:400}th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--trait);vertical-align:top}
+td:first-child{font-variant-numeric:tabular-nums}
+summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--trait)}details[open]{padding-bottom:20px}
+.note{color:var(--doux);font-size:14px}.vide{color:var(--doux);max-width:62ch}
+</style>
+<main>
+  <header><h1>Compagnon Deadlock</h1><span id="message" role="status">Connexion…</span></header>
+  <section id="objectif"></section>
+  <section id="derniere"></section>
+  <section id="avant"></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// Tout passe par textContent : aucun texte venu d'Internet n'est interprété comme du HTML.
+function el(nom, classe, ...enfants) {
+  const e = document.createElement(nom);
+  if (classe) e.className = classe;
+  e.append(...enfants.filter(x => x != null));
+  return e;
+}
+const BUTS = {
+  isolee: n => n ? `Mourir seul ${n} fois maximum` : "Ne jamais mourir seul",
+  inferiorite: n => n ? `Mourir en infériorité ${n} fois maximum` : "Ne jamais mourir en infériorité",
+  enchainee: n => n ? `Remourir aussitôt ${n} fois maximum` : "Ne jamais remourir aussitôt",
+};
+const CONSTATS = {isolee: "seul", inferiorite: "en infériorité", enchainee: "à peine revenu"};
+const CONSEILS = {
+  isolee: "Avant d'avancer, demande-toi qui peut venir t'aider. Personne ? Recule.",
+  inferiorite: "Compte les ennemis visibles avant de te battre. S'il en manque, attends ton équipe.",
+  enchainee: "En revenant en jeu, rejoins d'abord un allié au lieu de repartir au combat.",
+};
+const nombre = n => n.toLocaleString("fr-FR");
+
+function objectif(d) {
+  const o = d.objectif;
+  if (!o) return [el("p", "but", "Joue une partie pour obtenir ton premier objectif"),
+    el("p", "", "Le compagnon analysera tes morts et choisira l'erreur à corriger en priorité.")];
+  const suivi = el("div", "suivi");
+  for (let i = 0; i < 5; i++) {
+    const p = d.progression[i];
+    const c = el("span", p ? (p.reussi ? "ok" : "rate") : "", p ? String(p.valeur) : "");
+    c.setAttribute("aria-label", p ? `Partie ${i + 1} : ${p.valeur}, ${p.reussi ? "réussi" : "raté"}` : `Partie ${i + 1} à jouer`);
+    suivi.append(c);
+  }
+  return [el("p", "", "Ton objectif pour 5 parties"), el("p", "but", BUTS[o.erreur](o.maximum)), suivi,
+    el("p", "", `${CONSEILS[o.erreur]} Ta moyenne de départ : ${String(o.moyenne).replace(".", ",")} par partie.`)];
+}
+
+function partie(p, d) {
+  const chiffres = el("p", "chiffres",
+    el("b", p.victoire ? "bien" : "mal", p.victoire ? "Victoire" : "Défaite"),
+    el("span", "", el("b", "", p.kda.join(" / ")), " K/D/A"), el("span", "", "Durée ", el("b", "", p.duree)));
+  for (const s of p.souls) {
+    const ecart = s.moi - s.moyenne;
+    chiffres.append(el("span", "", `Souls à ${s.minute} min `, el("b", "", nombre(s.moi)), " ",
+      el("b", ecart >= 0 ? "bien" : "mal", `(${ecart >= 0 ? "+" : "−"}${nombre(Math.abs(ecart))})`)));
+  }
+  const bloc = [chiffres];
+  if (p.resume) bloc.push(el("p", "", p.resume));
+  if (p.regle) {
+    const r = el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire));
+    for (const s of p.regle.sources) {
+      const a = el("a", "", s.titre);
+      a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
+      a.target = "_blank"; a.rel = "noopener";
+      r.append(el("p", "", "Voir : ", a));
+    }
+    bloc.push(r);
+  }
+  if (!p.morts.length) return [...bloc, el("p", "", "Aucune mort dans cette partie.")];
+  const corps = el("tbody");
+  for (const m of p.morts) corps.append(el("tr", "", el("td", "", m.temps), el("td", "", m.tueur),
+    el("td", "", m.allies == null ? "inconnu" : `${m.allies} / ${m.ennemis}`),
+    el("td", m.erreurs.length ? "mal" : "", m.erreurs.map(e => CONSTATS[e]).join(", ") || "rien à signaler")));
+  const entete = el("tr", "", ...["Temps", "Tué par", "Alliés / ennemis proches", "Constat"].map(t => el("th", "", t)));
+  bloc.push(el("div", "table", el("table", "", el("thead", "", entete), corps)));
+  bloc.push(el("p", "note", "Proche : à moins de 35 m. À peine revenu : moins de 90 s après la mort précédente."));
+  return bloc;
+}
+
+let vu = "";
+async function actualiser() {
+  try {
+    const texte = await (await fetch("/etat.json")).text(), d = JSON.parse(texte);
+    $("message").textContent = `${d.message} · ${d.maj}`;
+    const contenu = JSON.stringify([d.objectif, d.parties]);
+    if (contenu === vu) return;   // ne pas refermer ce que le joueur est en train de lire
+    vu = contenu;
+    $("objectif").replaceChildren(...objectif(d));
+    const [p, ...reste] = d.parties;
+    $("derniere").replaceChildren(...(p ? [el("h2", "", `Dernière partie : ${p.heros}`), ...partie(p, d)]
+      : [el("p", "vide", "Aucune partie analysée pour l'instant. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique de parties, dans Deadlock.")]));
+    $("avant").replaceChildren(...(reste.length ? [el("h2", "", "Parties précédentes"), ...reste.map(q =>
+      el("details", "", el("summary", "", `${q.heros}, ${q.victoire ? "victoire" : "défaite"}, ${q.kda.join(" / ")}`), ...partie(q, d)))] : []));
+  } catch { $("message").textContent = "Compagnon arrêté : relance lancer.bat"; }
+}
+actualiser(); setInterval(actualiser, 10000);
+</script>
+</html>

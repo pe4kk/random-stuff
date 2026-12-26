@@ -458,6 +458,9 @@ def faire_regles(base, gemini, heros, limites, dossier):
 Regroupe celles qui disent la même chose et garde les 10 règles qui feront le plus progresser
 un joueur de {heros}, de la plus importante à la moins importante.
 - Donne la priorité aux conseils répétés par plusieurs chaînes, puis aux plus récents.
+- Trois règles au maximum peuvent reposer sur la seule même chaîne.
+- Si deux règles se contredisent (ordre d'un combo, jouer groupé ou seul), dis-le dans contradictions.
+- Tutoie le joueur.
 - fiches : les id des fiches qui soutiennent la règle. N'ajoute rien qui ne soit pas dans les fiches.
 - verification : comment le joueur peut compter cette erreur dans son replay.
 - contradictions : les désaccords entre fiches, en une phrase chacun, avec les dates.
@@ -470,7 +473,7 @@ un joueur de {heros}, de la plus importante à la moins importante.
             fiches={"type": "array", "items": {"type": "integer"}})},
             contradictions={"type": "array", "items": TEXTE}))
 
-    lignes, n = [], 0
+    lignes, n, structure = [], 0, []
     for regle in r.get("regles", []):
         # Les liens viennent de la base, pas de l'IA : une règle sans vraie source est jetée.
         sources = [par_id[i] for i in dict.fromkeys(regle.get("fiches", [])) if i in par_id]
@@ -478,6 +481,9 @@ un joueur de {heros}, de la plus importante à la moins importante.
             continue
         n += 1
         chaines = len({s["chaine"] for s in sources})
+        structure.append({**{k: regle[k] for k in ("titre", "quoi_faire", "erreur")},
+                          "sources": [{"titre": s["titre"] or s["video"], "video": s["video"],
+                                       "seconde": s["seconde"]} for s in sources[:3]]})
         lignes += [f"## {n}. {regle['titre']}", "",
                    f"**À faire :** {regle['quoi_faire']}", "",
                    f"**Erreur fréquente :** {regle['erreur']}", "",
@@ -497,6 +503,7 @@ un joueur de {heros}, de la plus importante à la moins importante.
     dossier.mkdir(parents=True, exist_ok=True)
     chemin = dossier / f"{slug(heros)}.md"
     chemin.write_text("\n".join(entete + lignes), encoding="utf-8")
+    chemin.with_suffix(".json").write_text(json.dumps(structure, ensure_ascii=False), encoding="utf-8")
     return chemin
 
 
@@ -541,7 +548,9 @@ def nourrir(base, gemini, config, cles, dossier):
             base.commit()
             print(f"  Échec : {e}")
     print(f"{vues} vidéo(s) regardée(s), {consomme(base) // 60} min utilisées aujourd'hui.")
-    if vues:
+    manquantes = any(fiches_utiles(base, h, config["limites"])
+                     and not (dossier / f"{slug(h)}.json").exists() for h in config["heros"])
+    if vues or manquantes:
         gemini.modeles = list(config["ia"]["modeles"])  # les règles sont légères : on retente tout
         toutes_les_regles(base, gemini, config, dossier)
 
@@ -594,19 +603,32 @@ def etat(base, config):
     print(f"Aujourd'hui : {consomme(base) // 60} / {config['limites']['minutes_par_jour']} min")
 
 
+def lire_config():
+    try:
+        config = tomllib.loads((ICI / "config.toml").read_text(encoding="utf-8-sig"))
+        fichier = ICI / "cles.toml"
+        cles = tomllib.loads(fichier.read_text(encoding="utf-8-sig")) if fichier.exists() else {}
+    except tomllib.TOMLDecodeError as e:
+        raise Erreur(f"config.toml ou cles.toml est mal écrit ({e})")
+    return config, cles
+
+
+def sorties_utf8():
+    for flux in (sys.stdout, sys.stderr):  # accents, même dans un journal Windows
+        flux.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+
+
 def principal(args):
     commande = args[0] if args else ""
     if commande not in ("verifier", "nourrir", "regles", "diagnostic", "etat"):
         print(__doc__)
         return 1
     try:
-        config = tomllib.loads((ICI / "config.toml").read_text(encoding="utf-8-sig"))
+        config, cles = lire_config()
         base = ouvrir_base(DONNEES / "coach.db")
         if commande == "etat":
             etat(base, config)
             return 0
-        fichier = ICI / "cles.toml"
-        cles = tomllib.loads(fichier.read_text(encoding="utf-8-sig")) if fichier.exists() else {}
         if not cles.get("gemini"):
             raise Erreur("Clé Gemini absente. Copie cles.exemple.toml en cles.toml et remplis-le.")
         gemini = Gemini(cles["gemini"], config["ia"]["modeles"])
@@ -622,14 +644,11 @@ def principal(args):
                 raise Erreur("Usage : python coach.py diagnostic Paradox morts.txt")
             print(diagnostic(gemini, args[1], Path(args[2]).read_text(encoding="utf-8-sig"), regles))
         return 0
-    except tomllib.TOMLDecodeError as e:
-        print(f"Erreur : config.toml ou cles.toml est mal écrit ({e})", file=sys.stderr)
     except (Erreur, OSError) as e:
         print(f"Erreur : {e}", file=sys.stderr)
     return 1
 
 
 if __name__ == "__main__":
-    for flux in (sys.stdout, sys.stderr):  # accents, même dans un journal Windows
-        flux.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    sorties_utf8()
     sys.exit(principal(sys.argv[1:]))
