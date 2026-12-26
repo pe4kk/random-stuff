@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Compagnon Deadlock</title>
+<title>Unlock</title>
 <style>
 :root{--fond:#14181a;--carte:#1d2325;--trait:#333c3e;--texte:#ece7da;--doux:#a3aba8;--or:#e3b25f;--bien:#7cc4a0;--mal:#ef8a74}
 *{box-sizing:border-box}
@@ -20,7 +20,7 @@ h2{font:600 22px/1.3 Georgia,serif;margin:44px 0 12px}
 .chiffres{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 16px;color:var(--doux)}
 .chiffres b{color:var(--texte);font-variant-numeric:tabular-nums}
 .bien{color:var(--bien)!important}.mal{color:var(--mal)!important}
-.regle{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:14px 0;margin:16px 0}
+.regle{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:14px 0;margin:16px 0}.regle+.regle{border-top:0;margin-top:-16px}
 .regle p{margin:4px 0}
 a{color:var(--or)}a:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:3px}
 .table{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
@@ -34,7 +34,7 @@ button[aria-selected=true]{color:var(--texte);border-color:var(--or)}button:hove
 .vide{color:var(--doux);max-width:62ch}
 </style>
 <main>
-  <header><h1>Compagnon Deadlock</h1><span id="message" role="status">Connexion…</span></header>
+  <header><h1>Unlock</h1><span id="message" role="status">Connexion…</span></header>
   <p id="ia" class="note" role="status"></p>
   <nav id="onglets" role="tablist" aria-label="Rubriques"></nav>
   <div id="parties" role="tabpanel" aria-labelledby="onglet-parties">
@@ -238,7 +238,7 @@ let vu = "";
 async function actualiser() {
   let d;
   try { d = await (await fetch("/etat.json")).json(); }
-  catch { $("message").textContent = "Compagnon arrêté : relance « Coach Deadlock »"; return; }
+  catch { $("message").textContent = "Unlock est arrêté : relance-le depuis le bureau"; return; }
   $("message").textContent = `${d.message}, ${d.maj}`;
   $("ia").textContent = [d.ia, d.videos].filter(Boolean).join(". ");
   if (!d.parties) return;

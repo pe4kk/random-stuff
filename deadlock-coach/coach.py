@@ -1,4 +1,4 @@
-"""Coach Deadlock : regarde des vidéos YouTube et en tire des règles sourcées.
+"""Unlock, la partie vidéos : regarde des vidéos YouTube et en tire des règles sourcées.
 
     python coach.py verifier                       teste les clés et les modèles
     python coach.py nourrir                        cherche, regarde, met à jour les règles

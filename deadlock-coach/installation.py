@@ -1,4 +1,4 @@
-"""Installe, met à jour ou retire le coach. À lancer avec installer.bat.
+"""Installe, met à jour ou retire Unlock. À lancer avec installer.bat.
 
 Tout va dans C:\\Users\\<toi>\\DeadlockCoach :
   programme   remplacé à chaque mise à jour
@@ -20,7 +20,8 @@ from pathlib import Path
 import coach
 import compagnon
 
-RACINE = coach.DONNEES.parent
+NOM, ANCIEN_NOM = "Unlock", "Coach Deadlock"
+RACINE = coach.DONNEES.parent  # garde son nom d'origine : la clé et l'historique y sont déjà
 PROGRAMME = RACINE / "programme"
 VERSION_EN_LIGNE = ("https://github.com/pe4kk/random-stuff/archive/refs/heads/"
                     "claude/awesome-curie-1qg859.zip")
@@ -83,21 +84,32 @@ def demander_cle(config):
         cles = {"gemini": cle}
 
 
+def ps(texte):
+    return "'" + str(texte).replace("'", "''") + "'"
+
+
+def retirer_raccourcis(*noms):
+    """Noms exacts seulement : « Unlock* » pourrait toucher un autre logiciel."""
+    fichiers = ",".join(ps(nom + suite + ".lnk") for nom in noms
+                        for suite in ("", " - mettre à jour", " - désinstaller"))
+    return ("foreach ($d in 'Desktop','Startup','Programs') { foreach ($f in " + fichiers + ") { "
+            "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath($d)) $f) "
+            "-ErrorAction SilentlyContinue } }\n")
+
+
 def raccourcis(python):
     """Bureau, menu Démarrer et démarrage avec Windows."""
-    def ps(texte):
-        return "'" + str(texte).replace("'", "''") + "'"
-    liens = [("Desktop", "Coach Deadlock", python, "compagnon.py"),
-             ("Startup", "Coach Deadlock", python, "compagnon.py --discret"),
-             ("Programs", "Coach Deadlock", python, "compagnon.py"),
-             ("Programs", "Coach Deadlock - mettre à jour", PROGRAMME / "mettre-a-jour.bat", ""),
-             ("Programs", "Coach Deadlock - désinstaller", PROGRAMME / "desinstaller.bat", "")]
+    liens = [("Desktop", NOM, python, "compagnon.py"),
+             ("Startup", NOM, python, "compagnon.py --discret"),
+             ("Programs", NOM, python, "compagnon.py"),
+             ("Programs", NOM + " - mettre à jour", PROGRAMME / "mettre-a-jour.bat", ""),
+             ("Programs", NOM + " - désinstaller", PROGRAMME / "desinstaller.bat", "")]
     script = "$ErrorActionPreference = 'Stop'; $w = New-Object -ComObject WScript.Shell\n"
     for dossier, nom, cible, options in liens:
         script += (f"$l = $w.CreateShortcut((Join-Path ([Environment]::GetFolderPath({ps(dossier)})) {ps(nom + '.lnk')}))\n"
                    f"$l.TargetPath = {ps(cible)}; $l.Arguments = {ps(options)}; "
                    f"$l.WorkingDirectory = {ps(PROGRAMME)}; $l.Save()\n")
-    return script
+    return script + retirer_raccourcis(ANCIEN_NOM)
 
 
 def powershell(script):
@@ -109,7 +121,7 @@ def powershell(script):
 
 
 def installer():
-    print("Installation du coach Deadlock\n")
+    print(f"Installation de {NOM}\n")
     arreter()
     coach.recuperer_ancienne_version(anciens_dossiers())
     if coach.ICI != PROGRAMME.resolve():
@@ -129,7 +141,7 @@ def installer():
     subprocess.Popen([str(python), str(PROGRAMME / "compagnon.py")], cwd=PROGRAMME)
     print("\nC'est installé. La page s'ouvre dans ton navigateur.\n"
           "Le coach se lancera tout seul avec Windows : tu n'as plus rien à faire, à part jouer.\n"
-          "Pour revoir la page : icône « Coach Deadlock » sur ton bureau.")
+          f"Pour revoir la page : icône « {NOM} » sur ton bureau.")
 
 
 def mettre_a_jour():
@@ -148,8 +160,7 @@ def mettre_a_jour():
 
 def desinstaller():
     arreter()
-    powershell("foreach ($d in 'Desktop','Startup','Programs') { "
-               "Remove-Item (Join-Path ([Environment]::GetFolderPath($d)) 'Coach Deadlock*.lnk') -ErrorAction SilentlyContinue }")
+    powershell(retirer_raccourcis(NOM, ANCIEN_NOM))
     print(f"Le coach ne se lancera plus. Pour tout effacer, y compris ta clé et ton historique,\n"
           f"supprime le dossier {RACINE}")
 

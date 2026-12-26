@@ -263,7 +263,7 @@ class Boucle(unittest.TestCase):
         self.addCleanup(serveur.server_close)
         self.addCleanup(serveur.shutdown)
         racine = f"http://127.0.0.1:{serveur.server_port}"
-        self.assertIn(b"Compagnon Deadlock", urllib.request.urlopen(racine).read())
+        self.assertIn(b"<h1>Unlock</h1>", urllib.request.urlopen(racine).read())
         self.assertEqual(json.load(urllib.request.urlopen(racine + "/etat.json"))["parties"], [])
         for chemin, entetes in (("/cles.toml", {}), ("/etat.json", {"Host": "site-malveillant.com"})):
             with self.assertRaises(urllib.error.HTTPError):

@@ -1,6 +1,6 @@
 # Bien laner
 
-## 1. De 0 à 2 minutes, reste simple
+## 1. Avant 2 minutes : sbires, orbes et tirs de loin
 
 Tire de loin sur l'ennemi, tue les sbires, confirme tes orbes et bloque les siennes. Rien d'autre.
 

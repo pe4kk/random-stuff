@@ -1,4 +1,4 @@
-"""Compagnon Deadlock : tourne à côté du jeu et analyse tes parties tout seul.
+"""Unlock : tourne à côté du jeu et analyse tes parties tout seul.
 
 Il ne lit pas la mémoire du jeu, ne modifie rien et ne donne aucune aide pendant la partie.
 

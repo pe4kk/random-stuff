@@ -1,6 +1,6 @@
-# Coach Deadlock
+# Unlock
 
-Un coach gratuit qui tourne à côté du jeu. Il analyse tes parties tout seul, trouve ton point
+Un coach gratuit pour Deadlock, qui tourne à côté du jeu. Il analyse tes parties tout seul, trouve ton point
 faible, te fixe un objectif et apprend des vidéos YouTube.
 
 ## Installation (Windows)
@@ -9,7 +9,7 @@ faible, te fixe un objectif et apprend des vidéos YouTube.
 2. Double-clique sur `installer.bat`. S'il demande une clé Gemini, colle celle que tu crées sur
    <https://aistudio.google.com/apikey>, dans un projet **sans facturation**.
 
-C'est tout. Le coach démarre ensuite avec Windows, sans fenêtre. L'icône « Coach Deadlock » du
+C'est tout. Le coach démarre ensuite avec Windows, sans fenêtre. L'icône « Unlock » du
 bureau ouvre la page. Le menu Démarrer permet de mettre à jour ou de désinstaller.
 
 Tout est dans `C:\Users\<toi>\DeadlockCoach` : `programme` est remplacé à chaque mise à jour,
