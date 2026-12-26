@@ -1,5 +1,6 @@
 """python -m unittest : analyse, objectif, boucle et page, sans réseau, ni Steam, ni Windows."""
 import http.client
+import io
 import json
 import os
 import sqlite3
@@ -257,6 +258,91 @@ class Boucle(unittest.TestCase):
         for chemin, entetes in (("/cles.toml", {}), ("/etat.json", {"Host": "site-malveillant.com"})):
             with self.assertRaises(urllib.error.HTTPError):
                 urllib.request.urlopen(urllib.request.Request(racine + chemin, headers=entetes))
+
+
+REGLE = {"titre": "Groupe-toi", "quoi_faire": "q", "erreur": "e",
+         "sources": [{"titre": "V", "video": "abc-_FGHIJ1", "seconde": 12}]}
+
+
+class ReglesEnLigne(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dossier = Path(tmp.name) / "regles"
+        self.memoire = c.Memoire(Path(tmp.name) / "coach.db")
+        self.addCleanup(self.memoire.base.close)
+        config = {"ia": {"modeles": ["m"], "modeles_commentaire": ["m"]}, "heros": ["Paradox"]}
+        self.comp = c.Compagnon(config, {}, self.memoire, self.dossier)  # sans clé Gemini
+        self.reponses, self.demandes = {}, []
+        for cible in (mock.patch("builtins.print"), mock.patch.object(c.urllib.request, "urlopen", self.urlopen)):
+            cible.start()
+            self.addCleanup(cible.stop)
+
+    def urlopen(self, url, timeout=None):
+        nom = url.rsplit("/", 1)[1]
+        self.demandes.append(nom)
+        r = self.reponses.get(nom, urllib.error.HTTPError(url, 404, "absent", {}, None))
+        if isinstance(r, Exception):
+            raise r
+        return io.BytesIO(r if isinstance(r, bytes) else json.dumps(r).encode())
+
+    def actualiser(self):
+        self.comp.prochaines_regles = 0
+        self.comp.actualiser_regles()
+
+    def en_place(self):
+        return {f.name: json.loads(f.read_text(encoding="utf-8")) for f in self.dossier.glob("*")}
+
+    def test_telechargees_puis_gardees_pendant_une_panne(self):
+        self.reponses = {"paradox.json": [{**REGLE, "en_trop": 1}], "general.json": [REGLE]}
+        self.comp.actualiser_regles()
+        self.comp.actualiser_regles()  # trop tôt : pas de nouvelle demande
+        self.assertEqual(self.demandes, ["paradox.json", "general.json"])
+        attendu = {"paradox.json": [REGLE], "general.json": [REGLE]}
+        self.assertEqual(self.en_place(), attendu)
+        self.assertEqual(c.regles_pour(self.dossier, "Paradox"), [REGLE])
+        for r in (urllib.error.HTTPError("u", 404, "r", {}, None), urllib.error.URLError("x"),
+                  http.client.IncompleteRead(b""), b"[" * 100_000, b"\xff", b"<html>", []):
+            self.reponses = {"paradox.json": r}
+            self.actualiser()
+            self.assertEqual(self.en_place(), attendu)
+        self.assertTrue(self.memoire.lire("regles_en_ligne"))
+
+    def test_nouvel_essai_rapide_sans_reseau(self):
+        self.reponses = {"paradox.json": urllib.error.URLError("x")}
+        self.actualiser()
+        self.assertEqual(self.demandes, ["paradox.json"])
+        self.assertLess(self.comp.prochaines_regles, time.time() + 600)
+        self.assertIsNone(self.memoire.lire("regles_en_ligne"))
+
+    def test_forme_stricte(self):
+        source = REGLE["sources"][0]
+        mauvaises = [{}, None, [], [1], [REGLE] * 61, [{**REGLE, "titre": ""}], [{**REGLE, "erreur": 3}],
+                     [{**REGLE, "quoi_faire": "x" * 3001}], [{**REGLE, "sources": []}], [{**REGLE, "sources": "x"}],
+                     [{k: v for k, v in REGLE.items() if k != "erreur"}], [REGLE, {**REGLE, "sources": [1]}]]
+        mauvaises += [[{**REGLE, "sources": [{**source, **k}]}] for k in (
+            {"video": "court"}, {"video": "abcdefghij\n"}, {"video": "a&b=cdefghi"}, {"seconde": "12"},
+            {"seconde": 1.5}, {"seconde": True}, {"seconde": -1}, {"titre": None})]
+        for m in mauvaises:
+            with self.assertRaises(ValueError, msg=m):
+                c.regles_valides(json.dumps(m).encode())
+        with self.assertRaises(ValueError):
+            c.regles_valides(json.dumps([REGLE]).encode() + b" " * c.TAILLE_REGLES)
+
+    def test_le_pc_commente_mais_ne_regarde_plus_de_videos(self):
+        self.comp.cles = {"gemini": "k"}
+        for en_ligne, videos in ((False, 1), (True, 0)):
+            if en_ligne:
+                self.reponses = {"general.json": [REGLE]}
+            self.actualiser()
+            with mock.patch.object(self.comp, "commenter_parties", return_value=True) as commenter, \
+                    mock.patch.object(self.comp, "nourrir", return_value=0) as nourrir, \
+                    mock.patch.object(c, "Memoire", return_value=self.memoire), \
+                    mock.patch.object(c.time, "sleep", side_effect=SystemExit):
+                self.memoire.ecrire("videos", 0)
+                with self.assertRaises(SystemExit):
+                    self.comp.tourner_ia()
+            self.assertEqual((commenter.call_count, nourrir.call_count), (1, videos))
 
 
 class Installation(unittest.TestCase):

@@ -23,7 +23,20 @@ Tout est dans `C:\Users\<toi>\DeadlockCoach` : `programme` est remplacé à chaq
   les défaites. « Point faible » ou « point fort » veut dire que l'écart est net et régulier.
 - **Défaites** : montre le moment où l'avance de souls a le plus chuté, et ce qui s'est passé.
 - **Objectif** : un seul, sur 5 parties, calculé d'après tes habitudes.
-- **Vidéos** : chaque jour, Gemini en regarde de nouvelles et met à jour `donnees\regles`.
+- **Vidéos** : Gemini les regarde dans le cloud, sans ton PC, et prend des notes détaillées. Claude
+  les trie et rédige les règles, que ton PC télécharge tout seul.
+
+## Les vidéos, sans le PC
+
+Une tâche planifiée réveille Claude une fois par jour. Il lance `python3 nuage.py`, lit les nouvelles
+notes, puis met à jour les règles :
+
+- `notes/videos/<id>.json` : tout ce que Gemini a noté dans une vidéo ;
+- `notes/regles/<héros>.md` : les règles, à lire sur téléphone ;
+- `notes/regles/<héros>.json` : les mêmes, pour la page du coach.
+
+La clé Gemini est enregistrée dans les secrets réseau de l'environnement cloud, jamais dans ce dépôt.
+Tant que ces règles n'existent pas, c'est le PC qui regarde les vidéos.
 
 ## Limites
 

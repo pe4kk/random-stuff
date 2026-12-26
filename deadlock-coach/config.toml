@@ -43,7 +43,8 @@ duree_max = 40              # en minutes : les vidéos plus longues sont ignoré
 vues_min = 300              # écarte les vidéos quasi inconnues
 age_max_jours = 365         # une vidéo plus vieille est ignorée
 age_max_build_jours = 60    # un conseil de build expire vite, un principe non
-zooms_par_video = 3         # passages revus image par image
+minutes_par_morceau = 10    # une vidéo est regardée par morceaux : plus c'est court, plus c'est détaillé
+zooms_par_morceau = 1       # passages revus image par image
 
 [ia]
 # Essayés dans l'ordre : si l'un est indisponible ou épuisé, on passe au suivant.

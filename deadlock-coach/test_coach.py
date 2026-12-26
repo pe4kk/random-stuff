@@ -1,6 +1,7 @@
 """python -m unittest : tests sans réseau, avec de fausses réponses Google."""
 import io
 import json
+import sqlite3
 import tempfile
 import tomllib
 import unittest
@@ -17,7 +18,7 @@ VIEUX = (datetime.now(timezone.utc) - timedelta(days=200)).strftime("%Y-%m-%d")
 
 def fiche(**k):
     return {"heros": "Paradox", "type": "principe", "situation": "s", "conseil": "c", "erreur": "e",
-            "passage": "p", "minute": "2:05", "a_revoir": False, **k}
+            "passage": "p", "minute": "2:05", "a_revoir": False, "theme": "lane", "importance": 3, "details": "d", "pourquoi": "", **k}
 
 
 def gemini_dit(objet):
@@ -59,7 +60,7 @@ class Google:
                 {"titre": "Vraie", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [1, 999]},
                 {"titre": "Inventée", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [999]}],
                 "contradictions": []})
-        return gemini_dit({"est_deadlock": True, "fiches": self.fiches})
+        return gemini_dit({"est_deadlock": True, "fin_de_video": False, "resume": "r", "fiches": self.fiches})
 
 
 class Tests(unittest.TestCase):
@@ -107,8 +108,8 @@ class Tests(unittest.TestCase):
     def test_fiches_douteuses_rejetees(self):
         r = {"est_deadlock": True, "fiches": [fiche(), fiche(minute="59:00"), fiche(heros="Haze"),
                                               fiche(passage=" "), fiche(minute="?"), "n'importe quoi"]}
-        self.assertEqual(len(coach.fiches_valides(r, ["Paradox"], 600)), 1)
-        self.assertEqual(coach.fiches_valides({**r, "est_deadlock": False}, ["Paradox"], 600), [])
+        self.assertEqual(len(coach.fiches_valides(r, ["Paradox"], 0, 600)), 1)
+        self.assertEqual(coach.fiches_valides({**r, "est_deadlock": False}, ["Paradox"], 0, 600), [])
 
     def test_parcours_complet(self):
         g = Google([details("aaaaaaaaaaa"), details("bbbbbbbbbbb", titre="Database deadlock", duree="PT50S"),
@@ -124,6 +125,47 @@ class Tests(unittest.TestCase):
         avant = len([1 for u, _ in g.appels if "generateContent" in u])
         self.nourrir(g)  # deuxième passage : rien n'est revu
         self.assertEqual(len([1 for u, _ in g.appels if "generateContent" in u]), avant)
+
+    def test_minute_comptee_depuis_le_morceau(self):
+        """Gemini compte parfois depuis le début du morceau, parfois depuis celui de la vidéo."""
+        r = {"est_deadlock": True, "fiches": [fiche(minute="2:05"), fiche(minute="12:05"), fiche(minute="25:00")]}
+        self.assertEqual([f["seconde"] for f in coach.fiches_valides(r, ["Paradox"], 600, 1200)], [725, 725])
+
+    def test_longue_video_par_morceaux_et_reprise(self):
+        self.config["limites"]["minutes_par_jour"] = 21
+        g = Google([details("aaaaaaaaaaa", duree="PT31M")], [fiche(minute="1:00")])
+        sauvegardes = []
+        coach_http = mock.patch.object(coach, "http", g)
+        with coach_http, mock.patch("builtins.print"):
+            for _ in range(2):  # le deuxième passage du même jour ne dépasse pas le budget
+                coach.nourrir(self.base, self.gemini, self.config, {"youtube": "y"}, self.dossier,
+                              regles=False, apres=lambda: sauvegardes.append(1))
+            self.assertEqual((len(sauvegardes), self.statuts()), (2, {"aaaaaaaaaaa": "a_voir"}))
+            self.base.execute("DELETE FROM consommation")  # le lendemain
+            coach.nourrir(self.base, self.gemini, self.config, {"youtube": "y"}, self.dossier, regles=False)
+        extraits = [c["contents"][0]["parts"][0]["videoMetadata"] for _, c in g.appels if c]
+        self.assertEqual([(e["startOffset"], e["endOffset"]) for e in extraits],
+                         [("0s", "600s"), ("600s", "1200s"), ("1200s", "1860s")])  # pas de miette d'une minute
+        self.assertEqual([l[0] for l in self.base.execute("SELECT seconde FROM fiches")], [60, 660, 1260])
+        self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "vue"})
+        self.assertFalse(list(self.dossier.glob("*")))  # aucune règle demandée
+
+    def test_temps_limite(self):
+        g = Google([details("aaaaaaaaaaa")], [fiche()])
+        with mock.patch.object(coach, "http", g), mock.patch("builtins.print"):
+            coach.nourrir(self.base, self.gemini, self.config, {"youtube": "y"}, self.dossier, jusqua=1)
+        self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "a_voir"})
+
+    def test_ancienne_base(self):
+        chemin = self.dossier / "vieux.db"
+        base = sqlite3.connect(chemin)
+        base.execute("CREATE TABLE fiches(id INTEGER PRIMARY KEY, video TEXT)")
+        base.execute("INSERT INTO fiches(video) VALUES('v')")
+        base.commit()
+        base.close()
+        base = coach.ouvrir_base(chemin)
+        self.addCleanup(base.close)
+        self.assertEqual(tuple(base.execute("SELECT video, details FROM fiches").fetchone()), ("v", None))
 
     def test_zoom_contredit(self):
         self.nourrir(Google([details("aaaaaaaaaaa")], [fiche(a_revoir=True)], verdict="contredit"))
@@ -149,6 +191,12 @@ class Tests(unittest.TestCase):
         with self.assertRaises(coach.Erreur):
             self.nourrir(http)
         self.assertEqual(self.statuts(), {})
+
+    def test_panne_de_google_n_accuse_pas_la_cle(self):
+        def http(url, *a, **k):
+            raise erreur(503)
+        with mock.patch.object(coach, "http", http), self.assertRaises(coach.Indisponible):
+            self.gemini.disponibles()
 
     def test_video_illisible_abandonnee(self):
         g = Google([details("aaaaaaaaaaa")], [], echec=lambda: erreur(400))

@@ -6,6 +6,7 @@ Il ne lit pas la mémoire du jeu, ne modifie rien et ne donne aucune aide pendan
     python compagnon.py --discret   pareil, sans ouvrir la page (démarrage avec Windows)
 """
 import gzip
+import http.client
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from datetime import datetime
@@ -30,6 +32,10 @@ HISTORIQUE = 100          # parties analysées au premier lancement
 COMMENTEES = 5            # seules les dernières parties sont commentées par l'IA
 ARRET = coach.DONNEES / "arret"
 PAUSE = 5
+# Règles rédigées dans le cloud à partir des vidéos.
+REGLES_EN_LIGNE = ("https://raw.githubusercontent.com/pe4kk/random-stuff/"
+                   "claude/awesome-curie-1qg859/deadlock-coach/notes/regles/")
+TAILLE_REGLES = 200_000   # octets
 
 
 def api(chemin, corps=None):
@@ -90,6 +96,58 @@ def a_analyser(historique):
               and m.get("match_mode", 1) in (1, 4) and m.get("player_match_outcome", 1) in (1, 2)
               and not m.get("abandoned_time_s")]
     return [m["match_id"] for m in sorted(bonnes, key=lambda m: m.get("start_time") or 0)][-HISTORIQUE:]
+
+
+# ---------------------------------------------------------------- règles du cloud
+
+def regles_valides(brut):
+    """Les règles, réduites aux champs attendus. Lève ValueError si quoi que ce soit cloche."""
+    def texte(objet, champ, maximum):
+        t = objet.get(champ) if isinstance(objet, dict) else None
+        if not isinstance(t, str) or not t.strip() or len(t) > maximum:
+            raise ValueError(f"champ {champ} invalide")
+        return t
+
+    def liste(valeur, maximum):
+        if not isinstance(valeur, list) or not 1 <= len(valeur) <= maximum:
+            raise ValueError("liste vide, trop longue ou absente")
+        return valeur
+
+    def source(s):
+        propre = {"titre": texte(s, "titre", 300), "video": texte(s, "video", 11), "seconde": s.get("seconde")}
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", propre["video"]):
+            raise ValueError("identifiant de vidéo invalide")
+        if type(propre["seconde"]) is not int or not 0 <= propre["seconde"] < 86400:
+            raise ValueError("seconde invalide")
+        return propre
+
+    if len(brut) > TAILLE_REGLES:
+        raise ValueError("fichier trop gros")
+    return [{**{k: texte(r, k, 3000) for k in ("titre", "quoi_faire", "erreur")},
+             "sources": [source(s) for s in liste(r.get("sources"), 20)]} for r in liste(json.loads(brut), 60)]
+
+
+def telecharger_regles(heros, dossier):
+    """Renvoie (règles reçues ?, service joignable ?). Au moindre doute, les règles en place restent."""
+    recues = False
+    for nom in dict.fromkeys([*map(coach.slug, heros), "general"]):
+        try:
+            with urllib.request.urlopen(REGLES_EN_LIGNE + urllib.parse.quote(nom) + ".json", timeout=20) as r:
+                regles = regles_valides(r.read(TAILLE_REGLES + 1))
+            dossier.mkdir(parents=True, exist_ok=True)
+            provisoire = dossier / f"{nom}.json.tmp"
+            provisoire.write_text(json.dumps(regles, ensure_ascii=False), encoding="utf-8")
+            os.replace(provisoire, dossier / f"{nom}.json")
+            recues = True
+        except urllib.error.HTTPError as e:
+            if e.code != 404:  # 404 : pas encore de règles pour ce héros
+                print(f"Règles {nom} non téléchargées : {e}")
+        except (ValueError, RecursionError) as e:
+            print(f"Règles {nom} ignorées : {e}")
+        except (OSError, http.client.HTTPException) as e:
+            print(f"Règles en ligne injoignables : {type(e).__name__} {e}")
+            return recues, False
+    return recues, True
 
 
 # ---------------------------------------------------------------- commentaire de l'IA
@@ -178,7 +236,7 @@ class Compagnon:
         self.compte = None
         self.noms, self.message, self.ia, self.videos = {}, "Démarrage", "", ""
         self.echecs, self.sels_envoyes, self.erreur_historique = {}, set(), False
-        self.etat = {}
+        self.etat, self.prochaines_regles = {}, 0
         self.reveil = threading.Event()  # l'IA a du nouveau à afficher
 
     # -- parties
@@ -268,12 +326,24 @@ class Compagnon:
             "profil": analyse.profil(comptees), "objectif": objectif, "dernier": dernier,
             "suivi": analyse.suivre(comptees, objectif) if objectif else None}
 
+    # -- règles du cloud
+
+    def actualiser_regles(self):
+        """Quelques fois par jour, avec ou sans clé Gemini."""
+        if time.time() < self.prochaines_regles:
+            return
+        recues, joignable = telecharger_regles(self.config["heros"], self.dossier_regles)
+        self.prochaines_regles = time.time() + (6 * 3600 if joignable else 300)
+        if recues:
+            self.memoire.ecrire("regles_en_ligne", True)
+
     # -- boucle principale
 
     def tourner(self):
         steam, debut, n = None, time.time(), 0
         while not (ARRET.exists() and ARRET.stat().st_mtime > debut):
             try:
+                self.actualiser_regles()  # avant l'IA, qui a besoin de savoir si elles existent
                 if not self.compte:
                     self.compte = compte_steam(self.config) or self.memoire.lire("compte")
                     if self.compte:
@@ -320,7 +390,8 @@ class Compagnon:
                 if self.commenter_parties(memoire):
                     self.dire(ia="")
                     echecs = 0
-                if time.time() >= (memoire.lire("videos") or 0):
+                # Règles venues du cloud : regarder aussi ici gaspillerait le quota partagé.
+                if not memoire.lire("regles_en_ligne") and time.time() >= (memoire.lire("videos") or 0):
                     self.dire(videos="Je regarde de nouvelles vidéos")
                     vues = self.nourrir(memoire)
                     # Rien vu : quota ou panne, on retente plus tôt.
