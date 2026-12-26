@@ -16,7 +16,7 @@ h2{font:600 22px/1.3 Georgia,serif;margin:44px 0 12px}
 #objectif .but{font:600 clamp(24px,4.5vw,34px)/1.25 Georgia,serif;color:var(--or);margin:4px 0 14px;text-wrap:balance}
 .suivi{display:flex;gap:8px;margin-bottom:12px}
 .suivi span{width:44px;height:44px;display:grid;place-items:center;border:1px dashed var(--trait);border-radius:4px;font-weight:600}
-.suivi .ok{border:1px solid var(--bien);color:var(--bien)}.suivi .rate{border:1px solid var(--mal);color:var(--mal)}
+.suivi span{font-size:18px}.suivi .ok{border:1px solid var(--bien);color:var(--bien)}.suivi .rate{border:1px solid var(--mal);color:var(--mal)}
 .chiffres{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 16px;color:var(--doux)}
 .chiffres b{color:var(--texte);font-variant-numeric:tabular-nums}
 .bien{color:var(--bien)!important}.mal{color:var(--mal)!important}
@@ -26,13 +26,15 @@ a{color:var(--or)}a:focus-visible,summary:focus-visible{outline:2px solid var(--
 .table{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
 th{text-align:left;color:var(--doux);font-weight:400}th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--trait);vertical-align:top}
 td:first-child{font-variant-numeric:tabular-nums}
-summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--trait)}details[open]{padding-bottom:20px}
-.note{color:var(--doux);font-size:14px}.vide{color:var(--doux);max-width:62ch}
+summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--trait)}details[open]{padding-bottom:20px}details[open]>.chiffres{margin-top:14px}
+.note{color:var(--doux);font-size:14px}#ia:empty{display:none}#ia{margin:12px 0 0}.resume{max-width:68ch}#objectif .bien,#objectif .mal{margin-bottom:16px}.vide{color:var(--doux);max-width:62ch}
 </style>
 <main>
   <header><h1>Compagnon Deadlock</h1><span id="message" role="status">Connexion…</span></header>
+  <p id="ia" class="note" role="status"></p>
   <section id="objectif"></section>
   <section id="derniere"></section>
+  <section id="profil"></section>
   <section id="avant"></section>
 </main>
 <script>
@@ -44,45 +46,98 @@ function el(nom, classe, ...enfants) {
   e.append(...enfants.filter(x => x != null));
   return e;
 }
-const BUTS = {
-  isolee: n => n ? `Mourir seul ${n} fois maximum` : "Ne jamais mourir seul",
-  inferiorite: n => n ? `Mourir en infériorité ${n} fois maximum` : "Ne jamais mourir en infériorité",
-  enchainee: n => n ? `Remourir aussitôt ${n} fois maximum` : "Ne jamais remourir aussitôt",
+const nombre = n => Math.round(n).toLocaleString("fr-FR");
+const fois = n => `${n} fois`;
+const AXES = {
+  structures: {but: o => `Frappe les structures plus que tes coéquipiers dans ${o.cible} parties sur 5`,
+    conseil: "Après un kill ou un combat gagné, tape un Walker ou un Guardian avant de repartir farmer.",
+    avant: o => `D'habitude : ${o.habitude} sur 5.`, total: t => `${t} sur 5`},
+  isolee: {but: o => `Meurs seul en zone ennemie ${fois(o.cible)} au maximum en 5 parties`,
+    conseil: "Avant de passer la moitié de la carte, demande-toi qui peut venir t'aider. Personne ? Attends."},
+  inferiorite: {but: o => `Meurs en infériorité ${fois(o.cible)} au maximum en 5 parties`,
+    conseil: "Compte les ennemis visibles avant de te battre. S'il en manque, attends ton équipe."},
+  enchainee: {but: o => `Meurs à peine revenu ${fois(o.cible)} au maximum en 5 parties`,
+    conseil: "En revenant en jeu, rejoins d'abord un allié au lieu de repartir au combat."},
 };
-const CONSTATS = {isolee: "seul", inferiorite: "en infériorité", enchainee: "à peine revenu"};
-const CONSEILS = {
-  isolee: "Avant d'avancer, demande-toi qui peut venir t'aider. Personne ? Recule.",
-  inferiorite: "Compte les ennemis visibles avant de te battre. S'il en manque, attends ton équipe.",
-  enchainee: "En revenant en jeu, rejoins d'abord un allié au lieu de repartir au combat.",
+for (const a of Object.values(AXES)) {
+  a.avant ??= o => `D'habitude : environ ${o.habitude}.`;
+  a.total ??= t => fois(t);
+}
+const CONSTATS = {isolee: "seul en zone ennemie", inferiorite: "en infériorité", enchainee: "à peine revenu"};
+const MESURES = {
+  structures: "Dégâts aux structures", degats: "Dégâts aux héros", morts: "Morts",
+  isolee: "Morts seul en zone ennemie", inferiorite: "Morts en infériorité", enchainee: "Morts à peine revenu",
+  participation: "Participation aux kills", souls20: "Souls à 20 min",
 };
-const nombre = n => n.toLocaleString("fr-FR");
+const valeur = (k, v) => k === "participation" ? `${Math.round(v)} %` : v >= 100 ? nombre(v)
+  : v.toLocaleString("fr-FR", {maximumFractionDigits: 1});
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 function objectif(d) {
-  const o = d.objectif;
-  if (!o) return [el("p", "but", "Joue une partie pour obtenir ton premier objectif"),
-    el("p", "", "Le compagnon analysera tes morts et choisira l'erreur à corriger en priorité.")];
-  const suivi = el("div", "suivi");
-  for (let i = 0; i < 5; i++) {
-    const p = d.progression[i];
-    const c = el("span", p ? (p.reussi ? "ok" : "rate") : "", p ? String(p.valeur) : "");
-    c.setAttribute("aria-label", p ? `Partie ${i + 1} : ${p.valeur}, ${p.reussi ? "réussi" : "raté"}` : `Partie ${i + 1} à jouer`);
-    suivi.append(c);
+  const o = d.objectif, bloc = [];
+  if (d.dernier) bloc.push(el("p", d.dernier.reussi ? "bien" : "mal",
+    `Objectif précédent ${d.dernier.reussi ? "réussi" : "raté"} : ${AXES[d.dernier.axe].total(d.dernier.total)}, pour ${AXES[d.dernier.axe].total(d.dernier.cible)} visé.`));
+  if (!o) {
+    bloc.push(el("p", "but", d.nombre >= 3 ? "Rien de net à corriger, continue comme ça" : "Ton objectif arrive"),
+      el("p", "", d.nombre >= 3 ? "Je surveille tes prochaines parties et je te préviens si un point faible apparaît."
+        : "Il me faut au moins 3 parties normales analysées pour le choisir."));
+    return bloc;
   }
-  return [el("p", "", "Ton objectif pour 5 parties"), el("p", "but", BUTS[o.erreur](o.maximum)), suivi,
-    el("p", "", `${CONSEILS[o.erreur]} Ta moyenne de départ : ${String(o.moyenne).replace(".", ",")} par partie.`)];
+  const a = AXES[o.axe], suivi = el("div", "suivi");
+  for (let i = 0; i < 5; i++) {
+    const c = d.suivi.cases[i];
+    const e = el("span", c ? (c.ok ? "ok" : "rate") : "", c ? (o.axe === "structures" ? (c.ok ? "✓" : "✗") : String(c.valeur)) : "");
+    e.setAttribute("role", "img");
+    e.setAttribute("aria-label", c ? `Partie ${i + 1} : ${c.ok ? "réussi" : "raté"}` : `Partie ${i + 1} à jouer`);
+    suivi.append(e);
+  }
+  bloc.push(el("p", "", "Ton objectif"), el("p", "but", a.but(o)), suivi,
+    el("p", "", `${a.conseil} ${a.avant(o)}`));
+  return bloc;
 }
 
-function partie(p, d) {
+function tableau(titres, lignes) {
+  return el("div", "table", el("table", "", el("thead", "", el("tr", "", ...titres.map(t => el("th", "", t)))),
+    el("tbody", "", ...lignes)));
+}
+
+function profil(d) {
+  const cles = Object.keys(MESURES).filter(k => d.profil[k]);
+  if (!cles.length) return [];
+  const AVIS = {fort: ["bien", "point fort"], faible: ["mal", "point faible"], moyen: ["", "dans la moyenne"]};
+  return [el("h2", "", `Ton profil sur ${d.nombre} parties`),
+    tableau(["", "Toi", "Tes coéquipiers", ""], cles.map(k => {
+      const p = d.profil[k], [classe, mot] = AVIS[p.avis];
+      return el("tr", "", el("td", "", MESURES[k]), el("td", "", valeur(k, p.moi)), el("td", "", valeur(k, p.equipe)), el("td", classe, mot));
+    })),
+    el("p", "note", "Moyennes par partie, comparées à tes coéquipiers des mêmes parties. Le héros joué compte aussi : certains frappent naturellement plus les structures.")];
+}
+
+function recit(t) {
+  if (!t) return null;
+  const s = n => `${n >= 0 ? "+" : "−"}${nombre(Math.abs(n))}`;
+  const phrases = [`Entre ${t.debut} et ${t.fin}, l'écart de souls de ton équipe passe de ${s(t.avant)} à ${s(t.apres)}.`];
+  const faits = [`${pluriel(t.morts_equipe, "mort")} dans ton équipe${t.mes_morts.length ? `, dont toi à ${t.mes_morts.join(" et ")}${t.mes_morts_seul ? ` (${t.mes_morts_seul} fois sans allié proche)` : ""}` : ", mais pas toi"}`];
+  if (t.perdus.length) faits.push(`${pluriel(t.perdus.length, "structure")} perdue${t.perdus.length > 1 ? "s" : ""} (${t.perdus.join(", ")})`);
+  if (t.mid_boss_adverse) faits.push("le Mid Boss pris par les ennemis");
+  phrases.push(`Pendant ce temps : ${faits.join(", ")}.`);
+  return el("div", "regle", el("b", "", "Le tournant de la défaite"), el("p", "", phrases.join(" ")));
+}
+
+function partie(p) {
   const chiffres = el("p", "chiffres",
     el("b", p.victoire ? "bien" : "mal", p.victoire ? "Victoire" : "Défaite"),
     el("span", "", el("b", "", p.kda.join(" / ")), " K/D/A"), el("span", "", "Durée ", el("b", "", p.duree)));
-  for (const s of p.souls) {
-    const ecart = s.moi - s.moyenne;
-    chiffres.append(el("span", "", `Souls à ${s.minute} min `, el("b", "", nombre(s.moi)), " ",
-      el("b", ecart >= 0 ? "bien" : "mal", `(${ecart >= 0 ? "+" : "−"}${nombre(Math.abs(ecart))})`)));
+  for (const k of ["structures", "degats", "souls20"]) {
+    if (!p.mesures[k]) continue;
+    const [moi, equipe] = p.mesures[k];
+    chiffres.append(el("span", "", `${MESURES[k]} `, el("b", moi >= equipe ? "bien" : "mal", nombre(moi)), ` (équipe ${nombre(equipe)})`));
   }
   const bloc = [chiffres];
-  if (p.resume) bloc.push(el("p", "", p.resume));
+  if (!p.comptee) bloc.push(el("p", "note", "Partie spéciale ou non comptée : elle n'entre pas dans ton profil ni dans ton objectif."));
+  if (p.resume) bloc.push(el("p", "resume", p.resume));
+  const t = recit(p.tournant);
+  if (t) bloc.push(t);
   if (p.regle) {
     const r = el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire));
     for (const s of p.regle.sources) {
@@ -94,32 +149,38 @@ function partie(p, d) {
     bloc.push(r);
   }
   if (!p.morts.length) return [...bloc, el("p", "", "Aucune mort dans cette partie.")];
-  const corps = el("tbody");
-  for (const m of p.morts) corps.append(el("tr", "", el("td", "", m.temps), el("td", "", m.tueur),
-    el("td", "", m.allies == null ? "inconnu" : `${m.allies} / ${m.ennemis}`),
-    el("td", m.erreurs.length ? "mal" : "", m.erreurs.map(e => CONSTATS[e]).join(", ") || "rien à signaler")));
-  const entete = el("tr", "", ...["Temps", "Tué par", "Alliés / ennemis proches", "Constat"].map(t => el("th", "", t)));
-  bloc.push(el("div", "table", el("table", "", el("thead", "", entete), corps)));
-  bloc.push(el("p", "note", "Proche : à moins de 35 m. À peine revenu : moins de 90 s après la mort précédente."));
+  bloc.push(tableau(["Temps", "Tué par", "Alliés / ennemis proches", "Constat"], p.morts.map(m =>
+    el("tr", "", el("td", "", m.temps), el("td", "", m.tueur),
+      el("td", "", m.allies == null ? "inconnu" : `${m.allies} / ${m.ennemis}`),
+      el("td", m.erreurs.length ? "mal" : "", m.erreurs.map(e => CONSTATS[e]).join(", ") || "rien à signaler")))));
+  bloc.push(el("p", "note", "Proche : à moins de 35 m. À peine revenu : moins de 90 s après ton retour en jeu."));
   return bloc;
 }
 
+const jour = p => new Date(p.date * 1000).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"});
 let vu = "";
 async function actualiser() {
-  try {
-    const texte = await (await fetch("/etat.json")).text(), d = JSON.parse(texte);
-    $("message").textContent = `${d.message} · ${d.maj}`;
-    const contenu = JSON.stringify([d.objectif, d.parties]);
-    if (contenu === vu) return;   // ne pas refermer ce que le joueur est en train de lire
-    vu = contenu;
-    $("objectif").replaceChildren(...objectif(d));
-    const [p, ...reste] = d.parties;
-    $("derniere").replaceChildren(...(p ? [el("h2", "", `Dernière partie : ${p.heros}`), ...partie(p, d)]
-      : [el("p", "vide", "Aucune partie analysée pour l'instant. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique de parties, dans Deadlock.")]));
-    $("avant").replaceChildren(...(reste.length ? [el("h2", "", "Parties précédentes"), ...reste.map(q =>
-      el("details", "", el("summary", "", `${q.heros}, ${q.victoire ? "victoire" : "défaite"}, ${q.kda.join(" / ")}`), ...partie(q, d)))] : []));
-  } catch { $("message").textContent = "Compagnon arrêté : relance lancer.bat"; }
+  let d;
+  try { d = await (await fetch("/etat.json")).json(); }
+  catch { $("message").textContent = "Compagnon arrêté : relance « Coach Deadlock »"; return; }
+  $("message").textContent = `${d.message}, ${d.maj}`;
+  $("ia").textContent = [d.ia, d.videos].filter(Boolean).join(". ");
+  if (!d.parties) return;
+  const contenu = JSON.stringify([d.objectif, d.dernier, d.suivi, d.profil, d.parties]);
+  if (contenu === vu) return;
+  vu = contenu;
+  const ouvertes = new Set([...document.querySelectorAll("details[open]")].map(e => e.dataset.id));
+  $("objectif").replaceChildren(...objectif(d));
+  const [p, ...reste] = d.parties;
+  $("derniere").replaceChildren(...(p ? [el("h2", "", `Dernière partie : ${p.heros}, ${jour(p)}`), ...partie(p)]
+    : [el("p", "vide", "Aucune partie analysée pour l'instant. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique de parties, dans Deadlock.")]));
+  $("profil").replaceChildren(...profil(d));
+  $("avant").replaceChildren(...(reste.length ? [el("h2", "", "Parties précédentes"), ...reste.map(q => {
+    const e = el("details", "", el("summary", "", `${q.heros}, ${q.victoire ? "victoire" : "défaite"}, ${q.kda.join(" / ")}, ${jour(q)}`), ...partie(q));
+    e.dataset.id = q.id; e.open = ouvertes.has(String(q.id));  // ne pas refermer ce qui est en train d'être lu
+    return e;
+  })] : []));
 }
-actualiser(); setInterval(actualiser, 10000);
+actualiser(); setInterval(actualiser, 5000);
 </script>
 </html>

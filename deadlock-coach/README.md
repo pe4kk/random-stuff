@@ -1,69 +1,53 @@
 # Coach Deadlock
 
-Cherche des vidéos YouTube, les fait regarder par Gemini (image et son) et en tire
-10 règles par héros, chacune avec un lien vers la minute exacte. Gratuit, analyse
-hors partie uniquement : rien ne touche au jeu.
+Un coach gratuit qui tourne à côté du jeu. Il analyse tes parties tout seul, trouve ton point
+faible, te fixe un objectif et apprend des vidéos YouTube.
 
 ## Installation (Windows)
 
-1. Installe Python 3.11 ou plus depuis <https://www.python.org/downloads/>.
-2. Copie `cles.exemple.toml` sous le nom `cles.toml`.
-3. **Clé Gemini (obligatoire)** : crée-la sur <https://aistudio.google.com/apikey>,
-   dans un projet **sans facturation**, et colle-la dans `cles.toml`.
-4. **Clé YouTube (recommandée)** : sur <https://console.cloud.google.com>, cherche
-   « YouTube Data API v3 », clique sur Activer, puis Identifiants > Créer > Clé API.
-   Sans elle, le programme ne suit que les `chaines` et `videos` de `config.toml`.
-5. Ouvre un terminal dans ce dossier :
+1. Installe [Python](https://www.python.org/downloads/) (3.11 ou plus).
+2. Double-clique sur `installer.bat`. S'il demande une clé Gemini, colle celle que tu crées sur
+   <https://aistudio.google.com/apikey>, dans un projet **sans facturation**.
 
-```
-py coach.py verifier
-py coach.py nourrir
-```
+C'est tout. Le coach démarre ensuite avec Windows, sans fenêtre. L'icône « Coach Deadlock » du
+bureau ouvre la page. Le menu Démarrer permet de mettre à jour ou de désinstaller.
 
-6. Double-clique sur `installer.bat` : le programme se nourrira seul chaque jour à 12 h 10.
-   Pour arrêter : `schtasks /Delete /TN DeadlockCoach`.
+Tout est dans `C:\Users\<toi>\DeadlockCoach` : `programme` est remplacé à chaque mise à jour,
+`donnees` (clé, règles, historique) ne l'est jamais. En cas de souci : `donnees\journal.txt`.
 
-Ne publie jamais `cles.toml`. Il est ignoré par git.
+## Ce qu'il fait
 
-## Le compagnon (à côté du jeu)
-
-Double-clique sur `lancer.bat`, puis joue. Une page s'ouvre dans ton navigateur ; mets-la sur
-ton deuxième écran ou regarde-la entre deux parties. Le compagnon :
-
-- trouve ton compte dans Steam et repère tes nouvelles parties ;
-- regarde, pour chaque mort, qui était à moins de 35 m et si tu venais de revenir en jeu ;
-- fixe un objectif pour 5 parties et compte ta progression ;
-- regarde aussi de nouvelles vidéos une fois par jour (`installer.bat` devient inutile).
-
-Si une partie n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique dans Deadlock.
-
-Il ne modifie pas le jeu, ne lit pas sa mémoire et n'aide pas pendant la partie. Les données
-viennent de <https://deadlock-api.com>, un service communautaire indépendant de Valve : il reçoit
-l'identifiant de ton compte Steam et de tes parties, et ces parties y sont publiques. Le bilan
-chiffré est aussi envoyé à Gemini pour le commentaire.
-
-Les données ne montrent ni la visée, ni les compétences utilisées : un Swap raté ne se voit pas.
-
-## Utilisation
-
-- **Règles** : `donnees/regles/paradox.md` et `violet.md`, mises à jour après chaque passage.
-- **Diagnostic** : note tes morts dans `morts.txt`, une par ligne, puis
-  `py coach.py diagnostic Paradox morts.txt`.
-- **Suivi** : `py coach.py etat`, et `donnees/journal.txt` pour les passages automatiques.
-
-## Comment ça marche
-
-1. Recherche par héros et chaînes suivies, puis tri (durée, vues, âge, coachings d'abord).
-2. Gemini regarde la vidéo entière à 1 image par seconde et rédige des fiches.
-3. Les passages d'action sont revus à 5 images par seconde. Si l'image contredit la
-   fiche, elle est jetée.
-4. Les fiches semblables sont fusionnées. Les conseils de build expirent après 60 jours.
+- **Parties** : récupère ton historique, puis chaque nouvelle partie. Si l'une manque au bout de
+  10 minutes, ouvre-la dans ton historique dans Deadlock.
+- **Profil** : te compare à tes coéquipiers des mêmes parties, ce qui neutralise les victoires et
+  les défaites. « Point faible » ou « point fort » veut dire que l'écart est net et régulier.
+- **Défaites** : montre le moment où l'avance de souls a le plus chuté, et ce qui s'est passé.
+- **Objectif** : un seul, sur 5 parties, calculé d'après tes habitudes.
+- **Vidéos** : chaque jour, Gemini en regarde de nouvelles et met à jour `donnees\regles`.
 
 ## Limites
 
-- L'IA peut mal comprendre un combat : ouvre le lien avant d'adopter une règle.
-- Les quotas gratuits de Google changent. Quand ils sont atteints, le programme
-  s'arrête et reprend au passage suivant.
-- En version gratuite, Google peut réutiliser ce qui est envoyé, dont tes notes de parties.
+- Les données ne montrent ni la visée, ni les compétences utilisées : un Swap raté ne se voit pas.
+- Les positions sont recalées, mais restent fausses de plus de 35 m dans environ 5 % des cas.
+- L'IA peut se tromper sur une vidéo : ouvre le lien avant d'adopter une règle.
+- Quand le quota gratuit de Gemini est atteint, les statistiques continuent et l'IA reprend plus tard.
 
-Tests : `py -m unittest`
+## Vie privée et sécurité
+
+- Le coach ne modifie pas le jeu, ne lit pas sa mémoire et n'aide pas pendant la partie.
+- Les parties viennent de <https://deadlock-api.com>, un service communautaire indépendant de
+  Valve : il reçoit l'identifiant de ton compte Steam et de tes parties, qui y sont publiques.
+- Gemini reçoit les statistiques de tes dernières parties. En version gratuite, Google peut
+  réutiliser ce qui lui est envoyé.
+- Ta clé reste sur ton PC. Ne publie jamais `cles.toml`.
+- « Mettre à jour » télécharge et exécute le code de ce dépôt GitHub : protège ton compte GitHub
+  avec la double authentification.
+
+## Réglages
+
+`config.toml` : héros, chaînes et vidéos YouTube, limites. Une mise à jour le remplace.
+Une clé `youtube` dans `donnees\cles.toml` permet de chercher au-delà des chaînes suivies
+(<https://console.cloud.google.com>, « YouTube Data API v3 »).
+
+Commandes utiles : `py coach.py verifier`, `py coach.py nourrir`, `py coach.py etat`.
+Tests : `py -m unittest`.

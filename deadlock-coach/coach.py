@@ -9,7 +9,9 @@
 Python 3.11 ou plus, aucune bibliothèque à installer.
 """
 import json
+import os
 import re
+import shutil
 import sqlite3
 import sys
 import time
@@ -19,10 +21,13 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-DONNEES = ICI / "donnees"
+# Hors du dossier du programme : une mise à jour ne touche ni la clé, ni les règles, ni l'historique.
+DONNEES = Path(os.environ.get("COACH_DONNEES") or
+               (Path.home() / "DeadlockCoach" / "donnees" if os.name == "nt" else ICI / "donnees"))
 GEMINI = "https://generativelanguage.googleapis.com/v1beta"
 YOUTUBE = "https://www.googleapis.com/youtube/v3"
 FLUX = "https://www.youtube.com/feeds/videos.xml"
@@ -36,6 +41,10 @@ class Erreur(Exception):
 
 class Indisponible(Erreur):
     """Quota épuisé, service en panne ou pas de réseau : on réessaiera plus tard."""
+
+
+class CleRefusee(Erreur):
+    pass
 
 
 class VideoIllisible(Erreur):
@@ -55,15 +64,27 @@ def http(url, cle=None, corps=None, delai=60):
 
 
 def message_erreur(e):
+    """Message lisible d'une erreur Google (exception ou corps de la réponse)."""
     try:
-        return json.loads(e.read())["error"]["message"][:300]
+        return json.loads(e if isinstance(e, bytes) else e.read())["error"]["message"][:300]
     except Exception:
-        return e.reason if isinstance(getattr(e, "reason", None), str) else str(e)
+        return "erreur sans explication" if isinstance(e, bytes) else str(e)
+
+
+def lire_429(brut):
+    """(quota du jour épuisé ?, secondes à attendre) d'après la réponse de Google."""
+    try:
+        details = json.loads(brut)["error"].get("details", [])
+    except (ValueError, KeyError, TypeError):
+        return False, None
+    jour = any("PerDay" in v.get("quotaId", "") for d in details for v in d.get("violations", []))
+    delais = [re.fullmatch(r"([\d.]+)s", d.get("retryDelay", "")) for d in details]
+    return jour, next((float(m[1]) for m in delais if m), None)
 
 
 class Gemini:
-    def __init__(self, cle, modeles, attente=20):
-        self.cle, self.modeles, self.attente = cle, list(modeles), attente
+    def __init__(self, cle, modeles, attente=20, delai=900):
+        self.cle, self.modeles, self.attente, self.delai = cle, list(modeles), attente, delai
 
     def disponibles(self):
         noms, page = [], ""
@@ -72,7 +93,7 @@ class Gemini:
             try:
                 d = json.loads(http(f"{GEMINI}/models?pageSize=1000{suite}", self.cle))
             except urllib.error.HTTPError as e:
-                raise Erreur(f"Clé Gemini refusée ({e.code}) : {message_erreur(e)}")
+                raise CleRefusee(f"Clé Gemini refusée ({e.code}) : {message_erreur(e)}")
             noms += [m["name"].removeprefix("models/") for m in d.get("models", [])
                      if "generateContent" in m.get("supportedGenerationMethods", [])]
             page = d.get("nextPageToken", "")
@@ -95,16 +116,19 @@ class Gemini:
             for essai in range(3):
                 try:
                     brut = http(f"{GEMINI}/models/{modele}:generateContent",
-                                self.cle, corps, delai=900)
-                    return self._lire(json.loads(brut))
+                                self.cle, corps, delai=self.delai)
+                    return self._lire(json.loads(brut), schema)
                 except urllib.error.HTTPError as e:
-                    texte = message_erreur(e)
+                    corps_erreur = e.read()
+                    texte = message_erreur(corps_erreur)
                     dernier = f"{modele} : {e.code} {texte}"
                     if e.code in (400, 401, 403) and "API key" in texte:
-                        raise Erreur(f"Clé Gemini refusée : {texte}")
+                        raise CleRefusee(f"Clé Gemini refusée : {texte}")
                     if e.code == 429 or e.code >= 500:
-                        if essai < 2:
-                            time.sleep(self.attente * (essai + 1) ** 2)
+                        jour, pause = lire_429(corps_erreur) if e.code == 429 else (False, None)
+                        if essai < 2 and not jour:
+                            attente = self.attente * (essai + 1) ** 2
+                            time.sleep(min(max(attente, pause or 0), 90) if self.attente else 0)
                             continue
                         if e.code == 429:  # épuisé : inutile de le réessayer ce passage
                             self.modeles.remove(modele)
@@ -113,14 +137,14 @@ class Gemini:
                         self.modeles.remove(modele)
                         break
                     raise VideoIllisible(dernier)
-                except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                except (OSError, HTTPException) as e:
                     dernier = f"{modele} : connexion impossible ({e})"
                     if essai < 2:
                         time.sleep(self.attente)
         raise Indisponible(f"Aucun modèle n'a répondu. Dernière réponse : {dernier}")
 
     @staticmethod
-    def _lire(d):
+    def _lire(d, schema):
         candidats = d.get("candidates") or []
         if not candidats:
             raison = d.get("promptFeedback", {}).get("blockReason", "réponse vide")
@@ -129,10 +153,13 @@ class Gemini:
                         candidats[0].get("content", {}).get("parts", [])
                         if not p.get("thought"))
         try:
-            return json.loads(texte)
+            r = json.loads(texte)
         except json.JSONDecodeError:
+            r = None
+        if not isinstance(r, dict) or any(k not in r for k in schema.get("required", [])):
             fin = candidats[0].get("finishReason", "?")
             raise VideoIllisible(f"réponse incomplète de Gemini (fin : {fin})")
+        return r
 
 
 # ---------------------------------------------------------------- base
@@ -140,7 +167,7 @@ class Gemini:
 def ouvrir_base(chemin):
     if chemin != ":memory:":
         Path(chemin).parent.mkdir(parents=True, exist_ok=True)
-    base = sqlite3.connect(chemin)
+    base = sqlite3.connect(chemin, timeout=30)
     base.row_factory = sqlite3.Row
     base.executescript("""
         CREATE TABLE IF NOT EXISTS videos(
@@ -238,6 +265,17 @@ def convient(v, limites):
         limites["duree_min"] * 60 <= v["duree"] <= limites["duree_max"] * 60)
 
 
+def identite(video):
+    """Titre et chaîne d'une vidéo, sans clé."""
+    v = {"id": video, "titre": video, "chaine": "", "publiee": "", "vues": None, "duree": None}
+    lien = urllib.parse.quote(f"https://www.youtube.com/watch?v={video}", safe="")
+    try:
+        d = json.loads(http(f"https://www.youtube.com/oembed?format=json&url={lien}"))
+        return {**v, "titre": d["title"], "chaine": d["author_name"]}
+    except (OSError, ValueError, KeyError, HTTPException):
+        return v
+
+
 def decouvrir(base, config, cles):
     imposees = []
     for lien in config["videos"]:
@@ -278,6 +316,10 @@ def decouvrir(base, config, cles):
         raise Erreur("Aucune source de vidéos. Ajoute la clé YouTube dans cles.toml, "
                      "ou des chaînes ou vidéos dans config.toml.")
 
+    connues = {l["id"]: l for l in base.execute("SELECT * FROM videos")}
+    for i in imposees:
+        if i not in trouvees and (i not in connues or connues[i]["titre"] == i):
+            trouvees[i] = identite(i)
     nouvelles = 0
     for i in imposees:
         trouvees.setdefault(i, {"id": i, "titre": i, "chaine": "", "publiee": "",
@@ -290,6 +332,9 @@ def decouvrir(base, config, cles):
             "VALUES(?,?,?,?,?,?,?)",
             (v["id"], v["titre"], v["chaine"], v["publiee"], v["duree"], v["vues"],
              v["id"] in imposees)).rowcount
+        if v["id"] in connues and connues[v["id"]]["titre"] == v["id"]:
+            base.execute("UPDATE videos SET titre=?, chaine=? WHERE id=?",
+                         (v["titre"], v["chaine"], v["id"]))
     base.commit()
     return nouvelles
 
@@ -392,9 +437,9 @@ def regarder(base, gemini, v, config):
     limites, heros = config["limites"], config["heros"]
     # Durée inconnue : on coupe à la durée maximale (sans effet si la vidéo est plus courte).
     duree = min(v["duree"] or limites["duree_max"] * 60, limites["duree_max"] * 60)
-    ajouter_consommation(base, duree)
     reponse = gemini.json([partie_video(v["id"], startOffset="0s", endOffset=f"{duree}s"),
                            {"text": consigne_video(heros)}], schema_fiches(heros))
+    ajouter_consommation(base, duree)
     fiches = fiches_valides(reponse, heros, duree)
 
     zooms = 0
@@ -456,7 +501,7 @@ def faire_regles(base, gemini, heros, limites, dossier):
               "erreur": f["erreur"], "vu_a_l_image": f["vu"]} for f in fiches]
     r = gemini.json([{"text": f"""Voici des fiches de conseils Deadlock tirées de vidéos, en JSON.
 Regroupe celles qui disent la même chose et garde les 10 règles qui feront le plus progresser
-un joueur de {heros}, de la plus importante à la moins importante.
+un joueur de {"n'importe quel héros" if heros == "general" else heros}, de la plus importante à la moins importante.
 - Donne la priorité aux conseils répétés par plusieurs chaînes, puis aux plus récents.
 - Trois règles au maximum peuvent reposer sur la seule même chaîne.
 - Si deux règles se contredisent (ordre d'un combo, jouer groupé ou seul), dis-le dans contradictions.
@@ -510,7 +555,8 @@ un joueur de {heros}, de la plus importante à la moins importante.
 # ---------------------------------------------------------------- commandes
 
 def toutes_les_regles(base, gemini, config, dossier):
-    for h in config["heros"]:
+    # « general » sert aux héros qui n'ont pas leur propre fichier.
+    for h in config["heros"] + ["general"]:
         try:
             chemin = faire_regles(base, gemini, h, config["limites"], dossier)
             print(f"Règles {h} : {chemin or 'pas encore assez de fiches'}")
@@ -549,10 +595,11 @@ def nourrir(base, gemini, config, cles, dossier):
             print(f"  Échec : {e}")
     print(f"{vues} vidéo(s) regardée(s), {consomme(base) // 60} min utilisées aujourd'hui.")
     manquantes = any(fiches_utiles(base, h, config["limites"])
-                     and not (dossier / f"{slug(h)}.json").exists() for h in config["heros"])
+                     and not (dossier / f"{slug(h)}.json").exists() for h in config["heros"] + ["general"])
     if vues or manquantes:
         gemini.modeles = list(config["ia"]["modeles"])  # les règles sont légères : on retente tout
         toutes_les_regles(base, gemini, config, dossier)
+    return vues
 
 
 def diagnostic(gemini, heros, notes, dossier):
@@ -603,18 +650,73 @@ def etat(base, config):
     print(f"Aujourd'hui : {consomme(base) // 60} / {config['limites']['minutes_par_jour']} min")
 
 
-def lire_config():
+def lire_toml(fichier):
+    brut = fichier.read_bytes()
     try:
-        config = tomllib.loads((ICI / "config.toml").read_text(encoding="utf-8-sig"))
-        fichier = ICI / "cles.toml"
-        cles = tomllib.loads(fichier.read_text(encoding="utf-8-sig")) if fichier.exists() else {}
+        texte = brut.decode("utf-8-sig")
+    except UnicodeDecodeError:  # enregistré dans l'ancien format du Bloc-notes
+        texte = brut.decode("cp1252", errors="replace")
+    try:
+        return tomllib.loads(texte)
     except tomllib.TOMLDecodeError as e:
-        raise Erreur(f"config.toml ou cles.toml est mal écrit ({e})")
-    return config, cles
+        raise Erreur(f"{fichier.name} est mal écrit ({e})")
+
+
+def lire_cles(*dossiers):
+    """Première clé trouvée. Accepte cles.toml.txt : Windows cache souvent l'extension."""
+    for dossier in dossiers:
+        for nom in ("cles.toml", "cles.toml.txt"):
+            if (dossier / nom).is_file():
+                cles = {k: str(v).strip() for k, v in lire_toml(dossier / nom).items()}
+                if cles.get("gemini"):
+                    return cles
+    return {}
+
+
+def lire_config():
+    return lire_toml(ICI / "config.toml"), lire_cles(DONNEES, ICI)
+
+
+def enregistrer_cles(cles):
+    DONNEES.mkdir(parents=True, exist_ok=True)
+    (DONNEES / "cles.toml").write_text(
+        "".join(f"{k} = {json.dumps(v)}\n" for k, v in cles.items()), encoding="utf-8")
+
+
+def recuperer_ancienne_version(dossiers):
+    """Reprend la clé, les fiches et les règles d'un ancien dossier, sans rien y modifier."""
+    dossiers = [d for d in dossiers if d.is_dir()]
+    if not lire_cles(DONNEES):
+        cles = lire_cles(*sorted(dossiers, key=lambda d: d.stat().st_mtime, reverse=True))
+        if cles:
+            enregistrer_cles(cles)
+            print("Clé Gemini récupérée.")
+    if (DONNEES / "coach.db").exists():
+        return
+    candidats = []
+    for d in dossiers:
+        fichier = d / "donnees" / "coach.db"
+        if fichier.is_file():
+            try:
+                base = sqlite3.connect(f"{fichier.as_uri()}?mode=ro", uri=True)
+                candidats.append((base.execute("SELECT count(*) FROM fiches").fetchone()[0], fichier))
+                base.close()
+            except sqlite3.Error:
+                continue
+    if candidats:
+        n, fichier = max(candidats)
+        DONNEES.mkdir(parents=True, exist_ok=True)
+        source, copie = sqlite3.connect(fichier), sqlite3.connect(DONNEES / "coach.db")
+        source.backup(copie)
+        source.close()
+        copie.close()
+        if (fichier.parent / "regles").is_dir():
+            shutil.copytree(fichier.parent / "regles", DONNEES / "regles", dirs_exist_ok=True)
+        print(f"{n} fiches de conseils récupérées.")
 
 
 def sorties_utf8():
-    for flux in (sys.stdout, sys.stderr):  # accents, même dans un journal Windows
+    for flux in filter(None, (sys.stdout, sys.stderr)):  # accents, même dans un journal Windows
         flux.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
 
@@ -630,7 +732,7 @@ def principal(args):
             etat(base, config)
             return 0
         if not cles.get("gemini"):
-            raise Erreur("Clé Gemini absente. Copie cles.exemple.toml en cles.toml et remplis-le.")
+            raise Erreur("Clé Gemini absente. Double-clique sur installer.bat pour l'ajouter.")
         gemini = Gemini(cles["gemini"], config["ia"]["modeles"])
         regles = DONNEES / "regles"
         if commande == "verifier":

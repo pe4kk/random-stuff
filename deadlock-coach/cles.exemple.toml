@@ -1,4 +1,4 @@
-# Copie ce fichier sous le nom cles.toml, puis colle tes clés.
-# cles.toml est ignoré par git : il ne doit jamais être publié.
-gemini = ""    # obligatoire  : https://aistudio.google.com/apikey
-youtube = ""   # recommandée : recherche automatique de vidéos (voir README)
+# installer.bat remplit ce fichier pour toi. À la main : copie-le sous le nom cles.toml.
+# cles.toml ne doit jamais être publié.
+gemini = ""    # obligatoire : https://aistudio.google.com/apikey
+youtube = ""   # facultative : recherche automatique de vidéos (voir README)

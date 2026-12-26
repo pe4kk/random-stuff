@@ -1,6 +1,8 @@
-"""python -m unittest : le compagnon, sans réseau ni Steam."""
+"""python -m unittest : analyse, objectif, boucle et page, sans réseau, ni Steam, ni Windows."""
+import http.client
 import json
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -9,88 +11,148 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
+import analyse as a
 import coach
 import compagnon as c
+import installation
 
 NOMS = {1: "Haze", 10: "Paradox"}
+BASE_AMIE, BASE_ENNEMIE = 0, 400  # mètres, sur un axe
+DUREE = 1300
 
 
-def joueur(place, equipe, metres, morts=(), **k):
-    """Joueur immobile, à `metres` de l'origine."""
+def joueur(place, equipe, metres, morts=(), degats=100, **k):
+    """Part de sa base, puis reste immobile à `metres` de l'origine."""
     return {"account_id": 100 + place, "player_slot": place, "team": equipe, "hero_id": 10 if place == 1 else 1,
             "kills": 1, "deaths": len(morts), "assists": 2, "death_details": list(morts), "metres": metres,
-            "stats": [{"time_stamp_s": 540, "net_worth": 1000 * place}], **k}
+            "stats": [{"time_stamp_s": t, "net_worth": place * t, "boss_damage": degats, "player_damage": 50}
+                      for t in (180, 600, 1200, DUREE)], **k}
 
 
-def mort(t, tueur=7, duree=20):
+def mort(t, tueur=7, duree=20, metres=300):
     return {"game_time_s": t, "death_duration_s": duree, "killer_player_slot": tueur,
-            "death_pos": {"x": 0, "y": 0, "z": 0}}
+            "death_pos": {"x": metres * a.UNITES_PAR_METRE, "y": 0, "z": 0}}
 
 
-def partie(joueurs, identifiant=5, debut=1000, trajets=True):
-    n = 1300
-    chemins = [{"player_slot": j["player_slot"], "x_min": 0, "x_max": 20000, "y_min": 0, "y_max": 20000,
-                "x_pos": [round(j["metres"] * c.UNITES_PAR_METRE)] * n, "y_pos": [0] * n} for j in joueurs]
-    return {"match_info": {"match_id": identifiant, "start_time": debut, "duration_s": 1250, "winning_team": 0,
-                           "players": joueurs, "match_paths": {"interval_s": 1.0, "x_resolution": 20000,
-                           "y_resolution": 20000, "paths": chemins} if trajets else None}}
+def trajet(j, retard=0):
+    """Relevé i = seconde i, plus `retard` ; à la mort, la vie tombe à 0 et la position aussi."""
+    depart = BASE_AMIE if j["team"] == 0 else BASE_ENNEMIE
+    x, vie = [], []
+    for i in range(DUREE + retard):
+        t = i - retard
+        mort_ici = any(m["game_time_s"] <= t < m["game_time_s"] + m["death_duration_s"] for m in j["death_details"])
+        metres = 0 if mort_ici else depart if t < 60 else j["metres"](t) if callable(j["metres"]) else j["metres"]
+        x.append(round(metres * a.UNITES_PAR_METRE))
+        vie.append(0 if mort_ici else 100)
+    return {"player_slot": j["player_slot"], "x_min": 0, "x_max": 20000, "y_min": 0, "y_max": 20000,
+            "x_pos": x, "y_pos": [0] * len(x), "health": vie}
 
 
-def bilan(date, isolee, enchainee=0):
-    return {"date": date, "positions": True,
-            "compte_erreurs": {"isolee": isolee, "inferiorite": 0, "enchainee": enchainee}}
+def partie(joueurs, identifiant=5, debut=1000, trajets=True, retards=None, **k):
+    # Un joueur de chaque équipe reste à sa base : elles sont ainsi toujours connues.
+    joueurs = [*joueurs, joueur(5, 0, BASE_AMIE), joueur(12, 1, BASE_ENNEMIE)]
+    return {"match_info": {
+        "match_id": identifiant, "start_time": debut, "duration_s": DUREE, "winning_team": 0, "game_mode": 1,
+        "match_mode": 1, "players": joueurs, "match_paths": {"interval_s": 1.0, "x_resolution": 20000,
+        "y_resolution": 20000, "paths": [trajet(j, (retards or {}).get(j["player_slot"], 0)) for j in joueurs]}
+        if trajets else None, **k}}
+
+
+def analyser(p):
+    return a.analyser(p, 101, NOMS)
 
 
 class Analyse(unittest.TestCase):
-    def erreurs(self, morts, *autres):
-        return [m["erreurs"] for m in c.analyser(partie([joueur(1, 0, 0, morts), *autres]), 101, NOMS)["morts"]]
+    def erreurs(self, morts, *autres, **k):
+        moi = joueur(1, 0, k.pop("metres", 300), morts)
+        return [m["erreurs"] for m in analyser(partie([moi, *autres], **k))["morts"]]
 
-    def test_isole_ou_accompagne(self):
-        ennemi = joueur(7, 1, 10)
-        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 200), ennemi), [["isolee"]])
-        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 20), ennemi), [[]])
-        self.assertEqual(self.erreurs([mort(300)], joueur(2, 0, 200), ennemi), [[]])  # phase de lane
+    def test_seul_ou_accompagne(self):
+        ennemi = joueur(7, 1, 310)
+        self.assertEqual(self.erreurs([mort(900)], ennemi), [["isolee"]])
+        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 280), ennemi), [[]])
+        self.assertEqual(self.erreurs([mort(300)], ennemi), [[]])  # phase de lane
+
+    def test_seul_chez_soi_n_est_pas_une_erreur(self):
+        self.assertEqual(self.erreurs([mort(900, metres=100)], joueur(7, 1, 110), metres=100), [[]])
 
     def test_allie_mort_ne_compte_pas(self):
-        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 20, [mort(890)]), joueur(7, 1, 10)), [["isolee"]])
+        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 280, [mort(890, metres=280)]), joueur(7, 1, 310)),
+                         [["isolee"]])
 
     def test_inferiorite_et_tueur_lointain(self):
-        loin = joueur(7, 1, 60)
-        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 20), loin, joueur(8, 1, 5), joueur(9, 1, 5)),
-                         [["inferiorite"]])
-        self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 20), joueur(6, 1, 60), joueur(8, 1, 5),
-                                      joueur(9, 1, 5)), [[]])
+        proches = [joueur(2, 0, 280), joueur(8, 1, 305), joueur(9, 1, 305)]
+        self.assertEqual(self.erreurs([mort(900)], *proches, joueur(7, 1, 360)), [["inferiorite"]])
+        self.assertEqual(self.erreurs([mort(900)], *proches, joueur(6, 1, 360)), [[]])
 
     def test_morts_enchainees(self):
-        pres = joueur(2, 0, 20)
-        self.assertEqual(self.erreurs([mort(600), mort(700), mort(900)], pres), [[], ["enchainee"], []])
+        self.assertEqual(self.erreurs([mort(600), mort(700), mort(900)], joueur(2, 0, 280)), [[], ["enchainee"], []])
 
-    def test_sans_trajets(self):
-        b = c.analyser(partie([joueur(1, 0, 0, [mort(900)]), joueur(7, 1, 5)], trajets=False), 101, NOMS)
-        self.assertEqual((b["positions"], b["morts"][0]["erreurs"], b["morts"][0]["allies"]), (False, [], None))
+    def test_trajet_en_retard_recale(self):
+        """Audit : le trajet d'un allié a 40 s de retard ; ses morts permettent de le recaler."""
+        def approche(t):
+            return 280 if t >= 880 else 100
+        allie = joueur(2, 0, approche, [mort(700, metres=100)])
+        self.assertEqual(self.erreurs([mort(900)], allie, joueur(7, 1, 310)), [[]])
+        self.assertEqual(self.erreurs([mort(900)], allie, joueur(7, 1, 310), retards={2: 40}), [[]])
 
-    def test_bilan(self):
-        b = c.analyser(partie([joueur(1, 0, 0, [mort(900, tueur=None)]), joueur(3, 0, 0), joueur(7, 1, 5)]), 101, NOMS)
-        self.assertEqual((b["heros"], b["victoire"], b["kda"], b["duree"]), ("Paradox", True, [1, 1, 2], "20:50"))
-        self.assertEqual(b["souls"][0], {"minute": 9, "moi": 1000, "moyenne": 5000})
-        self.assertEqual(b["morts"][0]["tueur"], "sbires ou structure")
+    def test_modes_speciaux_non_comptes(self):
+        moi = joueur(1, 0, 300)
+        self.assertTrue(analyser(partie([moi]))["comptee"])
+        for k in ({"game_mode": 4}, {"match_mode": 3}, {"not_scored": True}, {"trajets": False}):
+            self.assertFalse(analyser(partie([moi], **k))["comptee"], k)
+        self.assertFalse(analyser(partie([{**moi, "abandon_match_time_s": 500}]))["comptee"])
+
+    def test_mesures(self):
+        b = analyser(partie([joueur(1, 0, 300, degats=900), joueur(2, 0, 280, degats=300)]))
+        self.assertEqual(b["mesures"]["structures"], [900, 200])  # l'allié resté à la base fait 100
+        self.assertEqual((b["heros"], b["victoire"], b["kda"], b["duree"]), ("Paradox", True, [1, 0, 2], "21:40"))
         with self.assertRaises(coach.Erreur):
-            c.analyser(partie([joueur(1, 0, 0)]), 999, NOMS)
+            a.analyser(partie([joueur(1, 0, 0)]), 999, NOMS)
+
+    def test_tournant_de_la_defaite(self):
+        moi = joueur(1, 0, 300, [mort(1000)])
+        moi["stats"] = [{"time_stamp_s": t, "net_worth": n} for t, n in ((180, 1000), (600, 90000), (1200, 100))]
+        t = analyser(partie([moi], winning_team=1,
+                            objectives=[{"team": 0, "team_objective_id": 6, "destroyed_time_s": 1100},
+                                        {"team": 0, "team_objective_id": 5, "destroyed_time_s": 0},
+                                        {"team": 1, "team_objective_id": 7, "destroyed_time_s": 1100}]))["tournant"]
+        self.assertEqual((t["debut"], t["fin"], t["mes_morts"], t["perdus"]), ("10:00", "20:00", ["16:40"], ["Walker"]))
+        self.assertIsNone(analyser(partie([moi]))["tournant"])  # victoire
+
+
+def bilan(date, isolee=0, enchainee=0, structures=(100, 100), **k):
+    return {"id": date, "date": date, "comptee": True, "heros": "Paradox", "victoire": True, "kda": [1, 1, 1],
+            "duree": "30:00", "tournant": None, "morts": [], "mesures": {
+                "isolee": [isolee, 1], "inferiorite": [0, 1], "enchainee": [enchainee, 1],
+                "structures": list(structures)}, **k}
 
 
 class Objectif(unittest.TestCase):
-    def test_choix_puis_stable_puis_recalcule(self):
-        bilans = [bilan(1, 4, 1), bilan(2, 3, 1)]
-        o = c.calculer_objectif(bilans, None)
-        self.assertEqual((o["erreur"], o["maximum"], o["moyenne"]), ("isolee", 3, 3.5))
-        bilans += [bilan(d, 1, 3) for d in range(3, 7)]
-        self.assertEqual(c.calculer_objectif(bilans, o), o)
-        self.assertEqual([p["reussi"] for p in c.progression(bilans, o)], [True] * 4)
-        bilans.append(bilan(7, 1, 3))
-        self.assertEqual(c.calculer_objectif(bilans, o)["erreur"], "enchainee")
+    def test_il_faut_trois_parties(self):
+        self.assertIsNone(a.nouvel_objectif([bilan(1, 4), bilan(2, 4)]))
 
-    def test_rien_a_corriger(self):
-        self.assertIsNone(c.calculer_objectif([bilan(1, 0)], None))
+    def test_peu_d_erreurs_pas_d_objectif_impossible(self):
+        """Audit : avec 0,2 mort isolée par partie, l'objectif devenait « ne jamais mourir seul »."""
+        self.assertIsNone(a.nouvel_objectif([bilan(1, 1), *[bilan(i) for i in range(2, 6)]]))
+
+    def test_point_faible_net_prioritaire(self):
+        parties = [bilan(i, 1 + i % 2, structures=(50 + i, 200)) for i in range(20)]
+        o = a.nouvel_objectif(parties)
+        self.assertEqual((o["axe"], o["cible"], o["habitude"]), ("structures", 1, 0))
+        self.assertEqual(a.profil(parties)["structures"]["avis"], "faible")
+
+    def test_cinq_parties_puis_resultat(self):
+        """Audit : la 5e case ne s'affichait jamais et le résultat était perdu."""
+        parties = [bilan(i, 3) for i in range(1, 5)]
+        o, dernier = a.mettre_a_jour(parties, None, None)
+        self.assertEqual((o["axe"], o["cible"], dernier), ("isolee", 10, None))
+        parties += [bilan(i, 1) for i in range(5, 9)]
+        self.assertEqual(a.mettre_a_jour(parties, o, None), (o, None))
+        self.assertEqual(len(a.suivre(parties, o)["cases"]), 4)
+        parties.append(bilan(9, 1))
+        _, dernier = a.mettre_a_jour(parties, o, None)
+        self.assertEqual((dernier["total"], dernier["reussi"]), (5, True))
 
 
 class Boucle(unittest.TestCase):
@@ -98,26 +160,61 @@ class Boucle(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dossier = Path(tmp.name)
-        base = coach.ouvrir_base(":memory:")
-        self.addCleanup(base.close)
-        self.comp = c.Compagnon({"ia": {"modeles": ["m"]}}, {}, 101, base, self.dossier)
-        self.appels = []
-        muet = mock.patch("builtins.print")
-        muet.start()
-        self.addCleanup(muet.stop)
+        self.memoire = c.Memoire(":memory:")
+        self.addCleanup(self.memoire.base.close)
+        config = {"ia": {"modeles": ["m"], "modeles_commentaire": ["m"]}, "heros": ["Paradox"]}
+        self.comp = c.Compagnon(config, {"gemini": "k"}, self.memoire, self.dossier)
+        self.comp.compte = 101
+        self.appels, self.panne = [], None
+        for cible in (mock.patch("builtins.print"), mock.patch.object(c, "api", self.api)):
+            cible.start()
+            self.addCleanup(cible.stop)
 
-    def faux(self, disponible=True):
-        def api(chemin, corps=None):
-            self.appels.append((chemin, corps))
-            if "heroes" in chemin:
-                return [{"id": i, "name": n} for i, n in NOMS.items()]
-            if "metadata" in chemin:
-                if not disponible:
-                    raise urllib.error.HTTPError("u", 404, "r", {}, None)
-                return partie([joueur(1, 0, 0, [mort(900)]), joueur(7, 1, 5)])
-            if "match-history" in chemin:
-                return [{"match_id": 5, "start_time": 1000}]
-        return mock.patch.object(c, "api", api)
+    def api(self, chemin, corps=None):
+        self.appels.append((chemin, corps))
+        if "heroes" in chemin:
+            return [{"id": i, "name": n} for i, n in NOMS.items()]
+        if "metadata" in chemin:
+            if self.panne:
+                raise self.panne
+            i = int(chemin.split("/")[2])
+            return partie([joueur(1, 0, 300, [mort(900)]), joueur(7, 1, 310)], i, i)
+        if "match-history" in chemin:
+            return [{"match_id": i, "start_time": i} for i in (4, 5, 6)] + [
+                {"match_id": 7, "start_time": 7, "game_mode": 4}, {"match_id": 8, "player_match_outcome": 3}, {}]
+
+    def telecharges(self):
+        return [x for x, _ in self.appels if "metadata" in x]
+
+    def test_historique_complet_une_seule_fois(self):
+        self.assertTrue(self.comp.tour(None, 0, True))
+        self.assertFalse(self.comp.tour(None, 0, True))
+        self.assertEqual(self.telecharges(), [f"/matches/{i}/metadata" for i in (6, 5, 4)])  # récentes d'abord
+        self.assertEqual((self.comp.etat["nombre"], self.comp.etat["objectif"]["axe"]), (3, "isolee"))
+        self.assertEqual(self.comp.etat["suivi"]["cases"], [])
+
+    def test_pannes_sans_arret(self):
+        """Audit : une réponse coupée ou étrange arrêtait tout le compagnon."""
+        for panne in (http.client.IncompleteRead(b""), sqlite3.OperationalError("x"), KeyError("players"),
+                      urllib.error.HTTPError("u", 404, "r", {}, None)):
+            self.panne = panne
+            self.comp.echecs.clear()
+            self.comp.tour(None, 0, True)
+            self.assertIn("en attente", self.comp.message)
+        with mock.patch.object(c, "api", return_value=None):
+            self.comp.echecs.clear()
+            self.comp.tour(None, 0, True)
+
+    def test_numeros_du_cache_relancent_la_recherche(self):
+        """Audit : après un échec, ouvrir la partie dans Deadlock ne servait à rien pendant des heures."""
+        self.panne = urllib.error.HTTPError("u", 404, "r", {}, None)
+        self.comp.essayer(5)
+        self.comp.essayer(5)
+        self.assertEqual(len(self.telecharges()), 1)
+        self.panne, sels = None, {"match_id": 5, "cluster_id": 1, "metadata_salt": 2}
+        self.comp.essayer(5, sels)
+        self.assertIn(("/matches/salts", [sels]), self.appels)
+        self.assertEqual(self.memoire.connues(101), {5})
 
     def test_cache_steam(self):
         f = self.dossier / "ab" / "x"
@@ -129,38 +226,25 @@ class Boucle(unittest.TestCase):
         self.assertEqual(c.parties_du_cache(self.dossier, time.time() - 60), {})
         self.assertEqual(c.parties_du_cache(None, 0), {})
 
-    def test_partie_analysee_une_fois(self):
-        with self.faux():
-            self.comp.tour(None, 0, True)
-            self.comp.tour(None, 0, True)
-        self.assertEqual(sum("metadata" in a for a, _ in self.appels), 1)
-        self.assertEqual(self.comp.etat["objectif"]["erreur"], "isolee")
-        self.assertEqual(len(self.comp.etat["parties"]), 1)
-
-    def test_premier_lancement(self):
-        """L'objectif part de toutes les parties déjà jouées, et le suivi commence à zéro."""
-        for i, morts in enumerate(([mort(900)], [mort(700), mort(900), mort(1100)]), 1):
-            b = c.analyser(partie([joueur(1, 0, 0, morts), joueur(7, 1, 5)], i, i), 101, NOMS)
-            self.comp.base.execute("INSERT INTO parties VALUES(?,?,?)", (i, i, json.dumps(b)))
-        self.comp.publier()
-        self.assertEqual(self.comp.etat["objectif"]["moyenne"], 2)
-        self.assertEqual(self.comp.etat["progression"], [])
-
-    def test_donnees_absentes(self):
-        sels = {"match_id": 5, "cluster_id": 1, "metadata_salt": 2}
-        with self.faux(disponible=False):
-            self.comp.essayer(5, sels)
-            self.comp.essayer(5, sels)  # trop tôt : pas de nouvel appel
-        self.assertEqual(sum("metadata" in a for a, _ in self.appels), 1)
-        self.assertIn(("/matches/salts", [sels]), self.appels)
-
-    def test_regle_liee_par_l_ia(self):
+    def test_commentaire_rattrape_apres_un_echec(self):
+        """Audit : une partie non commentée le restait pour toujours."""
         regle = {"titre": "Groupe-toi", "quoi_faire": "q", "erreur": "e", "sources": []}
-        (self.dossier / "paradox.json").write_text(json.dumps([regle]), encoding="utf-8")
-        self.comp.cles = {"gemini": "k"}
-        with self.faux(), mock.patch.object(coach.Gemini, "json", lambda *a: {"resume": "r", "regle": 1}):
-            self.comp.essayer(5)
-        self.assertEqual(self.comp.bilans()[0]["regle"], regle)
+        (self.dossier / "general.json").write_text(json.dumps([regle]), encoding="utf-8")
+        self.comp.tour(None, 0, True)
+        with mock.patch.object(coach.Gemini, "json", side_effect=coach.Indisponible("quota")):
+            with self.assertRaises(coach.Indisponible):
+                self.comp.commenter_parties(self.memoire)
+        with mock.patch.object(coach.Gemini, "json", return_value={"resume": "r", "regle": 1}) as g:
+            self.comp.commenter_parties(self.memoire)
+            self.comp.commenter_parties(self.memoire)
+        self.assertEqual(g.call_count, 3)
+        self.comp.publier()
+        self.assertEqual([(p["resume"], p["regle"]) for p in self.comp.etat["parties"]], [("r", regle)] * 3)
+
+    def test_sans_cle_la_page_le_dit(self):
+        self.comp.cles = {}
+        self.comp.lancer_ia()
+        self.assertIn("Clé Gemini absente", self.comp.ia)
 
     def test_page(self):
         self.comp.publier()
@@ -170,8 +254,54 @@ class Boucle(unittest.TestCase):
         racine = f"http://127.0.0.1:{serveur.server_port}"
         self.assertIn(b"Compagnon Deadlock", urllib.request.urlopen(racine).read())
         self.assertEqual(json.load(urllib.request.urlopen(racine + "/etat.json"))["parties"], [])
-        with self.assertRaises(urllib.error.HTTPError):
-            urllib.request.urlopen(racine + "/cles.toml")
+        for chemin, entetes in (("/cles.toml", {}), ("/etat.json", {"Host": "site-malveillant.com"})):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(urllib.request.Request(racine + chemin, headers=entetes))
+
+
+class Installation(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.racine = Path(tmp.name)
+        for cible in (mock.patch.object(coach, "DONNEES", self.racine / "neuf"), mock.patch("builtins.print")):
+            cible.start()
+            self.addCleanup(cible.stop)
+
+    def ancien(self, nom, fiches, cle=None, fichier="cles.toml"):
+        d = self.racine / nom
+        (d / "donnees" / "regles").mkdir(parents=True)
+        (d / "donnees" / "regles" / "paradox.md").write_text(nom, encoding="utf-8")
+        base = coach.ouvrir_base(d / "donnees" / "coach.db")
+        base.executemany("INSERT INTO fiches(video) VALUES(?)", [("v",)] * fiches)
+        base.commit()
+        base.close()
+        if cle is not None:
+            (d / fichier).write_bytes(f'gemini = " {cle} "  # clé\n'.encode("cp1252"))
+        return d
+
+    def test_recupere_cle_et_fiches(self):
+        dossiers = [self.ancien("a", 36, "CLE", "cles.toml.txt"), self.ancien("b", 0, ""), self.racine / "absent"]
+        coach.recuperer_ancienne_version(dossiers)
+        self.assertEqual(coach.lire_cles(coach.DONNEES), {"gemini": "CLE"})
+        base = sqlite3.connect(coach.DONNEES / "coach.db")
+        self.addCleanup(base.close)
+        self.assertEqual(base.execute("SELECT count(*) FROM fiches").fetchone()[0], 36)
+        self.assertEqual((coach.DONNEES / "regles" / "paradox.md").read_text(encoding="utf-8"), "a")
+
+    def test_n_ecrase_pas_une_installation(self):
+        coach.enregistrer_cles({"gemini": "ACTUELLE"})
+        coach.ouvrir_base(coach.DONNEES / "coach.db").close()
+        coach.recuperer_ancienne_version([self.ancien("a", 36, "VIEILLE")])
+        self.assertEqual(coach.lire_cles(coach.DONNEES), {"gemini": "ACTUELLE"})
+
+    def test_cle_demandee_jusqu_a_ce_qu_elle_marche(self):
+        reponses = [coach.CleRefusee("non"), {"ok": True}]
+        with mock.patch.object(coach.Gemini, "json", side_effect=reponses), \
+                mock.patch("builtins.input", side_effect=["MAUVAISE", ' "BONNE" ']), \
+                mock.patch.object(installation.webbrowser, "open"):
+            installation.demander_cle({"ia": {"modeles_commentaire": ["m"]}})
+        self.assertEqual(coach.lire_cles(coach.DONNEES), {"gemini": "BONNE"})
 
 
 if __name__ == "__main__":

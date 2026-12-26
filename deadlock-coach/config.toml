@@ -37,7 +37,7 @@ videos = [
 ]
 
 [limites]
-minutes_par_jour = 180      # Gemini gratuit : 8 h de YouTube par jour au maximum
+minutes_par_jour = 340      # Gemini gratuit : 8 h de YouTube par jour au maximum
 duree_min = 4               # en minutes : écarte les Shorts
 duree_max = 40              # en minutes : les vidéos plus longues sont ignorées
 vues_min = 300              # écarte les vidéos quasi inconnues
@@ -48,6 +48,8 @@ zooms_par_video = 3         # passages revus image par image
 [ia]
 # Essayés dans l'ordre : si l'un est indisponible ou épuisé, on passe au suivant.
 modeles = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+# Pour commenter tes parties : le modèle léger, dont le quota gratuit est plus large.
+modeles_commentaire = ["gemini-flash-lite-latest", "gemini-flash-latest"]
 
 [compagnon]
 # 0 = le compte connecté dans Steam sur ce PC. Sinon, ton SteamID64 (7656119...).

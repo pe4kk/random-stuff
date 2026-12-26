@@ -1,5 +1,10 @@
 @echo off
-rem Programme nourrir.bat tous les jours a 12:10. Si le PC est eteint, rattrapage au demarrage suivant.
-set "COACH=%~dp0nourrir.bat"
-powershell -NoProfile -Command "$a = New-ScheduledTaskAction -Execute $env:COACH; $t = New-ScheduledTaskTrigger -Daily -At 12:10; $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; Register-ScheduledTask -TaskName DeadlockCoach -Action $a -Trigger $t -Settings $s -Force"
-pause
+chcp 65001 >nul
+cd /d "%~dp0"
+where py >nul 2>nul
+if errorlevel 1 (
+  echo Python est introuvable. Installe-le depuis https://www.python.org/downloads/ puis relance ce fichier.
+  pause
+  exit /b 1
+)
+py -3 installation.py & pause & exit /b

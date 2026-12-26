@@ -172,9 +172,34 @@ class Tests(unittest.TestCase):
                          ["principe"])
 
     def test_imposee_sans_cle(self):
+        """Le titre arrive sans clé, même pour une vidéo déjà enregistrée sans titre."""
         self.config["videos"] = ["https://youtu.be/abcdefghijk"]
-        coach.decouvrir(self.base, self.config, {})
+        with mock.patch.object(coach, "http", side_effect=OSError):
+            coach.decouvrir(self.base, self.config, {})
         self.assertEqual(self.statuts(), {"abcdefghijk": "a_voir"})
+        with mock.patch.object(coach, "http", return_value=b'{"title": "T", "author_name": "C"}'):
+            coach.decouvrir(self.base, self.config, {})
+        self.assertEqual(self.base.execute("SELECT titre, chaine FROM videos").fetchone()[:], ("T", "C"))
+
+    def test_quota_du_jour_sans_insister(self):
+        corps = json.dumps({"error": {"message": "x", "details": [
+            {"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]},
+            {"retryDelay": "31.5s"}]}}).encode()
+        self.assertEqual(coach.lire_429(corps), (True, 31.5))
+        appels = []
+
+        def http(url, *a, **k):
+            appels.append(url)
+            raise urllib.error.HTTPError("u", 429, "r", {}, io.BytesIO(corps))
+        with mock.patch.object(coach, "http", http), self.assertRaises(coach.Indisponible):
+            self.gemini.json([], {})
+        self.assertEqual(len(appels), 2)  # une fois par modèle
+
+    def test_reponse_de_mauvaise_forme(self):
+        for r in ([], {"autre": 1}):
+            with mock.patch.object(coach, "http", return_value=gemini_dit(r)), \
+                    self.assertRaises(coach.VideoIllisible):
+                self.gemini.json([], {"required": ["ok"]})
 
 
 if __name__ == "__main__":

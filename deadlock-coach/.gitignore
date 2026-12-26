@@ -1,3 +1,4 @@
-cles.toml
+cles*
+!cles.exemple.toml
 donnees/
 __pycache__/

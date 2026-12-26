@@ -1,5 +1,10 @@
 @echo off
-rem Lance le compagnon : garde cette fenetre ouverte pendant que tu joues.
+chcp 65001 >nul
 cd /d "%~dp0"
-py -3 compagnon.py
-pause
+where py >nul 2>nul
+if errorlevel 1 (
+  echo Python est introuvable. Installe-le depuis https://www.python.org/downloads/ puis relance ce fichier.
+  pause
+  exit /b 1
+)
+py -3 compagnon.py & pause & exit /b
