@@ -2,7 +2,7 @@
  "consommation": [
   {
    "jour": "2026-12-26",
-   "secondes": 6620
+   "secondes": 6936
   }
  ],
  "videos": [
@@ -499,13 +499,19 @@
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 300,
+   "vu_jusqua": 600,
    "resumes": [
     {
      "debut": 0,
      "fin": 300,
      "modele": "gemini-3.6-flash",
      "resume": "Dans cet extrait de guide Deadlock, le vidéaste présente sa méthode pour aborder la phase de lane après la refonte de la carte. Il propose de percevoir la lane comme une barre de points de vie cumulée (PV du joueur + PV du coéquipier contre PV des deux adversaires) associée à un compteur de souls. La lane ne se gagne pas en cherchant des teamfights inexistants si tôt, mais en exploitant les avantages créés et les pics de puissance spécifiques de chaque héros (par exemple l'ultime de Vindicta). De 0:00 à 2:00, le seul objectif doit être de harceler à distance (poke), tuer les sbires, confirmer/dénier les orbes et préserver ses PV en évitant les dégâts des creeps. Enfin, l'auteur insiste sur l'importance de l'aim à cause de l'espacement accru des combats et sur l'occupation des positions de pouvoir (bâtiments, gazebos, surplombs) pour dominer l'adversaire en toute sécurité."
+    },
+    {
+     "debut": 300,
+     "fin": 600,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait détaille la progression stratégique entre la 2e et la 5e minute de jeu. L'auteur insiste sur le contrôle de positions clés comme le pont en mid lane pour poker l'adversaire sans risque. À 2 minutes, l'apparition des camps de Tier 1 impose un choix entre le farm rapide ou l'utilisation du camp comme appât. La gestion des points de vie est corrélée à l'économie : perdre un trade de PV revient à perdre des âmes potentielles. À 3 minutes, l'apparition des caisses devient la priorité pour creuser l'écart de farm. L'itemisation doit s'adapter dès le second objet, en privilégiant la régénération ou les PV si la lane est difficile. Une stratégie de duo est proposée : un joueur quitte la lane pendant 90 secondes pour vider les caisses de la carte. Enfin, l'apparition du Bridge Buff à 5 minutes conclut cette phase de mise en place économique."
     }
    ]
   },

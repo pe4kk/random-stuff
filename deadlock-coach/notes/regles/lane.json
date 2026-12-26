@@ -1,5 +1,87 @@
 [
  {
+  "titre": "De 0 à 2 minutes, reste simple",
+  "quoi_faire": "Tire de loin sur l'ennemi, tue les sbires, confirme tes orbes et bloque les siennes. Rien d'autre.",
+  "erreur": "Chercher un kill à tout prix dans les deux premières minutes.",
+  "pour": [
+   "sbires9",
+   "morts9",
+   "souls9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 215
+   }
+  ]
+ },
+ {
+  "titre": "Joue la vie de ton duo, pas seulement la tienne",
+  "quoi_faire": "Compte ta vie et celle de ton allié contre celle des deux adversaires. Attaque quand vous avez l'avantage, recule quand vous ne l'avez plus.",
+  "erreur": "Regarder seulement ta barre de vie. Perdre un échange, c'est aussi perdre des souls ensuite.",
+  "pour": [
+   "morts9",
+   "souls9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 30
+   }
+  ]
+ },
+ {
+  "titre": "Prends la position forte de ta lane",
+  "quoi_faire": "Occupe vite un point haut ou couvert : le gazebo sur les lanes de côté, le pont ou les deux bâtiments au milieu.",
+  "erreur": "Se battre au milieu de la rue, à découvert.",
+  "pour": [
+   "morts9",
+   "sbires9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 275
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 300
+   }
+  ],
+  "details": "De là, tu vois tout, tu tires sans trop prendre de dégâts et tu tues les sbires tranquillement."
+ },
+ {
+  "titre": "À 3 minutes, pars casser les caisses à tour de rôle",
+  "quoi_faire": "L'un de vous quitte la lane environ 1 min 30 pour vider les caisses. L'autre tient la vague en jouant prudemment.",
+  "erreur": "Rester à deux sur la lane et laisser toutes les caisses.",
+  "pour": [
+   "souls9",
+   "souls20"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 445
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 520
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 545
+   }
+  ],
+  "details": "Pars de l'arrière de ta base et reviens vers l'avant. Shotty conseille ça surtout aux débutants et aux rangs bas."
+ },
+ {
   "titre": "Nettoie la vague avant d'aller chercher les orbes",
   "quoi_faire": "Les orbes de souls restent 18 secondes. Tue d'abord les sbires, prends l'espace, puis récupère-les.",
   "erreur": "Te précipiter sur une orbe et prendre des dégâts gratuits.",
@@ -118,6 +200,11 @@
     "titre": "You Can't Just Farm (Midknight)",
     "video": "19gKDmxn0Gc",
     "seconde": 45
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 235
    }
   ]
  },
@@ -158,5 +245,99 @@
    }
   ],
   "details": "Cultist Sacrifice aide aussi à rattraper un retard, plus tard dans la partie."
+ },
+ {
+  "titre": "Attends ton moment fort",
+  "quoi_faire": "Repère quand ton héros devient dangereux (une compétence, un objet) et garde les vrais échanges pour ce moment.",
+  "erreur": "Forcer des duels avant d'avoir ce qu'il te faut.",
+  "pour": [
+   "morts9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 100
+   }
+  ],
+  "details": "Exemple de la vidéo : Vindicta farme jusqu'à son ultime, puis domine sa lane."
+ },
+ {
+  "titre": "Tu perds tes échanges : deuxième objet défensif",
+  "quoi_faire": "Prends Extra Health, Extra Regen ou Healing Rite dès ton deuxième achat.",
+  "erreur": "Continuer à acheter des dégâts alors que tu passes ton temps à reculer.",
+  "pour": [
+   "morts9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 415
+   }
+  ],
+  "details": "Pour le premier achat : Monster Rounds, High-Velocity Rounds ou Mystic Burst."
+ },
+ {
+  "titre": "Soigne-toi en cassant des caisses",
+  "quoi_faire": "Si tu as Healing Rite ou de la régénération, fais le tour des caisses pendant que ta vie remonte.",
+  "erreur": "Rentrer à la base alors que tu pouvais te soigner en farmant.",
+  "pour": [
+   "souls9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 450
+   }
+  ]
+ },
+ {
+  "titre": "Retiens les horaires du début",
+  "quoi_faire": "2:00, petits camps de jungle. 3:00, caisses. 5:00, bonus du pont.",
+  "erreur": "Les découvrir par hasard, après l'ennemi.",
+  "pour": [
+   "souls9",
+   "souls20"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 323
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 445
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 580
+   }
+  ],
+  "details": "Ces horaires peuvent changer avec un patch. La vidéo date d'octobre 2026."
+ },
+ {
+  "titre": "Sers-toi du petit camp comme d'un piège",
+  "quoi_faire": "Si ton héros le vide lentement, laisse l'ennemi s'en approcher et tire-lui dessus pendant qu'il est occupé.",
+  "erreur": "Disputer un camp à Abrams ou Shiv de près : tu peux perdre la moitié de ta vie pour une centaine de souls.",
+  "pour": [
+   "morts9"
+  ],
+  "sources": [
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 370
+   },
+   {
+    "titre": "The Only Lane Guide (Shotty)",
+    "video": "SNmByf4pHHs",
+    "seconde": 375
+   }
+  ]
  }
 ]
