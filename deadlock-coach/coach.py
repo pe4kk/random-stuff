@@ -8,6 +8,7 @@
 
 Python 3.11 ou plus, aucune bibliothèque à installer.
 """
+import copy
 import json
 import os
 import re
@@ -53,6 +54,10 @@ class VideoIllisible(Erreur):
 
 # ---------------------------------------------------------------- réseau
 
+class HorsVideo(VideoIllisible):
+    """Le passage demandé est après la fin de la vidéo (ou la vidéo est vide)."""
+
+
 def http(url, cle=None, corps=None, delai=60):
     entetes = {"Content-Type": "application/json"}
     if cle:
@@ -85,6 +90,8 @@ def lire_429(brut):
 class Gemini:
     def __init__(self, cle, modeles, attente=20, delai=900):
         self.cle, self.modeles, self.attente, self.delai = cle, list(modeles), attente, delai
+        self.modeles_legers = []
+        self.utilise = None  # dernier modèle qui a répondu
 
     def disponibles(self):
         noms, page = [], ""
@@ -119,6 +126,7 @@ class Gemini:
                 try:
                     brut = http(f"{GEMINI}/models/{modele}:generateContent",
                                 self.cle, corps, delai=self.delai)
+                    self.utilise = modele
                     return self._lire(json.loads(brut), schema)
                 except urllib.error.HTTPError as e:
                     corps_erreur = e.read()
@@ -138,9 +146,12 @@ class Gemini:
                     if e.code == 404:
                         self.modeles.remove(modele)
                         break
-                    raise VideoIllisible(dernier)
+                    raise (HorsVideo if "data is empty" in texte else VideoIllisible)(dernier)
                 except (OSError, HTTPException) as e:
                     dernier = f"{modele} : connexion impossible ({e})"
+                    if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+                        self.modeles.remove(modele)  # bloqué : le suivant répondra plus vite
+                        break
                     if essai < 2:
                         time.sleep(self.attente)
         raise Indisponible(f"Aucun modèle n'a répondu. Dernière réponse : {dernier}")
@@ -374,7 +385,7 @@ THEMES = ["mecanique", "combat", "mouvement", "positionnement", "lane", "macro",
 
 
 def schema_fiches(heros):
-    return objet(est_deadlock={"type": "boolean"}, fin_de_video={"type": "boolean"}, resume=TEXTE,
+    return objet(est_deadlock={"type": "boolean"}, resume=TEXTE,
                  fiches={"type": "array", "items": objet(
                      minute=TEXTE, heros={"type": "string", "enum": heros + ["general"]},
                      type={"type": "string", "enum": TYPES}, theme={"type": "string", "enum": THEMES},
@@ -390,7 +401,8 @@ Prends des notes complètes, comme si celui qui les lira ne verra jamais la vid�
 
 Quoi noter :
 - Avance dans l'ordre, du début à la fin de l'extrait, sans sauter de passage.
-- Une fiche par idée. Garde aussi les petits détails : une touche, un timing, un angle, un endroit
+- Une fiche par idée : souvent 10 à 20 pour 5 minutes de conseils, bien moins si rien n'est expliqué.
+  Garde aussi les petits détails : une touche, un timing, un angle, un endroit
   de la carte, un chiffre, un ordre d'achat, un son à écouter, une habitude, une exception.
 - Note ce qui est expliqué, et aussi ce que le joueur fait bien ou mal à l'écran sans le dire.
 - heros : le héros que le conseil aide, ou "general" s'il vaut pour tous ou vient d'un autre héros.
@@ -398,7 +410,8 @@ Quoi noter :
 Champs :
 - situation : quand l'appliquer, précisément. conseil : quoi faire, en 1 à 3 phrases.
 - details : tout ce qui permet de l'exécuter (ordre exact, délais, distances, objets, souls, minutes
-  de jeu, lieux, conditions, exceptions). Chaîne vide s'il n'y en a pas.
+  de jeu, lieux, conditions, exceptions) et l'exemple montré à l'écran : qui, où, ce qui se passe.
+  Remplis-le presque toujours ; chaîne vide seulement si la vidéo ne donne rien de plus.
 - pourquoi : la raison donnée. erreur : ce que font les joueurs à la place. Chaîne vide si absent.
 - passage : courte citation, ou ce qu'on voit à ce moment.
 - minute : l'instant exact, au format MM:SS ou H:MM:SS.
@@ -406,7 +419,6 @@ Champs :
 - importance : 3 = change des parties, 2 = utile souvent, 1 = petit détail.
 - a_revoir : true si comprendre demande de voir l'action de près (combo, placement).
 - resume : 5 à 10 phrases sur l'extrait : le fil, les arguments, les exemples de jeu et leur résultat.
-- fin_de_video : true si la vidéo se termine dans cet extrait.
 
 Règles :
 - Tout vient de la vidéo, pas de tes connaissances. N'invente rien pour remplir ; si un mot ou un
@@ -470,12 +482,15 @@ def zoomer(gemini, video, fiche):
 
 def verifier_a_l_image(base, gemini, video, fiches, maximum):
     """Revoit de près les passages les plus importants, et retire ce que l'image contredit."""
+    # Le modèle léger suffit, et garde les rares demandes des autres pour prendre les notes.
+    leger = copy.copy(gemini)
+    leger.modeles = list(gemini.modeles_legers or gemini.modeles)
     for f in fiches:
         f["vu"] = None
     a_voir = sorted((f for f in fiches if f.get("a_revoir")), key=lambda f: -f["importance"])
     for f in a_voir[:maximum]:
         try:
-            r = zoomer(gemini, video, f)
+            r = zoomer(leger, video, f)
         except Erreur as e:
             print(f"    Zoom impossible à {horodatage(f['seconde'])} : {e}")
             continue
@@ -506,17 +521,18 @@ def regarder(base, gemini, v, config, jusqua=None, apres=None):
                              {"text": f"Extrait : de {horodatage(debut)} à {horodatage(fin)} dans la vidéo. "
                                       f"Donne les minutes dans la vidéo entière.\n\n{consigne_video(heros)}"}],
                             schema_fiches(heros))
-        except VideoIllisible:
-            if debut and not v["duree"]:
-                break  # durée inconnue : on a dépassé la fin de la vidéo
+        except HorsVideo:
+            if debut:
+                break
             raise
+        modele = gemini.utilise
         ajouter_consommation(base, fin - debut)
         fiches = verifier_a_l_image(base, gemini, v["id"], fiches_valides(r, heros, debut, fin),
                                     limites["zooms_par_morceau"])
         if r.get("est_deadlock"):
-            resumes.append({"debut": debut, "fin": fin, "resume": str(r.get("resume", ""))})
+            resumes.append({"debut": debut, "fin": fin, "modele": modele, "resume": str(r.get("resume", ""))})
         hors_sujet = not debut and not r.get("est_deadlock")
-        debut = duree if hors_sujet or (r.get("fin_de_video") and not v["duree"]) else fin
+        debut = duree if hors_sujet else fin
         with base:  # tout ou rien : jamais de morceau à moitié enregistré
             base.executemany(
                 "INSERT INTO fiches(video,heros,type,theme,importance,situation,conseil,details,pourquoi,"
@@ -634,6 +650,7 @@ def toutes_les_regles(base, gemini, config, dossier):
 def nourrir(base, gemini, config, cles, dossier, regles=True, jusqua=None, apres=None):
     """Regarde ce que le quota du jour permet. jusqua : instant après lequel rien de neuf ne commence.
     apres : appelée après chaque morceau enregistré."""
+    gemini.modeles_legers = config["ia"]["modeles_commentaire"]
     gemini.disponibles()  # clé refusée : on s'arrête avant d'accuser les vidéos
     print("Recherche de vidéos...")
     print(f"  {decouvrir(base, config, cles)} nouvelle(s) vidéo(s)")

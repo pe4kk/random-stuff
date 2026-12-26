@@ -132,7 +132,7 @@ def passage(notes, config, minutes):
 
 def regarder(base, notes, config, jusqua):
     # Un appel bloqué ne doit pas user toute la durée permise.
-    gemini = Gemini("ajoutee-par-le-proxy", config["ia"]["modeles"], delai=300)
+    gemini = Gemini("ajoutee-par-le-proxy", config["ia"]["modeles"], attente=5, delai=150)
     avant, vues = compter(base), 0
     try:
         vues = coach.nourrir(base, gemini, config, {}, notes / "regles", regles=False, jusqua=jusqua,

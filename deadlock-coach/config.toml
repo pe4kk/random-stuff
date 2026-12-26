@@ -39,16 +39,17 @@ videos = [
 [limites]
 minutes_par_jour = 340      # Gemini gratuit : 8 h de YouTube par jour au maximum
 duree_min = 4               # en minutes : écarte les Shorts
-duree_max = 40              # en minutes : les vidéos plus longues sont ignorées
+duree_max = 60              # en minutes : les vidéos plus longues sont ignorées
 vues_min = 300              # écarte les vidéos quasi inconnues
 age_max_jours = 365         # une vidéo plus vieille est ignorée
 age_max_build_jours = 60    # un conseil de build expire vite, un principe non
-minutes_par_morceau = 10    # une vidéo est regardée par morceaux : plus c'est court, plus c'est détaillé
+minutes_par_morceau = 5     # une vidéo est regardée par morceaux : plus c'est court, plus c'est détaillé
 zooms_par_morceau = 1       # passages revus image par image
 
 [ia]
 # Essayés dans l'ordre : si l'un est indisponible ou épuisé, on passe au suivant.
-modeles = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+# Quota gratuit : environ 20 demandes par jour pour chaque modèle, bien plus pour le « lite ».
+modeles = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-flash-lite-latest"]
 # Pour commenter tes parties : le modèle léger, dont le quota gratuit est plus large.
 modeles_commentaire = ["gemini-flash-lite-latest", "gemini-flash-latest"]
 

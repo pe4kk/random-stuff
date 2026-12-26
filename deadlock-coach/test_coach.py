@@ -60,7 +60,7 @@ class Google:
                 {"titre": "Vraie", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [1, 999]},
                 {"titre": "Inventée", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [999]}],
                 "contradictions": []})
-        return gemini_dit({"est_deadlock": True, "fin_de_video": False, "resume": "r", "fiches": self.fiches})
+        return gemini_dit({"est_deadlock": True, "resume": "r", "fiches": self.fiches})
 
 
 class Tests(unittest.TestCase):
@@ -132,7 +132,7 @@ class Tests(unittest.TestCase):
         self.assertEqual([f["seconde"] for f in coach.fiches_valides(r, ["Paradox"], 600, 1200)], [725, 725])
 
     def test_longue_video_par_morceaux_et_reprise(self):
-        self.config["limites"]["minutes_par_jour"] = 21
+        self.config["limites"].update(minutes_par_jour=21, minutes_par_morceau=10)
         g = Google([details("aaaaaaaaaaa", duree="PT31M")], [fiche(minute="1:00")])
         sauvegardes = []
         coach_http = mock.patch.object(coach, "http", g)
@@ -149,6 +149,28 @@ class Tests(unittest.TestCase):
         self.assertEqual([l[0] for l in self.base.execute("SELECT seconde FROM fiches")], [60, 660, 1260])
         self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "vue"})
         self.assertFalse(list(self.dossier.glob("*")))  # aucune règle demandée
+
+    def test_fin_d_une_video_de_duree_inconnue(self):
+        """Sans clé YouTube, seule l'erreur de Google indique que la vidéo est finie."""
+        self.base.execute("INSERT INTO videos(id, titre, publiee) VALUES('aaaaaaaaaaa', 't', ?)", (HIER,))
+        reponses = [{"est_deadlock": True, "resume": "r", "fiches": [fiche()]}, coach.HorsVideo("fini")]
+        with mock.patch.object(self.gemini, "json", side_effect=reponses), mock.patch("builtins.print"), \
+                mock.patch.object(self.gemini, "disponibles"), mock.patch.object(coach, "decouvrir"):
+            coach.nourrir(self.base, self.gemini, self.config, {}, self.dossier, regles=False)
+        self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "vue"})
+
+    def test_modele_bloque(self):
+        """Un modèle qui ne répond pas est quitté tout de suite, sans être réessayé."""
+        appels = []
+
+        def http(url, *a, **k):
+            appels.append(url)
+            if "m1" in url:
+                raise TimeoutError
+            return gemini_dit({"ok": 1})
+        with mock.patch.object(coach, "http", http):
+            self.gemini.json([], {})
+        self.assertEqual((len(appels), self.gemini.modeles, self.gemini.utilise), (2, ["m2"], "m2"))
 
     def test_temps_limite(self):
         g = Google([details("aaaaaaaaaaa")], [fiche()])
