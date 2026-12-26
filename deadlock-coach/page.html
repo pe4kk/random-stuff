@@ -139,7 +139,7 @@ function recit(t) {
 
 function liens(regle) {
   return regle.sources.map(s => {
-    const a = el("a", "", s.titre);
+    const a = el("a", "", `${s.titre}, ${Math.floor(s.seconde / 60)}:${String(s.seconde % 60).padStart(2, "0")}`);
     a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
     a.target = "_blank"; a.rel = "noopener";
     return el("p", "", "Voir : ", a);
@@ -153,7 +153,7 @@ function revue(p) {
     const [moi, ref] = p.mesures[k];
     const ligne = el("p", "", el("b", "mal", `${MESURES[k]} : ${valeur(k, moi)}`),
       ` (${EN_LANE.includes(k) ? "tes adversaires de lane" : "tes coéquipiers"} : ${valeur(k, ref)}). `);
-    const o = etat.onglets.find(o => o.regles.some(r => r.pour?.includes(k)));
+    const o = etat.onglets.find(o => (!o.heros || o.titre === p.heros) && o.regles.some(r => r.pour?.includes(k)));
     if (o) {
       const lien = el("button", "lien", `Voir « ${o.titre} »`);
       lien.onclick = () => ouvrir(o.nom);
@@ -177,7 +177,7 @@ function conseils(d, o) {
   const poids = r => (r.pour ?? []).reduce((n, k) => n + manques.filter(m => m === k).length + (d.profil[k]?.avis === "faible" ? 5 : 0), 0);
   bloc.push(el("h2", "", o.titre), ...[...o.regles].sort((a, b) => poids(b) - poids(a)).map(r => {
     const c = el("article", "conseil", el("h3", "", r.titre));
-    const a_corriger = (r.pour ?? []).filter(k => manques.includes(k) || d.profil[k]?.avis === "faible");
+    const a_corriger = (r.pour ?? []).filter(k => manques.filter(m => m === k).length > 1 || d.profil[k]?.avis === "faible");
     if (a_corriger.length) c.append(el("p", "etiquette", `À travailler pour toi : ${a_corriger.map(k => MESURES[k].toLowerCase()).join(", ")}`));
     c.append(el("p", "", r.quoi_faire));
     if (r.details) c.append(el("p", "note", r.details));

@@ -21,6 +21,8 @@ Tout est dans `C:\Users\<toi>\DeadlockCoach` : `programme` est remplacé à chaq
   10 minutes, ouvre-la dans ton historique dans Deadlock.
 - **Profil** : te compare à tes coéquipiers des mêmes parties, ce qui neutralise les victoires et
   les défaites. « Point faible » ou « point fort » veut dire que l'écart est net et régulier.
+- **Revue** : pour chaque partie, dit ce qui a vraiment manqué et renvoie au conseil qui y répond.
+- **Onglets** : bien laner, macro, combats et tes héros, avec d'abord ce que tu dois travailler.
 - **Défaites** : montre le moment où l'avance de souls a le plus chuté, et ce qui s'est passé.
 - **Objectif** : un seul, sur 5 parties, calculé d'après tes habitudes.
 - **Vidéos** : Gemini les regarde dans le cloud, sans ton PC, et prend des notes détaillées. Claude
@@ -32,8 +34,9 @@ Une tâche planifiée réveille Claude une fois par jour. Il lance `python3 nuag
 notes, puis met à jour les règles :
 
 - `notes/videos/<id>.json` : tout ce que Gemini a noté dans une vidéo ;
-- `notes/regles/<héros>.md` : les règles, à lire sur téléphone ;
-- `notes/regles/<héros>.json` : les mêmes, pour la page du coach.
+- `notes/regles/` : les conseils par onglet (`lane`, `macro`, `combat`, puis un par héros). Les `.json`
+  sont rédigés à la main et lus par la page du coach ; `python3 regles.py` en fait des `.md`, à lire
+  sur téléphone. Le champ `pour` relie un conseil aux erreurs mesurées dans les parties.
 
 La clé Gemini est enregistrée dans les secrets réseau de l'environnement cloud, jamais dans ce dépôt.
 Tant que ces règles n'existent pas, c'est le PC qui regarde les vidéos.

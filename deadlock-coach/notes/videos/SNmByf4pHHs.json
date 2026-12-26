@@ -1,0 +1,123 @@
+{
+ "video": {
+  "id": "SNmByf4pHHs",
+  "titre": "The Only Lane Guide You'll Ever Need | Deadlock Laning Guide",
+  "chaine": "Shotty",
+  "publiee": "2026-10-07",
+  "duree": null,
+  "vues": 102883,
+  "statut": "a_voir",
+  "essais": 0,
+  "erreur": null,
+  "imposee": 1,
+  "vu_jusqua": 300,
+  "resumes": [
+   {
+    "debut": 0,
+    "fin": 300,
+    "modele": "gemini-3.6-flash",
+    "resume": "Dans cet extrait de guide Deadlock, le vidéaste présente sa méthode pour aborder la phase de lane après la refonte de la carte. Il propose de percevoir la lane comme une barre de points de vie cumulée (PV du joueur + PV du coéquipier contre PV des deux adversaires) associée à un compteur de souls. La lane ne se gagne pas en cherchant des teamfights inexistants si tôt, mais en exploitant les avantages créés et les pics de puissance spécifiques de chaque héros (par exemple l'ultime de Vindicta). De 0:00 à 2:00, le seul objectif doit être de harceler à distance (poke), tuer les sbires, confirmer/dénier les orbes et préserver ses PV en évitant les dégâts des creeps. Enfin, l'auteur insiste sur l'importance de l'aim à cause de l'espacement accru des combats et sur l'occupation des positions de pouvoir (bâtiments, gazebos, surplombs) pour dominer l'adversaire en toute sécurité."
+   }
+  ]
+ },
+ "fiches": [
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Tout au long de la phase de laning",
+   "conseil": "Conceptualise la phase de lane comme le cumul des barres de vie de ton duo contre celles du duo adverse, combiné au compteur de souls.",
+   "erreur": "Ne regarder que ses propres PV sans prendre en compte l'état de santé global du duo et le différentiel de souls.",
+   "passage": "thinking about lane phase as a gigantic health bar where you add your health and your teammate's health together",
+   "seconde": 30,
+   "vu": null,
+   "theme": "lane",
+   "importance": 3,
+   "details": "Plutôt que de regarder ta santé de manière isolée, additionne tes PV et ceux de ton coéquipier d'un côté, et les PV des deux adversaires de l'autre. Le vainqueur de la lane est celui qui maintient l'avantage net en ressources (PV globaux et souls).",
+   "pourquoi": "En début de partie, il y a très peu d'objets et pas de combats à 6v6 ; l'avantage découle uniquement des écarts relatifs de santé et de souls."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Avant de chercher des duels agressifs en lane",
+   "conseil": "Identifie le pic de puissance (power spike) de ton héros et ne cherche pas d'échanges majeurs avant de l'atteindre.",
+   "erreur": "Forcer des agressions prématurées avant d'avoir atteint les compétences ou objets clés de son héros.",
+   "passage": "For Vindicta, I don't like to fight until I get max ultimate... unlock my ultimate and put two points into it",
+   "seconde": 100,
+   "vu": null,
+   "theme": "combat",
+   "importance": 3,
+   "details": "Exemple donné avec Vindicta : il convient de jouer passif et de farmer jusqu'à débloquer son ultime et y investir 2 points. À ce stade, un seul tir de sniper inflige environ 400 dégâts, ce qui permet de remporter immédiatement la lane.",
+   "pourquoi": "Chaque personnage possède un moment précis (niveau de compétence, objet clé) où sa capacité d'agression devient disproportionnée par rapport à l'adversaire."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Lors des duels et affrontements à distance en lane",
+   "conseil": "Travailler sa précision de tir (aim) car la nouvelle disposition de la carte augmente la distance des affrontements.",
+   "erreur": "Négliger la précision des tirs d'armes à feu en pensant que les compétences suffisent à compenser.",
+   "passage": "all of the fights on the map now are a lot more spaced out meaning that aim is a lot more important",
+   "seconde": 170,
+   "vu": null,
+   "theme": "mecanique",
+   "importance": 2,
+   "details": "Les zones d'affrontement étant plus larges et espacées sur la nouvelle carte, l'efficacité des tirs primaires (gunfights) prend une place prépondérante par rapport aux affrontements rapprochés au corps à corps.",
+   "pourquoi": "L'espacement des espaces de combat empêche de se reposer uniquement sur des compétences à courte portée."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Entre 00:00 et 02:00 minutes de jeu",
+   "conseil": "Pendant les 2 premières minutes, limite-toi à une boucle stricte : poke à distance, tuer les creeps, confirmer/dénier les orbes.",
+   "erreur": "Vouloir faire des all-in agressifs dès les deux premières minutes sans avantage préalable.",
+   "passage": "0 minutes to 2 minutes... all your goal is poke damage, kill minions, confirm, deny, and repeat",
+   "seconde": 215,
+   "vu": null,
+   "theme": "lane",
+   "importance": 3,
+   "details": "Durant la fenêtre 0-2 min, la priorité absolue est de maintenir la boucle d'actions simples : asséner du poke, débloquer les last hits sur la vague, valider ou dénier les orbes de souls, sans tenter d'engager à mort.",
+   "pourquoi": "C'est la phase où les statistiques et les PV des héros sont au plus bas ; la moindre erreur coûte cher en ressources."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "En phase d'alignement de vague pendant les premières minutes",
+   "conseil": "Ne t'avance pas trop loin dans la lane afin d'éviter de subir l'aggró des minions ennemis.",
+   "erreur": "S'avancer trop profondément vers la vague ennemie et encaisser l'aggró des creeps.",
+   "passage": "if you play too far up and you start getting shot by minions, you're going to take way too much damage",
+   "seconde": 235,
+   "vu": null,
+   "theme": "positionnement",
+   "importance": 3,
+   "details": "En début de partie, les tirs des creeps infligent d'importants dégâts relatifs à la santé des héros. Si tu t'avances trop pour harceler l'ennemi, les minions vont te détruire ta barre de PV et annuler ton avantage.",
+   "pourquoi": "Les dégâts des creeps compensent voire dépassent souvent les dégâts que tu infliges à l'ennemi si tu attaques au milieu de leur vague."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "En jouant un héros armé de tir à distance face à des héros avec moins de portée",
+   "conseil": "Exploite la portée d'attaque pour entamer gratuitement la santé adverse sans encaisser de riposte.",
+   "erreur": "S'approcher inutilement au corps à corps avec un héros disposant d'une excellente portée de tir.",
+   "passage": "usually this is easier for gun characters because gun characters you don't have to get too close to do damage",
+   "seconde": 255,
+   "vu": null,
+   "theme": "combat",
+   "importance": 2,
+   "details": "Les héros axés sur le tir (gun characters) peuvent rester à distance de sécurité pour grignoter la moitié des PV ennemis dans les premières minutes, tirant parti du mauvais positionnement adverse.",
+   "pourquoi": "Attaquer à longue distance permet de préserver sa propre barre de santé tout en forçant l'adversaire à consommer ses consommables ou à reculer."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Lors de la tenue de lane près des structures et des reliefs",
+   "conseil": "Repère et occupe la position de pouvoir (power position) de ta lane (gazebo, étages des bâtiments, hauteurs).",
+   "erreur": "Rester immobile au milieu de la rue principale sans exploiter les hauteurs et éléments de décor protecteurs.",
+   "passage": "in each lane next to the tower there's always a side lane area... gazebos, two buildings on mid lane... power positions",
+   "seconde": 275,
+   "vu": "Le joueur utilise le relief et les positions en hauteur autour de la lane pour prendre l'avantage et se positionner efficacement.",
+   "theme": "positionnement",
+   "importance": 3,
+   "details": "Chaque lane possède des structures dominantes près de la tour (ex: le gazebo sur les lanes latérales, les deux bâtiments adjacents en mid lane). Contrôler ces zones permet d'avoir une ligne de vue dégagée sur l'ennemi tout en restant à couvert.",
+   "pourquoi": "Tenir une position haute ou couverte offre un poke gratuit, une visibilité supérieure et contraint l'équipe adverse à jouer sous pression."
+  }
+ ]
+}

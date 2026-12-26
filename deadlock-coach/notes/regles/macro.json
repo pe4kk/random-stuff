@@ -1,0 +1,185 @@
+[
+ {
+  "titre": "Une structure vaut plus qu'un kill",
+  "quoi_faire": "Après un combat gagné, prends un objectif. Et ne lâche pas deux Walkers pour deux kills.",
+  "erreur": "Courir après un dernier ennemi pendant que les structures tombent.",
+  "pour": [
+   "structures"
+  ],
+  "sources": [
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1185
+   },
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 798
+   }
+  ]
+ },
+ {
+  "titre": "Pas d'information, pas de push",
+  "quoi_faire": "Avant d'avancer sur une lane, regarde combien d'ennemis tu vois sur la carte. S'il en manque beaucoup, n'avance pas.",
+  "erreur": "Pousser alors que tes vagues sont mauvaises et que personne n'est visible.",
+  "pour": [
+   "isolee",
+   "inferiorite"
+  ],
+  "sources": [
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1275
+   }
+  ]
+ },
+ {
+  "titre": "Attaque le côté où ils ne sont pas",
+  "quoi_faire": "Quand les ennemis se regroupent d'un côté, prends quelque chose de l'autre : lane, jungle ou structure.",
+  "erreur": "Foncer là où ils t'attendent.",
+  "pour": [
+   "structures",
+   "inferiorite"
+  ],
+  "sources": [
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 815
+   }
+  ]
+ },
+ {
+  "titre": "Achète au Secret Shop si tu as encore ta vie",
+  "quoi_faire": "Pas besoin de soin ? Achète au Secret Shop le plus proche et reste dans l'action.",
+  "erreur": "Rentrer à la base avec toute ta vie juste pour un objet.",
+  "pour": [
+   "souls20"
+  ],
+  "sources": [
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1310
+   },
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 525
+   }
+  ]
+ },
+ {
+  "titre": "Mid Boss : après un kill, vagues poussées",
+  "quoi_faire": "Lance-le quand vous êtes plus nombreux et que les lanes avancent.",
+  "erreur": "Le commencer seul ou sans avantage.",
+  "pour": [],
+  "sources": [
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 1003
+   },
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1535
+   }
+  ],
+  "details": "Si l'ennemi arrive, arrêtez tous de frapper le boss et battez-vous. Continuer à taper le boss a fait perdre le combat dans l'exemple."
+ },
+ {
+  "titre": "Ils ont le Rejuvenator : joue prudent",
+  "quoi_faire": "Reste près de ta base et laisse passer leur bonus.",
+  "erreur": "Se battre au milieu de la carte pendant qu'ils sont plus forts.",
+  "pour": [
+   "enchainee"
+  ],
+  "sources": [
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1990
+   },
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 1570
+   }
+  ],
+  "details": "Défends pour leur faire perdre du temps, puis lâche la structure avant que tout le monde meure."
+ },
+ {
+  "titre": "En défense de base, ne mourez pas un par un",
+  "quoi_faire": "Attends ton équipe et joue depuis les hauteurs. À moitié vie, va te soigner au spawn.",
+  "erreur": "Revenir se battre seul dès que tu réapparais.",
+  "pour": [
+   "enchainee"
+  ],
+  "sources": [
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 1985
+   },
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 1992
+   },
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 2035
+   }
+  ]
+ },
+ {
+  "titre": "L'Urn : tous ensemble, puis on recule",
+  "quoi_faire": "Attends l'équipe avant de la contester, avec un héros qui fait de gros dégâts. Frappe les orbes en mêlée, puis repars.",
+  "erreur": "Y aller à deux, ou continuer à se battre après l'avoir déposée.",
+  "pour": [
+   "souls20"
+  ],
+  "sources": [
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1335
+   },
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 722
+   },
+   {
+    "titre": "How to Position (Midknight)",
+    "video": "c32x_V3a6qk",
+    "seconde": 1915
+   }
+  ]
+ },
+ {
+  "titre": "Farme en chemin",
+  "quoi_faire": "Vide les camps de jungle et casse les caisses pendant tes déplacements.",
+  "erreur": "Traverser la carte sans rien prendre.",
+  "pour": [
+   "souls20"
+  ],
+  "sources": [
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 908
+   },
+   {
+    "titre": "You Can't Just Farm (Midknight)",
+    "video": "19gKDmxn0Gc",
+    "seconde": 255
+   }
+  ],
+  "details": "Pare l'attaque de mêlée des monstres : tu les tues plus vite et tu gardes ta vie."
+ }
+]

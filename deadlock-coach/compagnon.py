@@ -169,7 +169,7 @@ def onglets(dossier, heros):
             regles = json.loads((dossier / f"{nom}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        trouves.append({"nom": nom, "titre": titre, "regles": regles})
+        trouves.append({"nom": nom, "titre": titre, "heros": titre in heros, "regles": regles})
     return trouves
 
 

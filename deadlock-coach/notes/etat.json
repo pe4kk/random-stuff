@@ -2,7 +2,7 @@
  "consommation": [
   {
    "jour": "2026-12-26",
-   "secondes": 6304
+   "secondes": 6620
   }
  ],
  "videos": [
@@ -135,7 +135,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -191,7 +191,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -220,21 +220,8 @@
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 600,
-   "resumes": [
-    {
-     "debut": 0,
-     "fin": 300,
-     "modele": "gemini-flash-lite-latest",
-     "resume": "Dans cette vidéo, le créateur présente un guide complet et un gameplay commenté sur Paradox dans Deadlock, en mettant en avant les modifications récentes telles que le buff de Kinetic Carbine et le sans temps de rechargement sur l'item All-Swap. Il détaille les combos essentiels de la héraute, notamment l'utilisation du Time Stop combiné au Kinetic Carbine et au Headshot Booster pour infliger de lourds dégâts en début de partie. En phase de lane, l'auteur insiste sur la nécessité de rester prudent lorsqu'on est bas en PV et d'adopter un jeu plus agressif avec un surplus de santé pour dominer les adversaires. Il explique également comment exploiter le Paradoxical Swap avec le Time Stop et les murs pour piéger et éliminer l'ennemi. Enfin, il souligne l'importance d'anticiper les mouvements des ennemis, de contrôler le camp jungle pour sécuriser les ressources et de toujours surveiller la carte pour convertir les avantages en victoire."
-    },
-    {
-     "debut": 300,
-     "fin": 600,
-     "modele": "gemini-flash-lite-latest",
-     "resume": "Dans cet extrait du jeu Deadlock couvrant les minutes 5 à 10, le joueur commente sa partie avec le personnage de Paradox. Il insiste longuement sur l'importance de jouer constamment en supériorité numérique et d'éviter les duels isolés non planifiés. Il explique comment coupler sa compétence Kinetic Carbine avec ses bombes pour maximiser les dégâts tout en restant à distance des ennemis menaçants comme Pocket ou Mo & Krill. Le joueur détaille également la gestion du farm en solo et le partage des vagues de sbires avec ses alliés (Geist) pour optimiser les dégâts en late game. Il aborde la communication constante avec son équipe pour annoncer ses intentions d'attaque ou de repli, l'achat des bonus Sinners Sacrifice pour accélérer l'apparition des sbires, et l'utilisation judicieuse du Fast Zip pour retourner à la base se soigner sans donner d'or à l'adversaire. Enfin, il analyse ses erreurs de positionnement en 1v1 face à des personnages mobiles comme Pocket."
-    }
-   ]
+   "vu_jusqua": 0,
+   "resumes": []
   },
   {
    "id": "8XLFl4vcks0",
@@ -274,7 +261,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -293,6 +280,20 @@
    "resumes": []
   },
   {
+   "id": "DEAb-LfSXq0",
+   "titre": "Why Your Mid Game Sucks | ETERNUS Macro Guide",
+   "chaine": "Sensu",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "DVMHtOcOSWc",
    "titre": "You'll Never Aim The Same, Once You Understand This.",
    "chaine": "Shotty",
@@ -303,6 +304,20 @@
    "essais": 0,
    "erreur": null,
    "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "FLzp9VJbCdM",
+   "titre": "Le GUIDE ULTIME du LANING sur DEADLOCK (Eternus 2026)",
+   "chaine": "Wouks - Deadlock Academy",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -386,7 +401,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -483,9 +498,16 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
-   "vu_jusqua": 0,
-   "resumes": []
+   "imposee": 1,
+   "vu_jusqua": 300,
+   "resumes": [
+    {
+     "debut": 0,
+     "fin": 300,
+     "modele": "gemini-3.6-flash",
+     "resume": "Dans cet extrait de guide Deadlock, le vidéaste présente sa méthode pour aborder la phase de lane après la refonte de la carte. Il propose de percevoir la lane comme une barre de points de vie cumulée (PV du joueur + PV du coéquipier contre PV des deux adversaires) associée à un compteur de souls. La lane ne se gagne pas en cherchant des teamfights inexistants si tôt, mais en exploitant les avantages créés et les pics de puissance spécifiques de chaque héros (par exemple l'ultime de Vindicta). De 0:00 à 2:00, le seul objectif doit être de harceler à distance (poke), tuer les sbires, confirmer/dénier les orbes et préserver ses PV en évitant les dégâts des creeps. Enfin, l'auteur insiste sur l'importance de l'aim à cause de l'espacement accru des combats et sur l'occupation des positions de pouvoir (bâtiments, gazebos, surplombs) pour dominer l'adversaire en toute sécurité."
+    }
+   ]
   },
   {
    "id": "T2jPpCePUJI",
@@ -525,7 +547,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -609,7 +631,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -719,6 +741,48 @@
    "resumes": []
   },
   {
+   "id": "cf85nPXOSSQ",
+   "titre": "When to Rotate SIMPLIFIED | Deadlock Guide",
+   "chaine": "Ghoul ",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "cz3vBILDWMI",
+   "titre": "Everything You Need To Know About Laning In Deadlock",
+   "chaine": "Midknight",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "dvs92LW8T_I",
+   "titre": "The Ultimate Guide To Deadlock Laning - 2026",
+   "chaine": "Metro Deadlock",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "eHUXpWUbk9g",
    "titre": "How to Build & Play Haze | 3 Minute Guides",
    "chaine": "Midknight",
@@ -798,7 +862,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -882,7 +946,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -896,7 +960,7 @@
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
-   "imposee": 0,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -967,6 +1031,20 @@
    "essais": 0,
    "erreur": null,
    "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "sVy6xb9e16c",
+   "titre": "Wave Management From Zero",
+   "chaine": "TheRealRaven",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
