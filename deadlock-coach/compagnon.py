@@ -421,7 +421,9 @@ class Compagnon:
         fichier = coach.DONNEES / "images" / f"{heros}.png"
         try:
             if not fichier.exists() and heros in self.images["portraits"]:
-                with urllib.request.urlopen(self.images["portraits"][heros], timeout=5) as r:
+                demande = urllib.request.Request(self.images["portraits"][heros],
+                                                 headers={"User-Agent": "deadlock-coach/2.0"})
+                with urllib.request.urlopen(demande, timeout=5) as r:
                     image = r.read(500_000)
                 fichier.parent.mkdir(parents=True, exist_ok=True)
                 fichier.write_bytes(image)

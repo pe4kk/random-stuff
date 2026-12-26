@@ -45,13 +45,13 @@ def construire(racine, contenu):
             image = image.subsample(max(1, round(image.width() / (56 * e))))
             place -= image.width() + round(12 * e)
             tete.image = image  # sinon Tk l'efface aussitôt
-            tk.Label(tete, image=image, bg=FOND).pack(side="left", padx=(0, round(12 * e)))
+            tk.Label(tete, image=image, bg=FOND, bd=0).pack(side="left", padx=(0, round(12 * e)))
         except tk.TclError:
             pass  # sans portrait, le reste suffit
 
     def ligne(parent, texte, taille, couleur, gras=False, dessous=0, place=largeur):
         tk.Label(parent, text=texte, font=police(taille, gras), fg=couleur, bg=FOND, justify="left", anchor="w",
-                 wraplength=place).pack(fill="x", pady=(0, round(dessous * e)))
+                 bd=0, padx=0, wraplength=place - 4).pack(fill="x", pady=(0, round(dessous * e)))
     titres = tk.Frame(tete, bg=FOND)
     titres.pack(side="left", fill="x", expand=True)
     ligne(titres, contenu["titre"], 18, TEXTE, True, place=place)
