@@ -2,7 +2,7 @@
  "consommation": [
   {
    "jour": "2026-12-26",
-   "secondes": 632
+   "secondes": 4108
   }
  ],
  "videos": [
@@ -31,8 +31,39 @@
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 0,
-   "resumes": []
+   "vu_jusqua": 1500,
+   "resumes": [
+    {
+     "debut": 0,
+     "fin": 300,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cette session de coaching pour Paradox se concentre sur la phase de lane et la gestion des ressources. Le coach insiste sur l'importance de combiner les capacités Kinetic Carbine et Pulse Grenade pour maximiser le burst. Un point majeur concerne le matchup contre Mo & Krill, souvent perçu comme trop résistant alors qu'il est vulnérable au poke en début de partie. L'erreur principale identifiée est l'excès d'attaques de mêlée sur les troopers, causant des pertes de PV inutiles. Pour compenser, le coach montre des routes de 'heal snacks' optimisées intégrant le ramassage de caisses. Enfin, l'importance de vider les buffs neutres pour activer leurs chronomètres de réapparition est soulignée pour améliorer la macro-économie."
+    },
+    {
+     "debut": 300,
+     "fin": 600,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur l'optimisation de Paradox en milieu de partie, abordant l'itemisation, la connaissance de la carte et les matchups spécifiques. Le coach souligne l'importance cruciale de mémoriser l'emplacement des 'Heal Snags' pour maintenir une présence constante. Le choix entre un build Spirit ou Weapon (Carbine) doit s'adapter aux besoins de l'équipe, soit pour le burst, soit pour l'élimination de cibles isolées. Paradox a perdu de sa superbe dans la zone du Mid Boss à cause du 'power creep', mais reste redoutable contre des héros à faibles points de vie comme Holiday. Des conseils mécaniques précis sont donnés pour affronter Racking, notamment sur la gestion de l'endurance face à ses rats et le positionnement contre son ultime. Enfin, l'utilisation des Secret Shops est encouragée pour éviter les retours à la base inutiles."
+    },
+    {
+     "debut": 600,
+     "fin": 900,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur l'optimisation du jeu de Paradox (Violet) en milieu de partie, en mettant l'accent sur la mobilité et la macro-stratégie. Le coach souligne l'importance capitale de l'objet Kinetic Dash (K-Dash), qu'il considère comme indispensable pour ce héros. Sur le plan stratégique, il est conseillé à Paradox de ne pas s'isoler sur les lignes latérales (side lanes), mais de rester au cœur de l'action pour créer des opportunités d'élimination grâce à sa compétence Swap. L'analyse de la carte pour identifier les zones de faiblesse adverses (Weak Side) et l'utilisation efficace du Secret Shop sont également abordées pour maximiser le temps de présence et l'impact sur la partie."
+    },
+    {
+     "debut": 900,
+     "fin": 1200,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait analyse une session de jeu avec Paradox, mettant l'accent sur l'optimisation des ressources et la prise de décision stratégique. Le coach souligne l'importance de farmer les camps de la jungle pour augmenter les dégâts et les âmes. Une séquence clé concerne une tentative de Mid Boss : bien que l'appel initial soit jugé correct, l'échec vient du fait que l'équipe n'a pas cessé l'objectif pour combattre l'ennemi une fois repérée. Sur le plan technique, le coach conseille de privilégier le tir après une parade si le build manque de dégâts de mêlée. Enfin, une analyse fine du mouvement montre que le double saut est inefficace comparé aux dashs utilisant l'endurance, particulièrement en synergie avec la compétence Kinetic Carbine."
+    },
+    {
+     "debut": 1200,
+     "fin": 1500,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur le rôle de Paradox en tant que 'pick hero' et sur l'optimisation de ses capacités. Le coach insiste sur l'utilisation proactive de l'ultime Paradoxical Swap, soulignant qu'il vaut mieux l'utiliser pour sécuriser un kill ou sa propre survie plutôt que de le garder trop longtemps. Il explique le concept de 'pression passive' : en restant hors de la vue des ennemis, un héros capable d'initier comme Paradox force l'adversaire à jouer prudemment par peur d'une embuscade. L'extrait aborde également des aspects techniques comme le parry lors du farming des camps pour préserver ses points de vie, et des erreurs de prise de décision comme le 'greed' (la gourmandise) lors des duels, où vouloir finir un adversaire à tout prix mène souvent à la mort."
+    }
+   ]
   },
   {
    "id": "1IpGnIrKRmw",
@@ -559,11 +590,11 @@
    "publiee": "",
    "duree": null,
    "vues": null,
-   "statut": "a_voir",
+   "statut": "vue",
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 600,
+   "vu_jusqua": 2400,
    "resumes": [
     {
      "debut": 0,
@@ -576,6 +607,42 @@
      "fin": 600,
      "modele": "gemini-3.6-flash",
      "resume": "Dans cet extrait allant de 05:00 à 10:00, le coach analyse le comportement du joueur de Paradox en lane et lors de ses déplacements. Il souligne l'importance d'ajuster son agressivité en fonction du matchup, en particulier contre Vindicta qui possède un potentiel de kill très élevé dès qu'elle débloque son ultime. Le coach valide le fait de lancer l'ultime de Paradox spontanément sans forcément devoir utiliser le Kinetic Carbine avant. Enfin, ils abordent la macrogame et le roaming : les décalages doivent idéalement s'effectuer avant la barre des 5 minutes pour impacter la partie efficacement."
+    },
+    {
+     "debut": 600,
+     "fin": 900,
+     "modele": "gemini-3.6-flash",
+     "resume": "Dans cet extrait de coaching sur Paradox, le coach analyse la prise de décision stratégique en milieu de partie (autour des 10-15 minutes). Il critique les décalages (roams) mal préparés qui font perdre la pression de lane et la tour centrale (Guardian), rappelant qu'un objectif a souvent plus de valeur qu'un simple kill. Il souligne que Paradox ne doit pas chercher le 1v1 ou farmer isolément sur les lanes latérales (side-laning), mais plutôt jouer regroupé avec son équipe pour exploiter son sort de Swap, envahir la jungle adverse et initier des ganks. Sur le plan mécanique et tactique, le coach recommande d'optimiser les trajets de déplacement en effectuant du box routing pour prendre de l'information, de sécuriser en priorité les orbes d'Urn (qui valent plusieurs fois la valeur d'une mort), et d'utiliser Kinetic Carbine d'abord pour le bonus de vitesse de déplacement avant d'envoyer le tir étourdissant au dernier moment. Enfin, en termes de build, il conseille de marquer des paliers de puissance avec des objets de soin/survie (Green Spike / Healbane) avant de s'orienter vers des objets offensifs."
+    },
+    {
+     "debut": 900,
+     "fin": 1200,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait se concentre sur le positionnement stratégique de Paradox en milieu de partie. Le coach insiste sur le fait que Paradox doit rester au centre de la carte pour chercher des éliminations (\"picks\") plutôt que de s'isoler sur les lignes latérales. Il souligne l'importance de l'agressivité dès qu'un avantage est obtenu et encourage l'utilisation fréquente de l'Ultimate grâce à son court temps de recharge. L'analyse montre également les dangers de l'isolement, illustrés par une mort suite à un regroupement ennemi. Enfin, le coach rappelle que la défense des objectifs (Walkers) prime sur la simple recherche de kills, surtout si l'échange est défavorable en termes de structures perdues."
+    },
+    {
+     "debut": 1200,
+     "fin": 1500,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait se concentre sur les erreurs de macro-jeu et de gestion des objectifs de Paradox. Le coach souligne l'importance de ne pas pousser les lignes sans information sur la position des ennemis, surtout quand les vagues de sbires sont défavorables. Une erreur critique est identifiée concernant le 'sidelining' : Paradox, étant un héros d'utilité et de capture, ne devrait pas rester seul sur les lignes latérales, ce qui a mené à plusieurs morts par encerclement. La gestion de la Soul Urn est également critiquée, demandant une meilleure coordination d'équipe et la présence de héros infligeant de lourds dégâts pour sécuriser l'objectif. Enfin, un conseil d'économie suggère d'utiliser les Secret Shops pour acheter des objets au lieu de retourner inutilement à la base quand les points de vie sont au maximum."
+    },
+    {
+     "debut": 1500,
+     "fin": 1800,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait se concentre sur la gestion du Mid-Boss et les combats d'équipe qui en découlent. Le coach analyse les erreurs de positionnement de Paradox dans la fosse (pit), soulignant qu'avec son ultime, elle devrait rester à l'extérieur pour échanger (swap) des ennemis. Il critique également l'utilisation prématurée du contre (parry) et le placement du mur. La discussion s'étend à la mécanique du swap, conseillant de l'utiliser au moment précis où un ennemi s'apprête à franchir un angle, car sa trajectoire devient alors prévisible. Enfin, le coach insiste sur le fait de garder ses distances face à des héros comme Ivy au lieu de foncer au corps à corps."
+    },
+    {
+     "debut": 1800,
+     "fin": 2100,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur les erreurs de positionnement de Paradox en fin de partie, soulignant qu'elle joue trop souvent au corps à corps au lieu d'utiliser sa portée. Le coach critique l'agressivité excessive, notamment après avoir sécurisé l'Urne ou lorsque l'ennemi possède le Rejuvenator. Des conseils sur le build sont donnés, suggérant Metal Skin pour contrer les dégâts d'armes importants et Curse pour neutraliser des cibles comme Mo & Krill. Enfin, l'importance de la verticalité pour la fuite et de la hauteur pour la défense est rappelée, tout comme une meilleure gestion de la stamina et de la priorité des vagues en lane avec Monster Rounds."
+    },
+    {
+     "debut": 2100,
+     "fin": 2400,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Le coach analyse le gameplay de Paradox, mettant l'accent sur l'optimisation des capacités et la macro-gestion. Il recommande d'utiliser la Pulse Grenade pour toucher simultanément les héros et les sbires en lane, et d'intégrer systématiquement le Time Wall après un Paradoxical Swap pour un combo dévastateur. Un point crucial est abordé sur la visibilité : en tant que héros de pick, Paradox doit rester caché pour maintenir une pression constante sur la carte. Le coach déconseille les duels 1v1 isolés, préférant un jeu coordonné avec l'équipe. Enfin, l'importance de la hauteur et l'achat de Metal Skin contre les gros DPS physiques comme Shiv sont soulignés pour améliorer la survie."
     }
    ]
   },
