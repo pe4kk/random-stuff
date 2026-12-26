@@ -22,18 +22,32 @@ chaines = [
   "UCxJ9JO1hiP3ZPXbUejGXqIg",  # Ando : Paradox
 ]
 
-# Vidéos imposées : elles passent en premier. Colle simplement les liens.
+# Vidéos choisies : elles passent en premier, dans cet ordre. Colle simplement les liens.
 videos = [
-  # Paradox
-  "https://www.youtube.com/watch?v=19gKDmxn0Gc",  # You Can't Just Farm, coaching (Midknight)
-  "https://www.youtube.com/watch?v=8NgjimzR8HY",  # Partie commentée (Tangerine)
-  "https://www.youtube.com/watch?v=c32x_V3a6qk",  # How to Position, coaching (Midknight)
-  "https://www.youtube.com/watch?v=OBudvZQlCpc",  # 10 Tips (Ando)
-  # Violet
-  "https://www.youtube.com/watch?v=mOyPbucB8NI",  # Guide (Eskay)
-  "https://www.youtube.com/watch?v=kW6zL2_22X4",  # Guide complet (Paz)
-  "https://www.youtube.com/watch?v=jKqXJfRawzc",  # 20 tips (AndrewChicken)
-  "https://www.youtube.com/watch?v=WXtUARTbHW8",  # Déplacements (pinnkpawz)
+  "https://www.youtube.com/watch?v=c32x_V3a6qk",  # Paradox : How to Position, coaching (Midknight)
+  "https://www.youtube.com/watch?v=19gKDmxn0Gc",  # Paradox : You Can't Just Farm, coaching (Midknight)
+  "https://www.youtube.com/watch?v=SNmByf4pHHs",  # Lane : The Only Lane Guide (Shotty)
+  "https://www.youtube.com/watch?v=2nnVJR_gCqM",  # Macro : guide complet (Paz)
+  "https://www.youtube.com/watch?v=kW6zL2_22X4",  # Violet : guide complet (Paz)
+  "https://www.youtube.com/watch?v=OBudvZQlCpc",  # Paradox : 10 Tips (Ando)
+  "https://www.youtube.com/watch?v=FLzp9VJbCdM",  # Lane : le guide ultime, en français
+  "https://www.youtube.com/watch?v=YUPVyxAro2Q",  # Macro : perdre des parties gagnées (DuckFilms)
+  "https://www.youtube.com/watch?v=64gI8rQOyKc",  # Violet : partie commentée (Paz)
+  "https://www.youtube.com/watch?v=cz3vBILDWMI",  # Lane : tout savoir (Midknight)
+  "https://www.youtube.com/watch?v=gwEul-FAWUk",  # Macro : en 30 minutes, patch de décembre (DuckFilms)
+  "https://www.youtube.com/watch?v=8NgjimzR8HY",  # Paradox : partie commentée (Tangerine)
+  "https://www.youtube.com/watch?v=sVy6xb9e16c",  # Lane : gestion des vagues (TheRealRaven)
+  "https://www.youtube.com/watch?v=mcJWvKxgTy0",  # Macro : convertir une avance (Midknight)
+  "https://www.youtube.com/watch?v=jKqXJfRawzc",  # Violet : 20 tips (AndrewChicken)
+  "https://www.youtube.com/watch?v=dvs92LW8T_I",  # Lane : guide 2026
+  "https://www.youtube.com/watch?v=cf85nPXOSSQ",  # Macro : quand tourner (Ghoul)
+  "https://www.youtube.com/watch?v=mOyPbucB8NI",  # Violet : guide (Eskay)
+  "https://www.youtube.com/watch?v=TD8fyjmrcDw",  # Lane : les 10 premières minutes (Shotty)
+  "https://www.youtube.com/watch?v=AOprsvGL9Ag",  # Macro : fin de partie (DuckFilms)
+  "https://www.youtube.com/watch?v=NNbrCxDiS4o",  # Macro : farmer mieux (Shotty)
+  "https://www.youtube.com/watch?v=WXtUARTbHW8",  # Violet : déplacements (pinnkpawz)
+  "https://www.youtube.com/watch?v=DEAb-LfSXq0",  # Macro : milieu de partie (Sensu)
+  "https://www.youtube.com/watch?v=mxn9MlOiYBg",  # Macro : Walkers ou Rifts, coaching (Midknight)
 ]
 
 [limites]

@@ -36,6 +36,7 @@ PAUSE = 5
 REGLES_EN_LIGNE = ("https://raw.githubusercontent.com/pe4kk/random-stuff/"
                    "claude/awesome-curie-1qg859/deadlock-coach/notes/regles/")
 TAILLE_REGLES = 200_000   # octets
+THEMES = {"lane": "Bien laner", "macro": "Macro", "combat": "Combats"}
 
 
 def api(chemin, corps=None):
@@ -123,14 +124,21 @@ def regles_valides(brut):
 
     if len(brut) > TAILLE_REGLES:
         raise ValueError("fichier trop gros")
+    def erreurs(r):  # mesures que la règle aide à corriger
+        noms = r.get("pour", [])
+        if not isinstance(noms, list) or not all(isinstance(n, str) and n in analyse.MESURES for n in noms):
+            raise ValueError("champ pour invalide")
+        return noms
+
     return [{**{k: texte(r, k, 3000) for k in ("titre", "quoi_faire", "erreur")},
+             **({"details": texte(r, "details", 3000)} if r.get("details") else {}), "pour": erreurs(r),
              "sources": [source(s) for s in liste(r.get("sources"), 20)]} for r in liste(json.loads(brut), 60)]
 
 
 def telecharger_regles(heros, dossier):
     """Renvoie (règles reçues ?, service joignable ?). Au moindre doute, les règles en place restent."""
     recues = False
-    for nom in dict.fromkeys([*map(coach.slug, heros), "general"]):
+    for nom in dict.fromkeys([*THEMES, *map(coach.slug, heros), "general"]):
         try:
             with urllib.request.urlopen(REGLES_EN_LIGNE + urllib.parse.quote(nom) + ".json", timeout=20) as r:
                 regles = regles_valides(r.read(TAILLE_REGLES + 1))
@@ -151,6 +159,19 @@ def telecharger_regles(heros, dossier):
 
 
 # ---------------------------------------------------------------- commentaire de l'IA
+
+def onglets(dossier, heros):
+    """Un onglet par fichier de règles présent : d'abord les thèmes, puis les héros."""
+    noms = {**THEMES, **{coach.slug(h): h for h in heros}, "general": "Autres conseils"}
+    trouves = []
+    for nom, titre in noms.items():
+        try:
+            regles = json.loads((dossier / f"{nom}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        trouves.append({"nom": nom, "titre": titre, "regles": regles})
+    return trouves
+
 
 def regles_pour(dossier, heros):
     for nom in (coach.slug(heros), "general"):
@@ -322,7 +343,9 @@ class Compagnon:
                 self.memoire.ecrire(cle, nouveau)
         self.etat = {
             "message": self.message, "ia": self.ia, "videos": self.videos,
-            "maj": datetime.now().strftime("%H:%M"), "parties": bilans[::-1][:10], "nombre": len(comptees),
+            "maj": datetime.now().strftime("%H:%M"), 
+            "parties": [{**b, "revue": analyse.revue(b["mesures"])} for b in bilans[::-1][:10]],
+            "onglets": onglets(self.dossier_regles, self.config["heros"]), "nombre": len(comptees),
             "profil": analyse.profil(comptees), "objectif": objectif, "dernier": dernier,
             "suivi": analyse.suivre(comptees, objectif) if objectif else None}
 

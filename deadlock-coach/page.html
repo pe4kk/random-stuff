@@ -27,15 +27,23 @@ a{color:var(--or)}a:focus-visible,summary:focus-visible{outline:2px solid var(--
 th{text-align:left;color:var(--doux);font-weight:400}th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--trait);vertical-align:top}
 td:first-child{font-variant-numeric:tabular-nums}
 summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--trait)}details[open]{padding-bottom:20px}details[open]>.chiffres{margin-top:14px}
-.note{color:var(--doux);font-size:14px}#ia:empty{display:none}#ia{margin:12px 0 0}.resume{max-width:68ch}#objectif .bien,#objectif .mal{margin-bottom:16px}.vide{color:var(--doux);max-width:62ch}
+.note{color:var(--doux);font-size:14px}#ia:empty{display:none}#ia{margin:12px 0 0}.resume{max-width:68ch}#objectif .bien,#objectif .mal{margin-bottom:16px}[role=tablist]{display:flex;gap:4px 22px;flex-wrap:wrap;border-bottom:1px solid var(--trait);margin-top:22px}[role=tablist]:empty{display:none}
+button{font:inherit;color:var(--doux);background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;cursor:pointer}
+button[aria-selected=true]{color:var(--texte);border-color:var(--or)}button:hover{color:var(--texte)}button:focus-visible{outline:2px solid var(--or);outline-offset:3px}
+.conseil{padding:18px 0;border-bottom:1px solid var(--trait)}.conseil h3{font-size:17px;margin:0 0 4px}.conseil p{margin:4px 0;max-width:68ch}.conseil .etiquette{color:var(--or);font-size:14px}.lien{color:var(--or);text-decoration:underline;padding:0}
+.vide{color:var(--doux);max-width:62ch}
 </style>
 <main>
   <header><h1>Compagnon Deadlock</h1><span id="message" role="status">Connexion…</span></header>
   <p id="ia" class="note" role="status"></p>
-  <section id="objectif"></section>
-  <section id="derniere"></section>
-  <section id="profil"></section>
-  <section id="avant"></section>
+  <nav id="onglets" role="tablist" aria-label="Rubriques"></nav>
+  <div id="parties" role="tabpanel" aria-labelledby="onglet-parties">
+    <section id="objectif"></section>
+    <section id="derniere"></section>
+    <section id="profil"></section>
+    <section id="avant"></section>
+  </div>
+  <div id="conseils" role="tabpanel" hidden></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -68,6 +76,11 @@ const MESURES = {
   structures: "Dégâts aux structures", degats: "Dégâts aux héros", morts: "Morts",
   isolee: "Morts seul en zone ennemie", inferiorite: "Morts en infériorité", enchainee: "Morts à peine revenu",
   participation: "Participation aux kills", souls20: "Souls à 20 min",
+  souls9: "Souls à 9 min", sbires9: "Sbires tués à 9 min", morts9: "Morts avant 9 min",
+};
+const EN_LANE = ["souls9", "sbires9", "morts9"];  // comparées aux adversaires de la lane
+const PAR_THEME = {
+  lane: EN_LANE, macro: ["structures", "souls20", "isolee", "enchainee"], combat: ["degats", "participation", "inferiorite"],
 };
 const valeur = (k, v) => k === "participation" ? `${Math.round(v)} %` : v >= 100 ? nombre(v)
   : v.toLocaleString("fr-FR", {maximumFractionDigits: 1});
@@ -106,11 +119,11 @@ function profil(d) {
   if (!cles.length) return [];
   const AVIS = {fort: ["bien", "point fort"], faible: ["mal", "point faible"], moyen: ["", "dans la moyenne"]};
   return [el("h2", "", `Ton profil sur ${d.nombre} parties`),
-    tableau(["", "Toi", "Tes coéquipiers", ""], cles.map(k => {
+    tableau(["", "Toi", "Référence", ""], cles.map(k => {
       const p = d.profil[k], [classe, mot] = AVIS[p.avis];
       return el("tr", "", el("td", "", MESURES[k]), el("td", "", valeur(k, p.moi)), el("td", "", valeur(k, p.equipe)), el("td", classe, mot));
     })),
-    el("p", "note", "Moyennes par partie, comparées à tes coéquipiers des mêmes parties. Le héros joué compte aussi : certains frappent naturellement plus les structures.")];
+    el("p", "note", "Moyennes par partie, comparées à tes coéquipiers des mêmes parties, ou à tes adversaires de lane pour les chiffres à 9 min. Le héros joué compte aussi : certains frappent naturellement plus les structures.")];
 }
 
 function recit(t) {
@@ -122,6 +135,77 @@ function recit(t) {
   if (t.mid_boss_adverse) faits.push("le Mid Boss pris par les ennemis");
   phrases.push(`Pendant ce temps : ${faits.join(", ")}.`);
   return el("div", "regle", el("b", "", "Le tournant de la défaite"), el("p", "", phrases.join(" ")));
+}
+
+function liens(regle) {
+  return regle.sources.map(s => {
+    const a = el("a", "", s.titre);
+    a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
+    a.target = "_blank"; a.rel = "noopener";
+    return el("p", "", "Voir : ", a);
+  });
+}
+
+// Ce qui a manqué dans la partie, avec le conseil qui y répond et l'onglet où le creuser.
+function revue(p) {
+  if (!p.comptee || !p.revue.length) return [];
+  return [el("div", "regle", el("b", "", "À revoir dans cette partie"), ...p.revue.map(k => {
+    const [moi, ref] = p.mesures[k];
+    const ligne = el("p", "", el("b", "mal", `${MESURES[k]} : ${valeur(k, moi)}`),
+      ` (${EN_LANE.includes(k) ? "tes adversaires de lane" : "tes coéquipiers"} : ${valeur(k, ref)}). `);
+    const o = etat.onglets.find(o => o.regles.some(r => r.pour?.includes(k)));
+    if (o) {
+      const lien = el("button", "lien", `Voir « ${o.titre} »`);
+      lien.onclick = () => ouvrir(o.nom);
+      ligne.append(`${o.regles.find(r => r.pour?.includes(k)).titre}. `, lien);
+    }
+    return ligne;
+  }))];
+}
+
+function conseils(d, o) {
+  const bloc = [], cles = (PAR_THEME[o.nom] ?? []).filter(k => d.profil[k]);
+  if (cles.length) {
+    const AVIS = {fort: ["bien", "point fort"], faible: ["mal", "point faible"], moyen: ["", "dans la moyenne"]};
+    bloc.push(el("h2", "", "Dans tes parties"), tableau(["", "Toi", "Référence", ""], cles.map(k => {
+      const q = d.profil[k], [classe, mot] = AVIS[q.avis];
+      return el("tr", "", el("td", "", MESURES[k]), el("td", "", valeur(k, q.moi)), el("td", "", valeur(k, q.equipe)), el("td", classe, mot));
+    })));
+  }
+  // D'abord les conseils qui répondent à ce qui a le plus manqué dans les dernières parties.
+  const manques = d.parties.filter(p => p.comptee).flatMap(p => p.revue);
+  const poids = r => (r.pour ?? []).reduce((n, k) => n + manques.filter(m => m === k).length + (d.profil[k]?.avis === "faible" ? 5 : 0), 0);
+  bloc.push(el("h2", "", o.titre), ...[...o.regles].sort((a, b) => poids(b) - poids(a)).map(r => {
+    const c = el("article", "conseil", el("h3", "", r.titre));
+    const a_corriger = (r.pour ?? []).filter(k => manques.includes(k) || d.profil[k]?.avis === "faible");
+    if (a_corriger.length) c.append(el("p", "etiquette", `À travailler pour toi : ${a_corriger.map(k => MESURES[k].toLowerCase()).join(", ")}`));
+    c.append(el("p", "", r.quoi_faire));
+    if (r.details) c.append(el("p", "note", r.details));
+    c.append(el("p", "note", `Erreur fréquente : ${r.erreur}`), ...liens(r));
+    return c;
+  }));
+  return bloc;
+}
+
+let etat = {onglets: []}, ouvert = "parties";
+function ouvrir(nom) {
+  const o = etat.onglets.find(o => o.nom === nom);
+  ouvert = o ? nom : "parties";
+  const noms = [{nom: "parties", titre: "Mes parties"}, ...etat.onglets];
+  $("onglets").replaceChildren(...(etat.onglets.length ? noms.map(({nom, titre}, i) => {
+    const b = el("button", "", titre);
+    b.id = `onglet-${nom}`; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", nom === ouvert);
+    b.setAttribute("aria-controls", nom === "parties" ? "parties" : "conseils"); b.tabIndex = nom === ouvert ? 0 : -1;
+    b.onclick = () => { ouvrir(nom); $(`onglet-${nom}`).focus(); };
+    b.onkeydown = e => {
+      const pas = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+      if (pas) { const n = noms[(i + pas + noms.length) % noms.length].nom; ouvrir(n); $(`onglet-${n}`).focus(); }
+    };
+    return b;
+  }) : []));
+  $("parties").hidden = ouvert !== "parties"; $("conseils").hidden = ouvert === "parties";
+  $("conseils").setAttribute("aria-labelledby", `onglet-${ouvert}`);
+  $("conseils").replaceChildren(...(o ? conseils(etat, o) : []));
 }
 
 function partie(p) {
@@ -136,18 +220,10 @@ function partie(p) {
   const bloc = [chiffres];
   if (!p.comptee) bloc.push(el("p", "note", "Partie spéciale ou non comptée : elle n'entre pas dans ton profil ni dans ton objectif."));
   if (p.resume) bloc.push(el("p", "resume", p.resume));
+  bloc.push(...revue(p));
   const t = recit(p.tournant);
   if (t) bloc.push(t);
-  if (p.regle) {
-    const r = el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire));
-    for (const s of p.regle.sources) {
-      const a = el("a", "", s.titre);
-      a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
-      a.target = "_blank"; a.rel = "noopener";
-      r.append(el("p", "", "Voir : ", a));
-    }
-    bloc.push(r);
-  }
+  if (p.regle) bloc.push(el("div", "regle", el("b", "", p.regle.titre), el("p", "", p.regle.quoi_faire), ...liens(p.regle)));
   if (!p.morts.length) return [...bloc, el("p", "", "Aucune mort dans cette partie.")];
   bloc.push(tableau(["Temps", "Tué par", "Alliés / ennemis proches", "Constat"], p.morts.map(m =>
     el("tr", "", el("td", "", m.temps), el("td", "", m.tueur),
@@ -166,9 +242,12 @@ async function actualiser() {
   $("message").textContent = `${d.message}, ${d.maj}`;
   $("ia").textContent = [d.ia, d.videos].filter(Boolean).join(". ");
   if (!d.parties) return;
-  const contenu = JSON.stringify([d.objectif, d.dernier, d.suivi, d.profil, d.parties]);
+  const contenu = JSON.stringify([d.objectif, d.dernier, d.suivi, d.profil, d.parties, d.onglets]);
   if (contenu === vu) return;
-  vu = contenu;
+  vu = contenu; etat = d;
+  const actif = document.activeElement?.id;
+  ouvrir(ouvert);
+  if (actif?.startsWith("onglet-")) $(actif)?.focus();
   const ouvertes = new Set([...document.querySelectorAll("details[open]")].map(e => e.dataset.id));
   $("objectif").replaceChildren(...objectif(d));
   const [p, ...reste] = d.parties;

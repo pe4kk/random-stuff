@@ -111,6 +111,16 @@ class Analyse(unittest.TestCase):
         with self.assertRaises(coach.Erreur):
             a.analyser(partie([joueur(1, 0, 0)]), 999, NOMS)
 
+    def test_lane_comparee_aux_adversaires_directs(self):
+        lane = [joueur(1, 0, 300, assigned_lane=1), joueur(2, 0, 300, assigned_lane=1),
+                joueur(7, 1, 310, assigned_lane=1), joueur(9, 1, 310, assigned_lane=4)]
+        self.assertEqual(analyser(partie(lane))["mesures"]["souls9"], [180, 7 * 180])
+
+    def test_revue_seulement_ce_qui_a_manque(self):
+        self.assertEqual(a.revue({"structures": [1000, 4000], "degats": [900, 1000], "souls20": [700, 1000],
+                                  "isolee": [1, 0.2], "enchainee": [4, 1], "morts": [9, 1]}),
+                         ["structures", "enchainee", "souls20"])
+
     def test_tournant_de_la_defaite(self):
         moi = joueur(1, 0, 300, [mort(1000)])
         moi["stats"] = [{"time_stamp_s": t, "net_worth": n} for t, n in ((180, 1000), (600, 90000), (1200, 100))]
@@ -260,7 +270,7 @@ class Boucle(unittest.TestCase):
                 urllib.request.urlopen(urllib.request.Request(racine + chemin, headers=entetes))
 
 
-REGLE = {"titre": "Groupe-toi", "quoi_faire": "q", "erreur": "e",
+REGLE = {"pour": [], "titre": "Groupe-toi", "quoi_faire": "q", "erreur": "e",
          "sources": [{"titre": "V", "video": "abc-_FGHIJ1", "seconde": 12}]}
 
 
@@ -297,7 +307,7 @@ class ReglesEnLigne(unittest.TestCase):
         self.reponses = {"paradox.json": [{**REGLE, "en_trop": 1}], "general.json": [REGLE]}
         self.comp.actualiser_regles()
         self.comp.actualiser_regles()  # trop tôt : pas de nouvelle demande
-        self.assertEqual(self.demandes, ["paradox.json", "general.json"])
+        self.assertEqual(self.demandes, ["lane.json", "macro.json", "combat.json", "paradox.json", "general.json"])
         attendu = {"paradox.json": [REGLE], "general.json": [REGLE]}
         self.assertEqual(self.en_place(), attendu)
         self.assertEqual(c.regles_pour(self.dossier, "Paradox"), [REGLE])
@@ -309,15 +319,15 @@ class ReglesEnLigne(unittest.TestCase):
         self.assertTrue(self.memoire.lire("regles_en_ligne"))
 
     def test_nouvel_essai_rapide_sans_reseau(self):
-        self.reponses = {"paradox.json": urllib.error.URLError("x")}
+        self.reponses = {"lane.json": urllib.error.URLError("x")}
         self.actualiser()
-        self.assertEqual(self.demandes, ["paradox.json"])
+        self.assertEqual(self.demandes, ["lane.json"])
         self.assertLess(self.comp.prochaines_regles, time.time() + 600)
         self.assertIsNone(self.memoire.lire("regles_en_ligne"))
 
     def test_forme_stricte(self):
         source = REGLE["sources"][0]
-        mauvaises = [{}, None, [], [1], [REGLE] * 61, [{**REGLE, "titre": ""}], [{**REGLE, "erreur": 3}],
+        mauvaises = [[{**REGLE, "pour": ["inconnu"]}], [{**REGLE, "pour": [[]]}], [{**REGLE, "details": 3}], {}, None, [], [1], [REGLE] * 61, [{**REGLE, "titre": ""}], [{**REGLE, "erreur": 3}],
                      [{**REGLE, "quoi_faire": "x" * 3001}], [{**REGLE, "sources": []}], [{**REGLE, "sources": "x"}],
                      [{k: v for k, v in REGLE.items() if k != "erreur"}], [REGLE, {**REGLE, "sources": [1]}]]
         mauvaises += [[{**REGLE, "sources": [{**source, **k}]}] for k in (

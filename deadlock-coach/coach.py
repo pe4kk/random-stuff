@@ -355,16 +355,19 @@ def decouvrir(base, config, cles):
         if v["id"] in connues and connues[v["id"]]["titre"] == v["id"]:
             base.execute("UPDATE videos SET titre=?, chaine=? WHERE id=?",
                          (v["titre"], v["chaine"], v["id"]))
+    base.executemany("UPDATE videos SET imposee=1 WHERE id=?", [(i,) for i in imposees])
     base.commit()
     return nouvelles
 
 
-def priorite(v, heros):
-    """Plus c'est haut, plus tôt la vidéo est regardée."""
+def priorite(v, heros, choisies=()):
+    """Plus c'est haut, plus tôt la vidéo est regardée. Les vidéos choisies passent dans leur ordre."""
+    if v["id"] in choisies:
+        return 1000 - choisies.index(v["id"]) - 100 * v["essais"]
     titre = (v["titre"] or "").lower()
-    score = 100 if v["imposee"] else 0
-    score += 5 * any(h.lower() in titre for h in heros)
+    score = 5 * any(h.lower() in titre for h in heros)
     score += 4 * any(m in titre for m in ("coach", "review", "mistake", "erreur"))
+    score += 4 * any(m in titre for m in ("macro", "lane", "laning", "farm", "rotat", "mid game", "midgame"))
     score += 2 * any(m in titre for m in ("guide", "tips", "how to", "explained", "learn"))
     score -= 4 * any(m in titre for m in ("montage", "funny", "highlights", "patch notes"))
     score += min(len(str(v["vues"] or 0)), 6) / 3
@@ -397,7 +400,8 @@ def schema_fiches(heros):
 def consigne_video(heros):
     return f"""Tu regardes un extrait d'une vidéo sur Deadlock, le jeu de Valve. Écoute ET regarde l'image.
 Prends des notes complètes, comme si celui qui les lira ne verra jamais la vidéo. Elles serviront
-à un coach qui fait progresser un joueur de {", ".join(heros)}.
+à un coach qui fait progresser un joueur de {", ".join(heros)}, surtout en phase de lane et en macro
+(quand pousser, tourner, farmer, prendre un objectif, se regrouper, transformer une avance en victoire).
 
 Quoi noter :
 - Avance dans l'ordre, du début à la fin de l'extrait, sans sauter de passage.
@@ -654,8 +658,9 @@ def nourrir(base, gemini, config, cles, dossier, regles=True, jusqua=None, apres
     gemini.disponibles()  # clé refusée : on s'arrête avant d'accuser les vidéos
     print("Recherche de vidéos...")
     print(f"  {decouvrir(base, config, cles)} nouvelle(s) vidéo(s)")
+    choisies = [id_video(l) for l in config["videos"]]
     file = sorted(base.execute("SELECT * FROM videos WHERE statut='a_voir'"),
-                  key=lambda v: priorite(v, config["heros"]), reverse=True)
+                  key=lambda v: priorite(v, config["heros"], choisies), reverse=True)
     vues, avance = 0, False
     for v in file:
         if (jusqua and time.time() > jusqua

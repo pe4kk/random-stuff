@@ -5,15 +5,18 @@ import statistics
 
 from coach import Erreur, horodatage
 
-VERSION = 2               # à augmenter quand les calculs changent : les parties sont alors refaites
+VERSION = 3               # à augmenter quand les calculs changent : les parties sont alors refaites
 UNITES_PAR_METRE = 39.37  # le moteur Source compte en pouces
 RAYON = 35                # mètres : 90 % des tueurs sont plus près que ça
 FIN_DE_LANE = 8 * 60
+BILAN_DE_LANE = 9 * 60    # Valve fait un relevé à cette minute
 MORTS = ("isolee", "inferiorite", "enchainee")
 MESURES = {  # nom : vrai si plus haut veut dire mieux
     "isolee": False, "inferiorite": False, "enchainee": False, "morts": False,
     "structures": True, "degats": True, "participation": True, "souls20": True,
+    "souls9": True, "sbires9": True, "morts9": False,
 }
+FACE_A_FACE = ("souls9", "sbires9", "morts9")  # comparées aux adversaires de la lane, pas aux coéquipiers
 
 
 class Trajets:
@@ -172,6 +175,8 @@ def analyser(partie, compte, noms):
     trajets = Trajets(info)
     lieux, duree = bases(joueurs, trajets), info.get("duration_s") or 0
     equipe = [j for j in joueurs if j["team"] == moi["team"]]
+    lane = [j for j in joueurs if j["team"] != moi["team"] and moi.get("assigned_lane")
+            and j.get("assigned_lane") == moi["assigned_lane"]] if duree >= BILAN_DE_LANE else []
     morts = {j["player_slot"]: morts_de(j, joueurs, trajets, lieux) for j in equipe}
     kills = max(1, sum(j.get("kills") or 0 for j in equipe))
 
@@ -184,6 +189,10 @@ def analyser(partie, compte, noms):
     a_moi, autres = mesurer(moi), [mesurer(j) for j in equipe if j is not moi]
     mesures = {k: [v, statistics.mean(x[k] for x in autres)] for k, v in a_moi.items()
                if v is not None and autres}
+    for k, champ in zip(FACE_A_FACE, ("net_worth", "creep_kills", "deaths")):
+        if lane:
+            mesures[k] = [releve(moi, BILAN_DE_LANE, champ),
+                          statistics.mean(releve(j, BILAN_DE_LANE, champ) for j in lane)]
     miennes = morts[moi["player_slot"]]
     victoire = moi["team"] == info.get("winning_team")
     return {
@@ -199,6 +208,18 @@ def analyser(partie, compte, noms):
                    "tueur": noms.get(m["tueur"], "?") if m["tueur"] is not None else "sbires ou structure"}
                   for m in miennes],
     }
+
+
+def revue(mesures):
+    """Ce qui a vraiment manqué dans une partie, du plus net au moins net : trois points au plus."""
+    manques = []
+    for k, (moi, reference) in mesures.items():
+        if MESURES[k]:
+            if moi < 0.75 * reference:
+                manques.append((1 - moi / reference, k))
+        elif k != "morts" and moi >= 2 and moi >= 1.5 * reference:  # une seule mort ne prouve rien
+            manques.append((1 - reference / moi, k))
+    return [k for _, k in sorted(manques, reverse=True)[:3]]
 
 
 # ---------------------------------------------------------------- profil et objectif

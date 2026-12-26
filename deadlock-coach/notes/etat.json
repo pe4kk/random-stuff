@@ -2,7 +2,7 @@
  "consommation": [
   {
    "jour": "2026-12-26",
-   "secondes": 4108
+   "secondes": 6304
   }
  ],
  "videos": [
@@ -27,11 +27,11 @@
    "publiee": "2026-10-22",
    "duree": null,
    "vues": 13594,
-   "statut": "a_voir",
+   "statut": "vue",
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 1500,
+   "vu_jusqua": 2400,
    "resumes": [
     {
      "debut": 0,
@@ -62,6 +62,24 @@
      "fin": 1500,
      "modele": "gemini-3-flash-preview",
      "resume": "Cet extrait se concentre sur le rôle de Paradox en tant que 'pick hero' et sur l'optimisation de ses capacités. Le coach insiste sur l'utilisation proactive de l'ultime Paradoxical Swap, soulignant qu'il vaut mieux l'utiliser pour sécuriser un kill ou sa propre survie plutôt que de le garder trop longtemps. Il explique le concept de 'pression passive' : en restant hors de la vue des ennemis, un héros capable d'initier comme Paradox force l'adversaire à jouer prudemment par peur d'une embuscade. L'extrait aborde également des aspects techniques comme le parry lors du farming des camps pour préserver ses points de vie, et des erreurs de prise de décision comme le 'greed' (la gourmandise) lors des duels, où vouloir finir un adversaire à tout prix mène souvent à la mort."
+    },
+    {
+     "debut": 1500,
+     "fin": 1800,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait se concentre sur l'optimisation de Paradox, notamment l'utilisation trop rare de son sort ultime, Paradoxical Swap. Le coach souligne que dans une partie de 43 minutes, le joueur ne l'a utilisé que 12 fois, manquant de nombreuses opportunités de combat. Une analyse stratégique est faite lors d'une pause concernant la défense d'un Walker : il vaut mieux échanger l'objectif contre les ressources ennemies plutôt que de mourir pour le défendre. Côté build, le coach discute de l'efficacité de Siphon par rapport à Lucky Shot et critique l'achat de shred de résistance contre des héros comme Abrams. La précision avec Kinetic Carbine est identifiée comme cruciale, car c'est la source principale de dégâts du héros. Enfin, des concepts de macro comme le proxying et le pivot vers le Rift sont abordés pour améliorer la gestion de la carte."
+    },
+    {
+     "debut": 1800,
+     "fin": 2100,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait montre la fin de partie d'un joueur de Paradox nommé Violet, coaché sur son build, son positionnement et sa macro. Le coach insiste sur l'ordre d'achat des objets (Siphon avant Transcendence) et sur la précision de l'ultime Paradoxical Swap, notamment pour sécuriser le Rejuvenator en swappant de plus loin. En défense finale, l'accent est mis sur la survie (ne pas mourir de façon échelonnée) et l'utilisation de Debuff Remover contre les debuffs de Shiv et Haze. Enfin, le coach conseille à Paradox de délaisser les lignes latérales pour chercher activement des éliminations dans la jungle adverse dès que son ultime est disponible."
+    },
+    {
+     "debut": 2100,
+     "fin": 2400,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Le coach conclut la session en insistant sur la nécessité pour Paradox d'être beaucoup plus actif sur la carte. Il critique le style de jeu passif consistant à farmer de manière isolée (AFK farming), ce qui ne convient pas au rôle de ce héros. Contrairement à des personnages comme Wraith, Seven ou Infernus qui s'appuient massivement sur les dégâts d'arme (M1), Paradox doit participer davantage aux mouvements de l'équipe. Cette passivité est identifiée comme l'erreur principale ayant limité l'impact du joueur. L'activité constante est la clé pour progresser avec ce personnage. Le coach mentionne que c'est la note la plus importante de son analyse globale. Il encourage le joueur à ne pas rester inactif pour peser sur la partie. La vidéo se termine sur un message d'encouragement général pour la suite."
     }
    ]
   },
@@ -202,8 +220,21 @@
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 0,
-   "resumes": []
+   "vu_jusqua": 600,
+   "resumes": [
+    {
+     "debut": 0,
+     "fin": 300,
+     "modele": "gemini-flash-lite-latest",
+     "resume": "Dans cette vidéo, le créateur présente un guide complet et un gameplay commenté sur Paradox dans Deadlock, en mettant en avant les modifications récentes telles que le buff de Kinetic Carbine et le sans temps de rechargement sur l'item All-Swap. Il détaille les combos essentiels de la héraute, notamment l'utilisation du Time Stop combiné au Kinetic Carbine et au Headshot Booster pour infliger de lourds dégâts en début de partie. En phase de lane, l'auteur insiste sur la nécessité de rester prudent lorsqu'on est bas en PV et d'adopter un jeu plus agressif avec un surplus de santé pour dominer les adversaires. Il explique également comment exploiter le Paradoxical Swap avec le Time Stop et les murs pour piéger et éliminer l'ennemi. Enfin, il souligne l'importance d'anticiper les mouvements des ennemis, de contrôler le camp jungle pour sécuriser les ressources et de toujours surveiller la carte pour convertir les avantages en victoire."
+    },
+    {
+     "debut": 300,
+     "fin": 600,
+     "modele": "gemini-flash-lite-latest",
+     "resume": "Dans cet extrait du jeu Deadlock couvrant les minutes 5 à 10, le joueur commente sa partie avec le personnage de Paradox. Il insiste longuement sur l'importance de jouer constamment en supériorité numérique et d'éviter les duels isolés non planifiés. Il explique comment coupler sa compétence Kinetic Carbine avec ses bombes pour maximiser les dégâts tout en restant à distance des ennemis menaçants comme Pocket ou Mo & Krill. Le joueur détaille également la gestion du farm en solo et le partage des vagues de sbires avec ses alliés (Geist) pour optimiser les dégâts en late game. Il aborde la communication constante avec son équipe pour annoncer ses intentions d'attaque ou de repli, l'achat des bonus Sinners Sacrifice pour accélérer l'apparition des sbires, et l'utilisation judicieuse du Fast Zip pour retourner à la base se soigner sans donner d'or à l'adversaire. Enfin, il analyse ses erreurs de positionnement en 1v1 face à des personnages mobiles comme Pocket."
+    }
+   ]
   },
   {
    "id": "8XLFl4vcks0",
@@ -366,12 +397,25 @@
    "publiee": "2026-12-21",
    "duree": null,
    "vues": 1563,
-   "statut": "a_voir",
+   "statut": "vue",
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 0,
-   "resumes": []
+   "vu_jusqua": 600,
+   "resumes": [
+    {
+     "debut": 0,
+     "fin": 300,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cette vidéo présente les fondamentaux et les techniques avancées pour jouer Paradox. Le créateur détaille les pics de puissance (power spikes) à travers des combinaisons d'objets spécifiques pour l'early, le mid et le late game. Il insiste sur l'importance des objets de contre pour survivre en lane et optimiser l'économie. Un combo emblématique, le 'Shurima Shuffle', est expliqué étape par étape pour maximiser les dégâts et le contrôle. La vidéo suggère également une transition stratégique du build Kinetic Carbine vers un build 'nucléaire' centré sur les bombes en fin de partie pour contrer les résistances adverses. Enfin, l'aspect mobilité est abordé avec l'achat crucial de Warp Stone pour pallier l'absence de sorts d'évasion naturels du héros."
+    },
+    {
+     "debut": 300,
+     "fin": 600,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur les stratégies avancées pour Paradox, soulignant son rôle de héros utilitaire et axé sur les objectifs plutôt que de carry pur. Le joueur insiste sur l'importance de l'imprévisibilité lors de l'exécution du combo \"nucléaire\" et recommande l'achat de Slowing Hex pour contrer les héros mobiles. Paradox est présentée comme une excellente option pour le \"backdoor\" grâce aux dégâts massifs de sa Pulse Grenade sur les structures. Une grande vigilance sur la carte est conseillée en raison de sa fragilité face aux héros de corps à corps comme Bebop ou Abrams. Enfin, l'identité de Paradox est définie par sa capacité à créer des opportunités pour son équipe et à soutenir le carry principal plutôt qu'à chercher la gloire individuelle."
+    }
+   ]
   },
   {
    "id": "QyTYqL7dbdI",
