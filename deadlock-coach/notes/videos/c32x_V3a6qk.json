@@ -1,0 +1,171 @@
+{
+ "video": {
+  "id": "c32x_V3a6qk",
+  "titre": "How to Position | Oracle Paradox Coaching",
+  "chaine": "Midknight",
+  "publiee": "",
+  "duree": null,
+  "vues": null,
+  "statut": "a_voir",
+  "essais": 0,
+  "erreur": null,
+  "imposee": 1,
+  "vu_jusqua": 600,
+  "resumes": [
+   {
+    "debut": 0,
+    "fin": 300,
+    "modele": "gemini-3.6-flash",
+    "resume": "Le coach analyse la phase de lane d'un joueur jouant Paradox. Il souligne tout d'abord l'importance de conserver sa bombe (Pulse Grenade) pour détruire rapidement les vagues de sbires et garantir la priorité de lane (wave priority). Il aborde ensuite la gestion des orbes d'âmes, rappelant qu'elles persistent pendant 18 secondes et qu'il ne faut pas subir de dégâts inutiles pour les sécuriser précipitamment. Concernant les déplacements, il pointe l'inefficacité des dashs aériens vers l'avant. Il analyse aussi un décès dans le Secret Shop où un meilleur mouvement et l'utilisation de la parade (parry) auraient permis de survivre. Enfin, il rappelle qu'éviter les stuns adverses est indispensable pour concrétiser un kill."
+   },
+   {
+    "debut": 300,
+    "fin": 600,
+    "modele": "gemini-3.6-flash",
+    "resume": "Dans cet extrait allant de 05:00 à 10:00, le coach analyse le comportement du joueur de Paradox en lane et lors de ses déplacements. Il souligne l'importance d'ajuster son agressivité en fonction du matchup, en particulier contre Vindicta qui possède un potentiel de kill très élevé dès qu'elle débloque son ultime. Le coach valide le fait de lancer l'ultime de Paradox spontanément sans forcément devoir utiliser le Kinetic Carbine avant. Enfin, ils abordent la macrogame et le roaming : les décalages doivent idéalement s'effectuer avant la barre des 5 minutes pour impacter la partie efficacement."
+   }
+  ]
+ },
+ "fiches": [
+  {
+   "heros": "Paradox",
+   "type": "principe",
+   "situation": "Lors du push d'une vague de sbires en phase de lane",
+   "conseil": "Conserve la bombe de Paradox disponible pour nettoyer instantanément la vague et maintenir la priorité de lane.",
+   "erreur": "Utiliser sa bombe au mauvais moment et se retrouver sans moyen rapide de dépiler la vague.",
+   "passage": "Right here if we had bomb up it would be huge for clearing the wave almost instantly",
+   "seconde": 40,
+   "vu": null,
+   "theme": "lane",
+   "importance": 3,
+   "details": "À 00:40, la bombe est en cooldown (26 secondes). En l'absence de cette compétence, le nettoyage de la vague prend trop de temps, ce qui permet aux adversaires de reprendre la priorité sur la lane.",
+   "pourquoi": "La bombe permet de détruire une vague de sbires quasi instantanément et d'imposer son rythme d'agression."
+  },
+  {
+   "heros": "general",
+   "type": "mecanique",
+   "situation": "Lors des déplacements en lane ou en repositionnement",
+   "conseil": "Évite d'utiliser des dashs aériens vers l'avant inefficaces qui gaspillent l'endurance.",
+   "erreur": "Faire un air dash vers l'avant sans gain d'espace ou de positionnement réel.",
+   "passage": "Movement's also a little inefficient, that was a forward air dash which feels bad",
+   "seconde": 58,
+   "vu": null,
+   "theme": "mouvement",
+   "importance": 2,
+   "details": "À 00:58, le joueur effectue un air dash vers l'avant. Le coach souligne que ce mouvement est sous-optimique et inefficace.",
+   "pourquoi": "Utiliser ses dashs inutilement réduit les options de mobilité et gâche de l'endurance en cas de besoin défensif."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Lorsque des orbes d'âmes flottent au-dessus des sbires éliminés",
+   "conseil": "Ne prends pas de mauvais trades pour sécuriser immédiatement les orbes ; nettoie la vague et sécurise l'espace en premier.",
+   "erreur": "Être trop gourmand pour les orbes et encaisser d'importants dégâts en retour.",
+   "passage": "Keep in mind the orbs last 18 seconds",
+   "seconde": 63,
+   "vu": null,
+   "theme": "economie",
+   "importance": 3,
+   "details": "Les orbes d'âmes restent actives pendant 18 secondes. À 01:05, Shiv s'avance pour punir le joueur qui tente de prendre l'orbe. Le joueur aurait dû détruire la vague puis récupérer l'espace au lieu de se précipiter.",
+   "pourquoi": "La fenêtre de 18 secondes laisse amplement le temps de reprendre la zone avant de collecter les orbes en toute sécurité."
+  },
+  {
+   "heros": "general",
+   "type": "mecanique",
+   "situation": "Lorsqu'un ennemi vous surprend dans un espace étroit comme le Secret Shop",
+   "conseil": "Utilise la parade (parry) et optimise tes esquives pour survivre à un assaut rapproché.",
+   "erreur": "Manquer de réactivité défensive et oublier de parer l'attaque adverse dans un lieu confiné.",
+   "passage": "You definitely could have lived there... you could have parried that",
+   "seconde": 128,
+   "vu": "L'action montre le joueur se faire surprendre dans un espace restreint par l'ennemi, tentant de riposter mais subissant des dégâts mortels malgré l'utilisation de compétences.",
+   "theme": "combat",
+   "importance": 3,
+   "details": "À 02:08, le joueur achète Monster Rounds au Secret Shop et se fait surprendre par l'ennemi. Le coach explique qu'un meilleur mouvement et un parry auraient permis de sortir vivant de l'échange.",
+   "pourquoi": "La parade neutralise les coups puissants au corps-à-corps et permet d'éviter la mort dans les espaces clos."
+  },
+  {
+   "heros": "general",
+   "type": "mecanique",
+   "situation": "Lors d'un duel ou d'un push agressif sur un adversaire",
+   "conseil": "Esquive les stuns et contrôles adverses pour maintenir la pression et sécuriser l'élimination.",
+   "erreur": "Prendre un stun évitable au moment de porter le coup de grâce.",
+   "passage": "You shouldn't really have gotten stunned by that... I think you could full kill it",
+   "seconde": 186,
+   "vu": null,
+   "theme": "combat",
+   "importance": 2,
+   "details": "À 03:06, le joueur subit un stun de l'adversaire pendant une séquence d'attaque. Selon le coach, sans cette erreur d'esquive, le kill était assuré.",
+   "pourquoi": "Encaisse un contrôle interrompt le débit de dégâts et permet à l'adversaire de s'en sortir."
+  },
+  {
+   "heros": "Paradox",
+   "type": "principe",
+   "situation": "En laning phase face à des héros agressifs quand la situation devient incertaine.",
+   "conseil": "Ne joue pas de manière trop agressive et ne te compresse pas dans la portée du héros adverse.",
+   "erreur": "S'engager de manière agressive dans l'espace ennemi au lieu de respecter la pression adverse.",
+   "passage": "This is bad. You don't want to be fighting this aggressively.",
+   "seconde": 307,
+   "vu": null,
+   "theme": "lane",
+   "importance": 2,
+   "details": "À 05:07, Paradox s'avance profondément dans l'allée. Si le coéquipier meurt ou perd son positionnement, s'engager agressivement expose le joueur à une punition directe par les laners adverses.",
+   "pourquoi": "S'avancer exagérément sans couverture permet à l'équipe adverse d'infliger d'importants dégâts gratuits."
+  },
+  {
+   "heros": "Paradox",
+   "type": "principe",
+   "situation": "En lane contre Vindicta lorsque celle-ci débloque son ultime.",
+   "conseil": "Respecte la puissance de lane de Vindicta et garde tes distances.",
+   "erreur": "Ne pas respecter le pic de puissance de Vindicta et continuer à farmer près d'elle.",
+   "passage": "You have to respect how strong Silver is in lane.",
+   "seconde": 345,
+   "vu": null,
+   "theme": "matchup",
+   "importance": 3,
+   "details": "Vindicta possède une excellente capacité de chaste et de burst en phase de lane. Une fois son ultime débloqué, elle peut facilement exécuter Paradox si cette dernière ne maintient pas une distance de sécurité.",
+   "pourquoi": "Vindicta a un avantage net en duel à ce stade de la partie et peut éliminer son vis-à-vis dès qu'elle touche son combo."
+  },
+  {
+   "heros": "Paradox",
+   "type": "mecanique",
+   "situation": "Lors d'un engagement d'ultime avec Paradox.",
+   "conseil": "N'hésite pas à lancer ton ultime directement dès qu'une ouverture se présente.",
+   "erreur": "Chercher systématiquement à toucher Kinetic Carbine avant de lancer l'ultime.",
+   "passage": "I like that you're not afraid to just throw an ult without having to hit the carbine first.",
+   "seconde": 428,
+   "vu": "L'action montre le joueur utiliser l'ultime de Paradox dès qu'une opportunité se présente, confirmant le conseil.",
+   "theme": "combat",
+   "importance": 2,
+   "details": "Bien qu'il soit courant d'appliquer Kinetic Carbine au préalable pour préparer le combo, utiliser l'ultime immédiatement surprend l'adversaire et réduit son temps de réaction.",
+   "pourquoi": "Attendre d'aligner une autre compétence peut faire rater la fenêtre d'opportunité pour l'ultime."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "En duel contre un adversaire à fort burst disposant de son ultime.",
+   "conseil": "Ne prends pas de duel risqué contre un ennemi capable de te burst instantanément.",
+   "erreur": "Sous-estimer le potentiel de kill d'un ennemi à mi-vie disposant de ses compétences majeures.",
+   "passage": "If she just hits her combo on you... you should just die.",
+   "seconde": 495,
+   "vu": null,
+   "theme": "combat",
+   "importance": 2,
+   "details": "Un héros comme Vindicta avec son ultime prêt et des points de vie restants peut instantanément éliminer une cible imprudente grâce au mode tir rapide de son combo.",
+   "pourquoi": "Certains héros disposent d'un potentiel de renversement instantané en duel grâce à leurs compétences ultimes."
+  },
+  {
+   "heros": "general",
+   "type": "principe",
+   "situation": "Lors de la planification des décalages (roams) sur la carte.",
+   "conseil": "Effectue tes roams de préférence avant les 5 premières minutes de jeu.",
+   "erreur": "Tarder à effectuer ses premiers roams et décaler trop tard dans la partie.",
+   "passage": "If you're going to roam, this probably should have happened like five minutes ago.",
+   "seconde": 588,
+   "vu": null,
+   "theme": "macro",
+   "importance": 2,
+   "details": "Après la barre des 5 minutes, la phase de lane évolue et les opportunités de surprise ou de gank deviennent plus difficiles à concrétiser sans sacrifier du farm.",
+   "pourquoi": "Les décalages précoces créent un impact maximum sur les autres lanes avant que les adversaires ne se stabilisent."
+  }
+ ]
+}
