@@ -1,0 +1,181 @@
+"""python -m unittest : tests sans réseau, avec de fausses réponses Google."""
+import io
+import json
+import tempfile
+import tomllib
+import unittest
+import urllib.error
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+import coach
+
+HIER = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+VIEUX = (datetime.now(timezone.utc) - timedelta(days=200)).strftime("%Y-%m-%d")
+
+
+def fiche(**k):
+    return {"heros": "Paradox", "type": "principe", "situation": "s", "conseil": "c", "erreur": "e",
+            "passage": "p", "minute": "2:05", "a_revoir": False, **k}
+
+
+def gemini_dit(objet):
+    return json.dumps({"candidates": [{"finishReason": "STOP",
+                       "content": {"parts": [{"text": json.dumps(objet)}]}}]}).encode()
+
+
+def erreur(code, message="x"):
+    return urllib.error.HTTPError("u", code, "r", {},
+                                  io.BytesIO(json.dumps({"error": {"message": message}}).encode()))
+
+
+def details(i, titre="Deadlock Paradox guide", duree="PT10M", date=HIER, vues="5000"):
+    return {"id": i, "snippet": {"title": titre, "channelTitle": "Ch" + i[0], "publishedAt": date + "T00:00:00Z",
+            "liveBroadcastContent": "none"}, "contentDetails": {"duration": duree},
+            "statistics": {"viewCount": vues}}
+
+
+class Google:
+    """Faux serveur : renvoie vidéos, fiches, zooms et règles."""
+    def __init__(self, videos, fiches, verdict="confirme", echec=None):
+        self.videos, self.fiches, self.verdict, self.echec, self.appels = videos, fiches, verdict, echec, []
+
+    def __call__(self, url, cle=None, corps=None, delai=60):
+        self.appels.append((url, corps))
+        if "/models?" in url:
+            return json.dumps({"models": []}).encode()
+        if "/search?" in url:
+            return json.dumps({"items": [{"id": {"videoId": v["id"]}} for v in self.videos]}).encode()
+        if "/videos?" in url:
+            return json.dumps({"items": [v for v in self.videos if v["id"] in url]}).encode()
+        if self.echec:
+            raise self.echec()
+        champs = corps["generationConfig"]["responseJsonSchema"]["properties"]
+        if "verdict" in champs:
+            return gemini_dit({"verdict": self.verdict, "description": "on voit"})
+        if "regles" in champs:
+            return gemini_dit({"regles": [
+                {"titre": "Vraie", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [1, 999]},
+                {"titre": "Inventée", "quoi_faire": "q", "erreur": "e", "verification": "v", "fiches": [999]}],
+                "contradictions": []})
+        return gemini_dit({"est_deadlock": True, "fiches": self.fiches})
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.config = tomllib.loads((coach.ICI / "config.toml").read_text(encoding="utf-8"))
+        self.config.update(videos=[], chaines=[])  # indépendant des choix du joueur
+        self.base = coach.ouvrir_base(":memory:")
+        self.addCleanup(self.base.close)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dossier = Path(tmp.name)
+        self.gemini = coach.Gemini("k", ["m1", "m2"], attente=0)
+
+    def nourrir(self, google):
+        with mock.patch.object(coach, "http", google), mock.patch("builtins.print"):
+            coach.nourrir(self.base, self.gemini, self.config, {"youtube": "y"}, self.dossier)
+
+    def statuts(self):
+        return {l["id"]: l["statut"] for l in self.base.execute("SELECT * FROM videos")}
+
+    def test_formats(self):
+        for lien in ("https://www.youtube.com/watch?v=abcdefghijk&t=3s", "https://youtu.be/abcdefghijk?si=1",
+                     "abcdefghijk", "https://www.youtube.com/watch?list=PL1&v=abcdefghijk"):
+            self.assertEqual(coach.id_video(lien), "abcdefghijk")
+        self.assertIsNone(coach.id_video("https://www.youtube.com/@quelquun"))
+        self.assertEqual(coach.duree_iso("PT1H2M3S"), 3723)
+        self.assertIsNone(coach.duree_iso(None))
+        self.assertEqual(coach.secondes("1:02:03"), 3723)
+        self.assertIsNone(coach.secondes("vers 3 min"))
+
+    def test_flux(self):
+        xml = ('<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/"'
+               ' xmlns="http://www.w3.org/2005/Atom"><entry><yt:videoId>abcdefghijk</yt:videoId><title>T</title>'
+               '<author><name>C</name></author><published>2026-01-02T00:00:00+00:00</published><media:group>'
+               '<media:description>Deadlock</media:description><media:community><media:statistics views="42"/>'
+               '</media:community></media:group></entry></feed>')
+        v, = coach.lire_flux(xml)
+        self.assertEqual((v["id"], v["chaine"], v["publiee"], v["texte"], v["vues"]),
+                         ("abcdefghijk", "C", "2026-01-02", "Deadlock", 42))
+        court = xml.replace("<title>", '<link rel="alternate" href="https://www.youtube.com/shorts/abcdefghijk"/><title>')
+        self.assertFalse(coach.convient(next(coach.lire_flux(court)), {**self.config["limites"],
+                                        "vues_min": 0, "age_max_jours": 99999}))
+        self.assertTrue(coach.convient(v, {**self.config["limites"], "vues_min": 0, "age_max_jours": 99999}))
+
+    def test_fiches_douteuses_rejetees(self):
+        r = {"est_deadlock": True, "fiches": [fiche(), fiche(minute="59:00"), fiche(heros="Haze"),
+                                              fiche(passage=" "), fiche(minute="?"), "n'importe quoi"]}
+        self.assertEqual(len(coach.fiches_valides(r, ["Paradox"], 600)), 1)
+        self.assertEqual(coach.fiches_valides({**r, "est_deadlock": False}, ["Paradox"], 600), [])
+
+    def test_parcours_complet(self):
+        g = Google([details("aaaaaaaaaaa"), details("bbbbbbbbbbb", titre="Database deadlock", duree="PT50S"),
+                    details("ccccccccccc", titre="Autre jeu")], [fiche(a_revoir=True)])
+        self.nourrir(g)
+        self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "vue"})
+        self.assertEqual(self.base.execute("SELECT vu FROM fiches").fetchone()[0], "on voit")
+        texte = (self.dossier / "paradox.md").read_text(encoding="utf-8")
+        self.assertIn("watch?v=aaaaaaaaaaa&t=125s", texte)
+        self.assertNotIn("Inventée", texte)
+        zoom = [c for _, c in g.appels if c and c["contents"][0]["parts"][0].get("videoMetadata", {}).get("fps")][0]
+        self.assertEqual(zoom["contents"][0]["parts"][0]["videoMetadata"]["startOffset"], "121s")
+        avant = len([1 for u, _ in g.appels if "generateContent" in u])
+        self.nourrir(g)  # deuxième passage : rien n'est revu
+        self.assertEqual(len([1 for u, _ in g.appels if "generateContent" in u]), avant)
+
+    def test_zoom_contredit(self):
+        self.nourrir(Google([details("aaaaaaaaaaa")], [fiche(a_revoir=True)], verdict="contredit"))
+        self.assertEqual(self.base.execute("SELECT count(*) FROM fiches").fetchone()[0], 0)
+
+    def test_budget_du_jour(self):
+        self.config["limites"]["minutes_par_jour"] = 25
+        self.nourrir(Google([details(c * 11) for c in "abcd"], [fiche()]))
+        self.assertEqual(sorted(self.statuts().values()), ["a_voir", "a_voir", "vue", "vue"])
+
+    def test_quota_epuise_ne_fait_pas_abandonner(self):
+        g = Google([details("aaaaaaaaaaa"), details("bbbbbbbbbbb")], [], echec=lambda: erreur(429))
+        for _ in range(4):
+            self.gemini.modeles = ["m1", "m2"]
+            self.nourrir(g)
+        self.assertEqual(set(self.statuts().values()), {"a_voir"})
+        # La vidéo qui bloque passe derrière l'autre à chaque fois.
+        self.assertEqual([l[0] for l in self.base.execute("SELECT essais FROM videos")], [2, 2])
+
+    def test_cle_refusee_arrete_tout(self):
+        def http(url, *a, **k):
+            raise erreur(400, "API key not valid")
+        with self.assertRaises(coach.Erreur):
+            self.nourrir(http)
+        self.assertEqual(self.statuts(), {})
+
+    def test_video_illisible_abandonnee(self):
+        g = Google([details("aaaaaaaaaaa")], [], echec=lambda: erreur(400))
+        for _ in range(3):
+            self.nourrir(g)
+        self.assertEqual(self.statuts(), {"aaaaaaaaaaa": "abandonnee"})
+
+    def test_modele_de_secours(self):
+        def http(url, *a, **k):
+            if "/m1:" in url:
+                raise erreur(404)
+            return gemini_dit({"ok": 1})
+        with mock.patch.object(coach, "http", http):
+            self.assertEqual(self.gemini.json([], {}), {"ok": 1})
+
+    def test_build_perime(self):
+        self.base.execute("INSERT INTO videos(id,publiee) VALUES('v',?)", (VIEUX,))
+        for t in ("build", "principe"):
+            self.base.execute("INSERT INTO fiches(video,heros,type) VALUES('v','Paradox',?)", (t,))
+        self.assertEqual([f["type"] for f in coach.fiches_utiles(self.base, "Paradox", self.config["limites"])],
+                         ["principe"])
+
+    def test_imposee_sans_cle(self):
+        self.config["videos"] = ["https://youtu.be/abcdefghijk"]
+        coach.decouvrir(self.base, self.config, {})
+        self.assertEqual(self.statuts(), {"abcdefghijk": "a_voir"})
+
+
+if __name__ == "__main__":
+    unittest.main()

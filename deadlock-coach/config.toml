@@ -1,0 +1,50 @@
+# Réglages du coach. Modifiable avec le Bloc-notes.
+
+heros = ["Paradox", "Violet"]
+
+# Recherches YouTube lancées à chaque passage (il faut la clé YouTube).
+# {heros} est remplacé par chacun de tes héros.
+recherches = [
+  "Deadlock {heros} guide",
+  "Deadlock {heros} coaching",
+  "Deadlock {heros} gameplay commentary",
+  "Deadlock tips common mistakes",
+]
+
+# Chaînes à suivre (sans clé). Sur YouTube : page de la chaîne > « ...plus » >
+# Partager la chaîne > Copier l'ID de la chaîne. L'ID commence par UC.
+chaines = [
+  "UCPAdg0t1CEuMRTzbzRHMCXw",  # Midknight : coachings
+  "UC4qvHOve6iZSMqPzo77au4A",  # Tangerine : parties commentées
+  "UCPYJLrKiUU8u4JeZ-QmETNg",  # Paz : guides et macro
+  "UCtHJA3hcQiBEi2DcXhsX0Tw",  # DuckFilms : macro
+  "UCHp2wNAk3cOzgtksJPG2sQQ",  # Shotty : fondamentaux
+  "UCxJ9JO1hiP3ZPXbUejGXqIg",  # Ando : Paradox
+]
+
+# Vidéos imposées : elles passent en premier. Colle simplement les liens.
+videos = [
+  # Paradox
+  "https://www.youtube.com/watch?v=19gKDmxn0Gc",  # You Can't Just Farm, coaching (Midknight)
+  "https://www.youtube.com/watch?v=8NgjimzR8HY",  # Partie commentée (Tangerine)
+  "https://www.youtube.com/watch?v=c32x_V3a6qk",  # How to Position, coaching (Midknight)
+  "https://www.youtube.com/watch?v=OBudvZQlCpc",  # 10 Tips (Ando)
+  # Violet
+  "https://www.youtube.com/watch?v=mOyPbucB8NI",  # Guide (Eskay)
+  "https://www.youtube.com/watch?v=kW6zL2_22X4",  # Guide complet (Paz)
+  "https://www.youtube.com/watch?v=jKqXJfRawzc",  # 20 tips (AndrewChicken)
+  "https://www.youtube.com/watch?v=WXtUARTbHW8",  # Déplacements (pinnkpawz)
+]
+
+[limites]
+minutes_par_jour = 180      # Gemini gratuit : 8 h de YouTube par jour au maximum
+duree_min = 4               # en minutes : écarte les Shorts
+duree_max = 40              # en minutes : les vidéos plus longues sont ignorées
+vues_min = 300              # écarte les vidéos quasi inconnues
+age_max_jours = 365         # une vidéo plus vieille est ignorée
+age_max_build_jours = 60    # un conseil de build expire vite, un principe non
+zooms_par_video = 3         # passages revus image par image
+
+[ia]
+# Essayés dans l'ordre : si l'un est indisponible ou épuisé, on passe au suivant.
+modeles = ["gemini-flash-latest", "gemini-flash-lite-latest"]

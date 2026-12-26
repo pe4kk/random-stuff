@@ -1,0 +1,4 @@
+# Copie ce fichier sous le nom cles.toml, puis colle tes clés.
+# cles.toml est ignoré par git : il ne doit jamais être publié.
+gemini = ""    # obligatoire  : https://aistudio.google.com/apikey
+youtube = ""   # recommandée : recherche automatique de vidéos (voir README)
