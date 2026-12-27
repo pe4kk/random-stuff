@@ -4,9 +4,9 @@
   "quoi_faire": "Le but : prendre plus de souls que lui, sans risquer ta vie.",
   "erreur": "Chercher un kill à tout prix dans les deux premières minutes.",
   "pour": ["sbires9", "morts9", "souls9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 215}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 215, "quoi": "tirer, sbires, orbes"}],
   "groupe": "Premières minutes",
-  "schema": {"type": "suite", "etapes": [["Vindicta", "Tire de loin", "Sur le héros en face"], ["tire sur un sbire", "Tue les sbires", "Avant tout le reste"], ["orbe", "Tire sur les orbes", "Les tiennes pour les prendre, les siennes pour les bloquer"]]},
+  "schema": {"type": "suite", "etapes": [[{"photo": "avenue", "pions": [["toi", 20, 46, null, 1.5], ["ennemi", 80, 24, "Haze", 1.5]], "fleches": [["tir toi", 31, 41, 69, 28]]}, "Tire de loin", "Sur le héros en face"], ["tire sur un sbire", "Tue les sbires", "Avant tout le reste"], ["orbe", "Tire sur les orbes", "Les tiennes pour les prendre, les siennes pour les bloquer"]]},
   "quand": [{"minute": [0, 2.5]}]
  },
  {
@@ -14,7 +14,7 @@
   "quoi_faire": "Compte ta vie et celle de ton allié contre celle des deux adversaires. Attaque quand vous avez l'avantage, recule quand vous ne l'avez plus.",
   "erreur": "Regarder seulement ta barre de vie. Perdre un échange, c'est aussi perdre des souls ensuite.",
   "pour": ["morts9", "souls9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 30}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 30, "quoi": "compter les vies du duo"}],
   "groupe": "Échanger des coups",
   "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 90], ["Dynamo", 20]], "eux": [["Haze", 75], ["Seven", 80]], "legende": "Tu attaques parce que ta vie est haute, alors que ton duo est presque mort."}, {"ton": "bien", "nous": [["toi", 75], ["Dynamo", 80]], "eux": [["Haze", 35], ["Seven", 50]], "legende": "Vous attaquez quand vous avez plus de vie qu’eux, à deux."}]},
   "quand": [{"minute": [0, 10], "allies": [1, null], "ennemis": [2, null]}]
@@ -45,7 +45,7 @@
   "quoi_faire": "Les orbes de souls restent 18 secondes. Tue d'abord les sbires, prends l'espace, puis récupère-les.",
   "erreur": "Te précipiter sur une orbe et prendre des dégâts gratuits.",
   "pour": ["souls9", "morts9"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 63}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 63, "quoi": "la vague d'abord"}],
   "groupe": "Farmer",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu fonces sur l’orbe, sous leurs tirs.", "pions": [["image", 58, 34, "orbe", 1.1], ["sbires_e", 72, 40], ["ennemi", 84, 30, "Haze"], ["toi", 24, 34]], "fleches": [["toi", 32, 34, 51, 34], ["tir ennemi", 78, 31, 64, 33]], "photo": "avenue"}, {"ton": "bien", "legende": "1. La vague. 2. L’orbe, elle attend 18 secondes.", "pions": [["image", 56, 24, "orbe", 1.1], ["sbires_e", 62, 48], ["ennemi", 88, 18, "Haze"], ["toi", 20, 34]], "fleches": [["tir toi", 28, 37, 54, 47], ["toi", 27, 31, 49, 25]], "numeros": [[41, 48, "1"], [38, 22, "2"]], "photo": "avenue"}]}
  },
@@ -63,7 +63,7 @@
   "quoi_faire": "Avant d'aller aider une autre lane, envoie d'abord ta vague chez l'ennemi.",
   "erreur": "Partir en laissant la vague chez toi : tu perds des souls et ton Guardian.",
   "pour": ["structures", "souls9"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 617, "quoi": "pousser avant de partir"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 705, "quoi": "un autre exemple"}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 617, "quoi": "pousser avant de partir"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 705, "quoi": "pousser, puis tourner"}],
   "details": "Midknight conseille de tourner surtout avant 5 minutes. À 10 minutes, quitter ta lane sans prendre un Guardian en échange n'est pas rentable.",
   "groupe": "Farmer",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu pars sans pousser ta vague : ton Guardian est frappé.", "vue": [0.68, 0.53, 0.48], "pions": [["sbires_e", 0.835, 0.555], ["toi", 0.74, 0.56]], "fleches": [["toi", 0.71, 0.555, 0.56, 0.53]]}, {"ton": "bien", "legende": "1. Envoie la vague chez eux. 2. Pars aider.", "vue": [0.68, 0.53, 0.48], "pions": [["sbires", 0.872, 0.45], ["toi", 0.79, 0.5]], "fleches": [["allie", 0.845, 0.55, 0.865, 0.475], ["toi", 0.76, 0.505, 0.56, 0.525]], "numeros": [[0.89, 0.51, "1"], [0.66, 0.485, "2"]]}]}
@@ -102,7 +102,7 @@
   "quoi_faire": "Mieux vaut un aller-retour à la base que mourir sous ton Guardian.",
   "erreur": "Rester avec très peu de vie : tu invites l'ennemi à venir te tuer.",
   "pour": ["morts9", "enchainee"],
-  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 225}],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 225, "quoi": "rentrer à temps"}],
   "groupe": "Échanger des coups",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes blessé sous ton Guardian : ils viennent te tuer.", "vue": [0.79, 0.61, 0.38], "pions": [["toi", 0.835, 0.63, null, 1, 15], ["ennemi", 0.88, 0.55, "Haze"], ["ennemi", 0.8, 0.53, "Seven"]], "fleches": [["ennemi", 0.87, 0.578, 0.852, 0.606]]}, {"ton": "bien", "legende": "Tu rentres le long de ta lane et tu reviens entier.", "vue": [0.64, 0.76, 0.56], "pions": [["toi", 0.795, 0.67, null, 1, 15], ["ennemi", 0.85, 0.55, "Haze"]], "fleches": [["toi", 0.775, 0.705, 0.721, 0.745, 0.6, 0.785, 0.52, 0.815, 0.475, 0.86]]}]},
   "quand": [{"minute": [0, 12], "vie": [0, 40]}]
@@ -122,17 +122,17 @@
   "quoi_faire": "Repère quand ton héros devient dangereux (une compétence, un objet) et garde les vrais échanges pour ce moment.",
   "erreur": "Forcer des duels avant d'avoir ce qu'il te faut.",
   "pour": ["morts9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 100}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 100, "quoi": "l'exemple de Vindicta"}],
   "details": "Exemple de la vidéo : Vindicta farme jusqu'à son ultime, puis domine sa lane.",
   "groupe": "Échanger des coups",
-  "schema": {"type": "suite", "etapes": [["sbire arrive", "Avant", "Farme et reste prudent"], ["Assassinate", "Ton moment fort", "Exemple : l’ultime de Vindicta"], ["Vindicta", "Après", "Cherche les échanges"]]}
+  "schema": {"type": "suite", "etapes": [["vague", "Avant", "Farme et reste prudent"], ["Assassinate", "Ton moment fort", "Exemple : l’ultime de Vindicta"], [{"photo": "place", "pions": [["toi", 20, 46, null, 1.5], ["ennemi", 80, 24, "Haze", 1.5]], "fleches": [["toi", 31, 41, 68, 28]]}, "Après", "Cherche les échanges"]]}
  },
  {
   "titre": "Tu perds tes échanges : deuxième objet défensif",
   "quoi_faire": "Ton deuxième achat doit te garder en vie, pas ajouter des dégâts.",
   "erreur": "Continuer à acheter des dégâts alors que tu passes ton temps à reculer.",
   "pour": ["morts9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 415}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 415, "quoi": "acheter de la défense"}],
   "details": "Pour le premier achat : Monster Rounds, High-Velocity Rounds ou Mystic Burst.",
   "groupe": "Achats",
   "schema": {"type": "choix", "lignes": [["signe coeur", "Tu manques de vie", "Extra Health", "Extra Health"], ["signe goutte", "Tu perds un peu de vie, souvent", "Extra Regen", "Extra Regen"], ["signe croix", "Tu dois te soigner sans rentrer", "Healing Rite", "Healing Rite"]]},
@@ -143,9 +143,9 @@
   "quoi_faire": "Si tu as Healing Rite ou de la régénération, fais le tour des caisses pendant que ta vie remonte.",
   "erreur": "Rentrer à la base alors que tu pouvais te soigner en farmant.",
   "pour": ["souls9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 450}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 450, "quoi": "se soigner aux caisses"}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["Healing Rite", "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["retour en lane", "Reviens en lane", "Soigné, avec des souls"]]}
+  "schema": {"type": "suite", "etapes": [[{"photo": "couloir", "pions": [["toi", 32, 40, null, 1.7], ["image", 70, 34, "Healing Rite", 1.7]]}, "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["retour en lane", "Reviens en lane", "Soigné, avec des souls"]]}
  },
  {
   "titre": "Retiens les horaires du début",
@@ -184,7 +184,7 @@
   "erreur": "Mourir pour un Guardian déjà condamné : ils ont le Guardian et le kill.",
   "details": "Le Guardian tombé, ils ont accès à plus de bonus. Ta mort en plus agrandit encore l'écart.",
   "pour": ["morts9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 900}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 900, "quoi": "sauver sa vie"}],
   "groupe": "Défendre ton Guardian",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes : ils prennent le Guardian et le kill.", "vue": [0.79, 0.64, 0.4], "pions": [["toi", 0.835, 0.615], ["ennemi", 0.87, 0.555, "Haze"], ["ennemi", 0.8, 0.545, "Seven"], ["sbires_e", 0.835, 0.535]]}, {"ton": "bien", "legende": "Tu recules vers ton Walker : ils n’ont que le Guardian.", "vue": [0.79, 0.67, 0.4], "pions": [["toi", 0.8, 0.68], ["ennemi", 0.87, 0.565, "Haze"], ["ennemi", 0.79, 0.565, "Seven"]], "fleches": [["toi", 0.795, 0.705, 0.775, 0.735]]}]}
  },
@@ -225,7 +225,7 @@
   "erreur": "Oublier cette zone : c'est un trajet très court pour quelques centaines de souls.",
   "details": "Le passage montré dans la vidéo est celui de la lane du milieu.",
   "pour": ["souls9"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1295}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1295, "quoi": "les caisses des égouts"}],
   "groupe": "Farmer",
   "schema": {"type": "scenes", "scenes": [{"legende": "1. L’escalier est juste derrière ton Guardian, au milieu.", "vue": [0.49, 0.62, 0.34], "zones": [["bien", 0.487, 0.625, 0.03]], "pions": [["toi", 0.55, 0.6]], "fleches": [["toi", 0.535, 0.605, 0.512, 0.618]], "textes": [[0.487, 0.685, "Escalier", "bien"]]}, {"legende": "2. En bas, casse toutes les caisses, puis remonte.", "photo": "égouts", "zones": [["toi", 31, 51, 10], ["toi", 85, 52, 17]], "textes": [[50, 64, "Caisses (décor de Noël)"]]}]}
  },

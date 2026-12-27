@@ -23,7 +23,7 @@
   "quoi_faire": "Tu lui as pris la moitié de sa vie et ça tourne mal ? Recule, tu as déjà gagné l'échange.",
   "erreur": "Forcer le kill jusqu'à mourir.",
   "pour": ["morts", "isolee"],
-  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1455}],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1455, "quoi": "s'arrêter à temps"}],
   "groupe": "Pendant le combat",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu forces le kill : tu meurs juste avant lui.", "photo": "taxi", "pions": [["toi", 38, 44, null, 1, 5], ["ennemi", 64, 40, "Haze", 1, 20]], "fleches": [["tir ennemi", 56, 40, 46, 43]]}, {"ton": "bien", "legende": "Il a perdu la moitié de sa vie : tu recules, tu as gagné l’échange.", "photo": "taxi", "pions": [["depart", 58, 42], ["toi", 18, 48, null, 1, 45], ["ennemi", 84, 38, "Haze", 1, 50]], "fleches": [["toi", 50, 43, 26, 47]], "textes": [[40, 60, "Tu recules", "toi"]]}]},
   "quand": [{"ennemis": [1, 1], "vie": [0, 60], "duree": [30, null]}]
@@ -61,7 +61,7 @@
   "quoi_faire": "Mets-toi à couvert dès le son.",
   "erreur": "Rester dehors, là où elle peut lâcher quelqu'un sur toi.",
   "pour": [],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1455}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1455, "quoi": "rentrer à l'abri"}],
   "groupe": "Pendant le combat",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "photo": "ivy", "pions": [["toi", 14, 50], ["ennemi", 82, 18, "Ivy"]], "fleches": [["ennemi", 73, 22, 24, 44]], "textes": [[60, 64, "Dehors", "mal"]]}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "photo": "couloir", "pions": [["toi", 20, 50]], "textes": [[62, 60, "Dans un bâtiment", "bien"]]}]},
   "quand": [{"tueur": ["Ivy"], "minute": [8, null]}]

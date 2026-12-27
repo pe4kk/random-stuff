@@ -150,7 +150,7 @@ function scene(s, ctx) {
     trait("circle", {cx: X(x), cy: Y(y), r: nombre(r) * e, fill: COULEURS[ton] ?? COULEURS.neutre, "fill-opacity": .2, stroke: COULEURS[ton] ?? COULEURS.neutre, "stroke-width": 2, "stroke-dasharray": "5 4"}),
     nom ? texteSvg(nom, X(x), Y(y) + nombre(r) * e + 15) : null);
   for (const [x1, y1, x2, y2, nom] of s.barres ?? []) mettre(
-    trait("line", {x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: "#6fd6f2", "stroke-width": 6, "stroke-linecap": "round"}),
+    trait("line", {x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: "#6fd6f2", "stroke-width": 8, "stroke-linecap": "round"}),
     nom ? texteSvg(nom, (X(x1) + X(x2)) / 2, Math.max(Y(y1), Y(y2)) + 18) : null);
   for (const [genre, ...p] of s.fleches ?? []) {
     const tir = genre.startsWith("tir"), qui = tir ? genre.slice(4) || "toi" : genre, c = COULEURS[qui] ?? COULEURS.neutre;
@@ -161,7 +161,15 @@ function scene(s, ctx) {
   }
   let a = 0, n = 0;
   const pions = (s.pions ?? []).map(([genre, x, y, nom, taille, vie]) => ({genre, nom, vie, x: X(x), y: Y(y), r: (nombre(taille) || 1) * (vue ? 16 : 21)}));
-  if (vue) ecarter(pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires")), 33);
+  if (vue) {
+    const heros = pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires"));
+    ecarter(heros, 33);
+    for (const p of heros) for (const q of poses) {  // un héros ne cache pas une structure
+      const dx = p.x - q.x || .01, dy = p.y - q.y || .01, d = Math.hypot(dx, dy), mini = q.r + p.r + 1;
+      if (p.genre !== "toi" && d < mini) { p.x = q.x + dx * mini / d; p.y = q.y + dy * mini / d; }
+    }
+    ecarter(heros, 33);
+  }
   for (const {genre, nom, vie, x: px, y: py, r} of pions) {
     if (genre === "?") { mettre(trait("rect", {x: px - 13, y: py - 13, width: 26, height: 26, rx: 5, fill: "#2a1f1d", stroke: COULEURS.ennemi, "stroke-width": 2, "stroke-dasharray": "4 3"}), texteSvg("?", px, py + 7, {class: "t gros"})); continue; }
     if (genre === "image" && Object.hasOwn(PHOTOS, nom)) {
@@ -214,6 +222,7 @@ function legende(s) {
 }
 // Un objet, un héros, ou une photo du jeu. « mort Haze » : son portrait éteint.
 function icone(nom, ctx, taille = 44, large = false) {
+  if (typeof nom === "object") return el("span", "case photo", scene({hauteur: 240, ...nom}, ctx));  // une petite scène en guise d'image
   if (Object.hasOwn(PHOTOS, nom)) {
     const l = 150, h = large ? 100 : 150;
     return el("span", large ? "case photo" : "case photo carree", trait("svg", {viewBox: `0 0 ${l} ${h}`, "aria-hidden": "true"}, photo(nom, l, h, !large)));
@@ -234,7 +243,7 @@ const GENRES = {
   // Une ou deux scènes côte à côte.
   scenes: (s, ctx) => el("div", "scenes", ...varier(s, ctx, c => s.scenes.map(x => el("figure", x.ton ?? "", scene(x, c), legende(x))))),
   // Un enchaînement : combo, liste à cocher, étapes.
-  suite: (s, ctx) => el("ol", s.etapes.some(e => Object.hasOwn(PHOTOS, e[0])) ? "suite imagee" : "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
+  suite: (s, ctx) => el("ol", s.etapes.some(e => e[0].pions || Object.hasOwn(PHOTOS, e[0])) ? "suite imagee" : "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
     el("li", "", icone(nom, ctx, 64, true), el("b", "", titre), texte ? el("span", "", texte) : null, touche ? el("kbd", "", touche) : null))),
   // Les étapes d'un build.
   paliers: (s, ctx) => el("ol", "paliers", ...s.colonnes.map(([nom, objets, texte]) =>
@@ -266,7 +275,7 @@ const GENRES = {
 };
 // Les chaînes dont viennent les photos, avec un lien vers la vidéo.
 function credits(s) {
-  const noms = [...(s.scenes ?? []).map(x => x.photo), ...(s.etapes ?? []).map(e => e[0]), ...(s.lignes ?? []).flatMap(e => [e[0], e[2]]), ...(s.moments ?? []).map(e => e[1])];
+  const noms = [...(s.scenes ?? []).map(x => x.photo), ...(s.etapes ?? []).map(e => e[0].photo ?? e[0]), ...(s.lignes ?? []).flatMap(e => [e[0], e[2]]), ...(s.moments ?? []).map(e => e[1])];
   const vues = [...new Map(noms.filter(n => n && Object.hasOwn(PHOTOS, n)).map(n => [PHOTOS[n][0], PHOTOS[n][5]]))];
   return vues.length ? el("p", "credits", vues.length > 1 ? "Images du jeu : " : "Image du jeu : ", ...vues.flatMap(([video, chaine], i) => {
     const a = el("a", "", vues.filter(v => v[1] === chaine).length > 1 ? `${chaine} (${1 + vues.slice(0, i).filter(v => v[1] === chaine).length})` : chaine); a.href = `https://www.youtube.com/watch?v=${video}`; a.target = "_blank"; a.rel = "noopener";

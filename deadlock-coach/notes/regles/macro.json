@@ -14,7 +14,7 @@
   "quoi_faire": "Avant d'avancer sur une lane, regarde combien d'ennemis tu vois sur la carte. S'il en manque beaucoup, n'avance pas.",
   "erreur": "Pousser alors que tes vagues sont mauvaises et que personne n'est visible.",
   "pour": ["isolee", "inferiorite"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1275}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1275, "quoi": "pousser sans savoir"}],
   "groupe": "Attaquer",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu avances alors que 4 ennemis ont disparu.", "vue": [0.5, 0.42, 1.05], "pions": [["toi", 0.85, 0.4], ["ennemi", 0.17, 0.4], ["ennemi", 0.5, 0.36], ["?", 0.68, 0.34], ["?", 0.74, 0.26], ["?", 0.72, 0.44], ["?", 0.64, 0.24]], "fleches": [["toi", 0.84, 0.36, 0.81, 0.31]]}, {"ton": "bien", "legende": "Tu en vois 5, tous loin de toi : tu avances.", "vue": [0.5, 0.42, 1.05], "pions": [["toi", 0.85, 0.4], ["ennemi", 0.13, 0.44], ["ennemi", 0.2, 0.36], ["ennemi", 0.27, 0.42], ["ennemi", 0.44, 0.34], ["ennemi", 0.53, 0.42], ["?", 0.6, 0.22]], "fleches": [["toi", 0.84, 0.36, 0.81, 0.31]]}]},
   "quand": [{"chez_eux": true, "allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}]
@@ -24,7 +24,7 @@
   "quoi_faire": "Quand les ennemis se regroupent d'un côté, prends quelque chose de l'autre : lane, jungle ou structure.",
   "erreur": "Foncer là où ils t'attendent.",
   "pour": ["structures", "inferiorite"],
-  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 815}],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 815, "quoi": "le côté fort, le côté faible"}],
   "groupe": "Attaquer",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous foncez là où ils sont cinq.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.3, 0.5], ["allie", 0.36, 0.52], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.28, 0.47, 0.25, 0.44]]}, {"ton": "bien", "legende": "Ils sont à gauche : prends le Walker à droite.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.8, 0.44], ["allie", 0.87, 0.46], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.8, 0.4, 0.8, 0.31]]}]},
   "quand": [{"chez_eux": true, "ecart": [1, null], "minute": [9, null]}]
@@ -34,7 +34,7 @@
   "quoi_faire": "Pas besoin de soin ? Achète au Secret Shop le plus proche et reste dans l'action.",
   "erreur": "Rentrer à la base avec toute ta vie juste pour un objet.",
   "pour": ["souls20"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1310, "quoi": "éviter le retour"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 525, "quoi": "un autre exemple"}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1310, "quoi": "éviter le retour"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 525, "quoi": "ne pas rentrer à la base"}],
   "groupe": "Farmer et acheter",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu rentres à la base avec toute ta vie : tu quittes l’action.", "vue": [0.5, 0.72, 0.75], "calques": ["lanes", "structures", "boutiques"], "pions": [["toi", 0.6, 0.58]], "fleches": [["toi", 0.585, 0.61, 0.5, 0.72, 0.47, 0.88]]}, {"ton": "bien", "legende": "Le Secret Shop est à deux pas : tu restes dans l’action.", "vue": [0.655, 0.57, 0.3], "calques": ["lanes", "structures", "boutiques"], "pions": [["toi", 0.605, 0.62]], "fleches": [["toi", 0.628, 0.602, 0.665, 0.568]], "textes": [[0.6823, 0.522, "Secret Shop"]]}]},
   "quand": [{"souls": [1600, null], "part_souls": [15, null]}]
@@ -47,7 +47,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1003, "quoi": "quand le lancer"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1535, "quoi": "jamais seul"}],
   "details": "Si l'ennemi arrive, arrêtez tous de frapper le boss et battez-vous. Continuer à taper le boss a fait perdre le combat dans l'exemple.",
   "groupe": "Objectifs",
-  "schema": {"type": "suite", "etapes": [["mort Haze", "Un ennemi mort", "Vous êtes plus nombreux"], ["sbire", "Vagues poussées", "Les lanes avancent seules"], ["fosse", "Équipe réunie", "Lancez le Mid Boss ensemble"], ["Seven", "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
+  "schema": {"type": "suite", "etapes": [["mort Haze", "Un ennemi mort", "Vous êtes plus nombreux"], [{"vue": [0.5, 0.42, 0.86], "calques": ["lanes", "structures"], "pions": [["sbires", 0.16, 0.5], ["sbires", 0.5, 0.5], ["sbires", 0.86, 0.51]], "fleches": [["allie", 0.165, 0.465, 0.2, 0.33], ["allie", 0.5, 0.46, 0.55, 0.24], ["allie", 0.865, 0.47, 0.84, 0.34]]}, "Vagues poussées", "Les lanes avancent seules"], ["fosse", "Équipe réunie", "Lancez le Mid Boss ensemble"], [{"photo": "angle", "pions": [["ennemi", 38, 34, "Haze", 1.6], ["ennemi", 68, 34, "Seven", 1.6]]}, "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
  },
  {
   "titre": "Ils ont le Rejuvenator : joue prudent",
@@ -66,7 +66,7 @@
   "pour": ["enchainee"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1985, "quoi": "mourir un par un"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1992, "quoi": "se soigner au spawn"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2035, "quoi": "tenir la hauteur"}],
   "groupe": "Défendre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu reviens seul, tu meurs seul. Et ainsi de suite.", "vue": [0.46, 0.82, 0.46], "pions": [["toi", 0.45, 0.86], ["ennemi", 0.42, 0.74], ["ennemi", 0.5, 0.74], ["ennemi", 0.46, 0.7]], "fleches": [["toi", 0.452, 0.835, 0.458, 0.765]]}, {"ton": "bien", "legende": "Attends ton équipe, puis défendez ensemble.", "vue": [0.46, 0.82, 0.46], "pions": [["toi", 0.41, 0.83], ["allie", 0.46, 0.85], ["allie", 0.51, 0.83], ["allie", 0.45, 0.89], ["ennemi", 0.42, 0.7], ["ennemi", 0.5, 0.7]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu reviens seul, tu meurs seul. Et ainsi de suite.", "vue": [0.46, 0.8, 0.46], "pions": [["toi", 0.44, 0.8], ["ennemi", 0.4, 0.7], ["ennemi", 0.5, 0.7], ["ennemi", 0.45, 0.67]], "fleches": [["toi", 0.44, 0.77, 0.442, 0.725]]}, {"ton": "bien", "legende": "Attends ton équipe, puis défendez ensemble.", "vue": [0.46, 0.8, 0.46], "pions": [["toi", 0.44, 0.79], ["allie", 0.38, 0.81], ["allie", 0.5, 0.81], ["allie", 0.5, 0.88], ["ennemi", 0.4, 0.68], ["ennemi", 0.5, 0.68]]}]},
   "quand": [{"lieu": ["base"], "revenu": true, "duree": [0, 90]}, {"lieu": ["base"], "allies": [0, 1], "ennemis": [2, null]}]
  },
  {

@@ -150,6 +150,6 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1585, "quoi": "le mur sur le Rejuvenator"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1618, "quoi": "la bombe dans la fosse"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1595, "quoi": "rester en retrait"}],
   "groupe": "Objectifs",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu descends dans la fosse : tu es coincé.", "photo": "fosse", "pions": [["toi", 50, 46], ["ennemi", 30, 34, "Haze"], ["ennemi", 70, 34, "Seven"], ["ennemi", 66, 54, "Bebop"]]}, {"ton": "bien", "legende": "Reste au bord : mur sur le Rejuvenator, bombe dans la fosse.", "photo": "fosse", "pions": [["toi", 14, 56], ["ennemi", 62, 46, "Haze"], ["ennemi", 66, 28, "Seven"]], "barres": [[42, 24, 42, 46]], "zones": [["violet", 62, 40, 15]], "fleches": [["tir toi", 21, 50, 37, 38]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu descends dans la fosse : tu es coincé.", "photo": "fosse", "pions": [["toi", 50, 46], ["ennemi", 30, 34, "Haze"], ["ennemi", 70, 34, "Seven"], ["ennemi", 66, 54, "Bebop"]]}, {"ton": "bien", "legende": "Reste au bord : mur sur le Rejuvenator, bombe dans la fosse.", "photo": "fosse", "pions": [["toi", 14, 56], ["ennemi", 62, 46, "Haze"], ["ennemi", 66, 28, "Seven"]], "barres": [[42, 24, 42, 46, "Ton mur"]], "zones": [["violet", 62, 40, 15, "Ta bombe"]], "fleches": [["tir toi", 21, 50, 37, 38]]}]}
  }
 ]

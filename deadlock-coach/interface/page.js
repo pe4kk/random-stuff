@@ -213,7 +213,14 @@ function courbe(p) {
   const pts = [[0, 0, 0], ...p.courbe];
   for (const [i, c] of [[2, COULEURS.allie], [1, COULEURS.toi]]) s.append(trait("polyline", {points: pts.map(q => `${X(q[0])},${Y(q[i])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round"}));
   const a = t => { const i = Math.max(1, pts.findIndex(q => q[0] >= t)), [u, v] = [pts[i - 1], pts[i]], f = (t - u[0]) / (v[0] - u[0]); return [1, 2].map(k => u[k] + f * (v[k] - u[k])); };
-  p.morts.forEach((m, i) => { const t = Math.min(m.seconde, fin); s.append(trait("circle", {cx: X(t), cy: Y(a(t)[0]), r: 8, fill: "#10171a", stroke: COULEURS.mal, "stroke-width": 2}), texteSvg(i + 1, X(t), Y(a(t)[0]) + 4, {class: "axe fort"})); });
+  const posees = [];
+  p.morts.forEach((m, i) => {
+    const t = Math.min(m.seconde, fin), x = X(t), sol = Y(a(t)[0]);
+    let y = sol; while (y > 12 && posees.some(q => Math.hypot(q[0] - x, q[1] - y) < 19)) y -= 4;  // deux morts proches : la seconde monte
+    posees.push([x, y]);
+    if (sol - y > 8) s.append(trait("line", {x1: x, x2: x, y1: y, y2: sol, stroke: COULEURS.mal, "stroke-width": 1.5}));
+    s.append(trait("circle", {cx: x, cy: y, r: 8, fill: "#10171a", stroke: COULEURS.mal, "stroke-width": 2}), texteSvg(i + 1, x, y + 4, {class: "axe fort"}));
+  });
   const [moi, eux] = p.courbe.at(-1).slice(1), ecart = Math.abs(Y(moi) - Y(eux)) < 34 ? 17 - Math.abs(Y(moi) - Y(eux)) / 2 : 0, haut = moi >= eux ? -1 : 1;
   for (const [mot, v, c, k] of [["Toi", moi, COULEURS.toi, haut], ["Coéquipiers", eux, COULEURS.allie, -haut]]) {
     const y = Y(v) + k * ecart;
@@ -372,7 +379,7 @@ function liens(regle) {
   return el("div", "videos", ...Object.values(videos).map(passages => {
     const [s] = passages, vue = image(`https://i.ytimg.com/vi/${encodeURIComponent(s.video)}/mqdefault.jpg`, 128, "", ""), v = lien(s, "vignette", vue, el("i", "", "▶"));
     vue.height = 72; v.setAttribute("aria-label", `Voir ${s.titre} à ${horloge(s.seconde)}`);
-    return el("div", "", v, el("span", "", el("b", "", s.titre), el("span", "passages", ...[...passages].sort((a, b) => a.seconde - b.seconde).slice(0, 3).map(q => el("span", "", lien(q, "", horloge(q.seconde)), q.quoi ? ` ${q.quoi}` : " voir ce passage")))));
+    return el("div", "", v, el("span", "", el("b", "", s.titre), el("span", "passages", ...[...passages].sort((a, b) => a.seconde - b.seconde).slice(0, 3).map(q => lien(q, "", el("u", "", horloge(q.seconde)), ` ${q.quoi ?? "voir ce passage"}`)))));
   }));
 }
 function detail(r, ctx) {
@@ -490,7 +497,7 @@ function direct(d, tout) {
   if (r?.schema) bloc.push(el("section", "tuile large", el("h3", "", r.titre), schema(r.schema, {...contexte(m.heros, r.icones), sol: camp(m)})));
   bloc.push(el("div", "tuiles", n > 1 ? el("aside", "tuile rappel", el("p", "sur", "Ce qui revient"), el("p", "but", `${n} morts sur ${d.morts.length} ${COMPTEUR[k]}`)) : null, but));
   if (d.morts.length > 1) bloc.push(plier("direct", `Tes ${pluriel(d.morts.length - 1, "autre")} morts`.replace("1 autre morts", "autre mort"), el("ul", "anciennes", ...d.morts.slice(0, -1).reverse().map(x =>
-    el("li", "", portrait(x.tueur, 32), el("b", "", x.temps), el("span", "", x.tueur), constat(x))))));
+    el("li", "", portrait(x.tueur, 32), el("b", "", x.temps), el("span", "", x.tueur), el("div", "", constat(x), x.conseil ? el("small", "", versConseil(x.conseil.onglet, x.conseil.titre)) : null))))));
   return bloc;
 }
 
