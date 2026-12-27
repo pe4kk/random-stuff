@@ -6,7 +6,7 @@
   "pour": [],
   "sources": [{"titre": "Violet Guide in 3 Minutes (3 Minute Deadlock)", "video": "lz40rN-cGrY", "seconde": 108, "quoi": "l'ordre des compétences"}],
   "groupe": "Compétences",
-  "schema": {"type": "suite", "etapes": [["Still Life", "D'abord", "Still Life", "3"], ["Living Ink", "Ensuite", "Living Ink", "1"], ["Flow State", "Puis", "Flow State", "2"], ["Living Ink", "Au maximum", "Living Ink avant les autres", "1"]]}
+  "schema": {"type": "suite", "etapes": [["Still Life", "D'abord", "Still Life", "3"], ["Living Ink", "Ensuite", "Living Ink", "1"], ["Flow State", "Puis", "Flow State", "2"], ["Living Ink", "Au maximum", "Living Ink avant les autres", "MAX"]]}
  },
  {
   "titre": "En lane : les sbires au tir, le héros aux tirs renforcés",

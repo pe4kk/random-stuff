@@ -410,9 +410,12 @@ class Compagnon:
         connues = self.memoire.connues(self.compte)
         a_faire = [(i, s) for i, s in a_faire.items() if i not in connues]
         # Les plus récentes d'abord : la page est utile dès les premières secondes.
+        debut = time.time()
         for n, (partie, sels) in enumerate(sorted(a_faire, reverse=True), 1):
             if len(a_faire) > 1:
                 self.message = f"Analyse de tes parties : {n} / {len(a_faire)}"
+                reste = (time.time() - debut) / (n - 1) * (len(a_faire) - n + 1) if n > 1 else 0
+                self.etat = {**self.etat, "message": self.message, "reste": round(reste)}
             self.essayer(partie, sels)
             if n % 5 == 0:
                 self.publier(provisoire=True)

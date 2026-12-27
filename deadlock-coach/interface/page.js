@@ -67,7 +67,7 @@ const MESURES = {
   souls9: "Souls à 9 min", sbires9: "Sbires tués à 9 min", morts9: "Morts avant 9 min",
 };
 const EN_LANE = ["souls9", "sbires9", "morts9"];  // comparées aux adversaires de la lane
-const face = k => EN_LANE.includes(k) ? "tes adversaires de lane" : "tes coéquipiers";
+const face = k => EN_LANE.includes(k) ? "tes adversaires" : "tes coéquipiers";
 const PAR_THEME = {
   lane: EN_LANE, macro: ["structures", "souls20", "isolee", "enchainee"], combat: ["degats", "participation", "inferiorite"],
 };
@@ -204,7 +204,7 @@ const enSecondes = t => t.split(":").reduce((n, x) => 60 * n + Number(x), 0);
 // Tes souls contre la moyenne de tes coéquipiers, avec tes morts.
 function courbe(p) {
   if ((p.courbe?.length ?? 0) < 4) return null;
-  const W = innerWidth < 700 ? 400 : 760, HT = 280, g = 38, d = 96, h = 16, b = 56, fin = p.courbe.at(-1)[0], max = Math.max(...p.courbe.flatMap(c => [c[1], c[2]])) * 1.05;
+  const W = innerWidth < 700 ? 400 : 760, HT = p.morts.length ? 280 : 250, g = 38, d = 96, h = 16, b = p.morts.length ? 56 : 26, fin = p.courbe.at(-1)[0], max = Math.max(...p.courbe.flatMap(c => [c[1], c[2]])) * 1.05;
   const X = t => g + (W - g - d) * t / fin, Y = v => h + (HT - h - b) * (1 - v / max);
   const s = trait("svg", {viewBox: `0 0 ${W} ${HT}`, class: "courbe", role: "img", "aria-label": `Tes souls : ${nombre(p.courbe.at(-1)[1])} à la fin, contre ${nombre(p.courbe.at(-1)[2])} en moyenne pour tes coéquipiers`});
   const pas = [5000, 10000, 20000].find(x => max / x < 6) ?? 40000;
@@ -498,24 +498,22 @@ function direct(d, tout) {
   if (r?.schema) bloc.push(el("section", "tuile large", el("h3", "", r.titre), schema(r.schema, {...contexte(m.heros, r.icones), sol: camp(m)})));
   bloc.push(el("div", "tuiles", n > 1 ? el("aside", "tuile rappel", el("p", "sur", "Ce qui revient"), el("p", "but", `${n} morts sur ${d.morts.length} ${COMPTEUR[k]}`)) : null, but));
   if (d.morts.length > 1) bloc.push(plier("direct", `Tes ${pluriel(d.morts.length - 1, "autre")} morts`.replace("1 autre morts", "autre mort"), el("ul", "anciennes", ...d.morts.slice(0, -1).reverse().map(x =>
-    el("li", "", portrait(x.tueur, 32), el("b", "", x.temps), el("span", "", x.tueur), el("div", "", constat(x), x.conseil ? el("small", "", versConseil(x.conseil.onglet, x.conseil.titre)) : null))))));
+    el("li", "", portrait(x.tueur, 32), el("b", "", x.temps), el("span", "", x.tueur), el("div", "", constat(x), x.conseil ? el("small", "", "Le conseil : ", versConseil(x.conseil.onglet, x.conseil.titre)) : null))))));
   return bloc;
 }
 
 // ---------------------------------------------------------------- premier lancement
 
-let depart = null;
 function accueil(d) {
   const [, n, total] = /(\d+) \/ (\d+)/.exec(d.message ?? "") ?? [];
   const bloc = [];
   if (!d.parties?.length) {
     const p = el("section", "tuile large bienvenue", el("h1", "", "Bienvenue dans Unlock"));
     if (total) {
-      depart ??= {n: Number(n), t: Date.now()};
-      const rythme = (Date.now() - depart.t) / (n - depart.n), reste = Number.isFinite(rythme) && n > depart.n ? Math.ceil(rythme * (total - n) / 60000) : null;
+      const reste = Math.ceil(d.reste / 60);  // mesuré par Unlock sur les parties déjà lues
       const barre = el("i", "toi"); barre.style.width = `${100 * n / total}%`;
       p.append(el("p", "", `Je lis tes ${total} dernières parties. Tu peux jouer pendant ce temps.`), el("div", "piste", barre),
-        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ` : ". Le temps restant s'affiche dans un instant."}`));
+        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ.` : "."}`));
     } else p.append(el("p", "", "Je cherche ta première partie. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique, dans Deadlock."));
     bloc.push(p);
   }

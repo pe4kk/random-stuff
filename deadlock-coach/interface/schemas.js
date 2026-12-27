@@ -20,15 +20,16 @@ const PHOTOS = {
   "petite pièce": ["EM2ekxpxz60", 1, 33, 17, 45, "J Vo"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
   "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
   barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 56, 14, 44, "Side Quest"], taxi: ["FsN1rnj_VQ0", 1, 50, 12, 38, "Goober70"], boulevard: ["qsa0t5AdJKA", 3, 31, 13, 47, "Midknight"],
-  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["BV0x6QGkPcg", 2, 18, 15, 37, "Salendurrella"], "tire sur un sbire": ["lt5Lqi2ShZ4", 2, 38, 27, 30, "Side Quest"], "sbire arrive": ["cTjdCuImgUQ", 1, 56, 46, 30, "ovvcci"], "retour en lane": ["cTjdCuImgUQ", 1, 2, 22, 46, "ovvcci"], orbe: ["Qib5-898IhI", 2, 48, 36, 18, "Save Slot Replay", [54.5, 36, 12]], rue: ["QMXSA11WOAg", 2, 31, 20, 50, "TheBrakeTrain"], mur: ["QMXSA11WOAg", 1, 22, 12, 56, "TheBrakeTrain"], "lane violet": ["lz40rN-cGrY", 3, 30, 13, 44, "3 Minute Deadlock"], "living ink": ["T0jI9Uk95Qc", 3, 28, 14, 42, "Deadlock Pro Gameplay"],
+  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["BV0x6QGkPcg", 2, 18, 15, 37, "Salendurrella"], "tire sur un sbire": ["lt5Lqi2ShZ4", 2, 38, 27, 30, "Side Quest"], "sbire arrive": ["cTjdCuImgUQ", 1, 56, 46, 30, "ovvcci"], "retour en lane": ["cTjdCuImgUQ", 1, 2, 22, 46, "ovvcci"], orbe: ["Qib5-898IhI", 2, 44.5, 33, 20.5, "Save Slot Replay", [54.5, 36, 12]], rue: ["QMXSA11WOAg", 2, 31, 20, 50, "TheBrakeTrain"], mur: ["QMXSA11WOAg", 1, 22, 12, 56, "TheBrakeTrain"], "lane violet": ["lz40rN-cGrY", 3, 30, 13, 44, "3 Minute Deadlock"], "living ink": ["T0jI9Uk95Qc", 3, 28, 14, 42, "Deadlock Pro Gameplay"],
   poussee: ["ICGa6m4E_cA", 2, 31, 14, 53, "Zerggy"],
   couloir: ["qsa0t5AdJKA", 1, 30, 12, 48, "Midknight"], angle: ["ls2P06a74HU", 2, 26, 10, 42, "Leif"], terrasse: ["D8PiCCqQo5g", 3, 21, 10, 50, "Leif"],
-  walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
+  "walker de loin": ["DEAb-LfSXq0", 2, 20, 11, 75, "Sensu"], "walker entier": ["DEAb-LfSXq0", 2, 33, 15, 62, "Sensu"], walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
   "sous le guardian": ["cz3vBILDWMI", 3, 27, 19, 50, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
   zipline: ["VZ3h-vNzXnw", 3, 2, 8, 46, "Leif", [10, 30, 26]],
   caisse: ["X94oxlqTOU4", 3, 40, 36, 38, "M1-Demo", [42.5, 51, 14]], bonus: ["xuNED2jnEBY", 1, 28, 12, 36, "Karebu", [38, 28, 18]],
   boutique: ["N9cmZnSj_JU", 2, 4, 0, 80, "Gart", [28, 0, 40]],
 };
+const CHIFFRES = new Set(["vague", "à découvert", "vue d'en haut", "hauteur", "mur"]);  // sombres, avec un compteur du jeu dans le coin
 // Les problèmes sans image dans le jeu : une vie qui baisse, un contrôle, une brûlure.
 const SIGNES = {
   coeur: ["#ef6f5c", "M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z"], goutte: ["#ef6f5c", "M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13Z"],
@@ -141,9 +142,10 @@ function scene(s, ctx) {
     }
   }
   if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H, ctx.variante ?? 0));
-  if (reelle) {  // les chiffres du jeu, en bas à gauche, s'effacent dans l'ombre
-    defs.append(trait("radialGradient", {id: `${id}-coin`, cx: 0, cy: 1, r: .42}, trait("stop", {offset: "35%", "stop-color": "#10171a", "stop-opacity": .94}), trait("stop", {offset: "100%", "stop-color": "#10171a", "stop-opacity": 0})));
-    mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}), trait("rect", {width: L, height: H, fill: `url(#${id}-coin)`}));
+  if (reelle) mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}));
+  if (reelle && CHIFFRES.has(s.photo)) {  // les chiffres du jeu, en bas à gauche, s'effacent dans l'ombre
+    defs.append(trait("radialGradient", {id: `${id}-coin`, cx: 0, cy: 1, r: .5}, trait("stop", {offset: "66%", "stop-color": "#10171a", "stop-opacity": .95}), trait("stop", {offset: "100%", "stop-color": "#10171a", "stop-opacity": 0})));
+    mettre(trait("rect", {width: L, height: H, fill: `url(#${id}-coin)`}));
   }
   for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
     trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, fill: `url(#${id}-brique)`, stroke: "#2b1f1a", "stroke-width": 1.5}),
