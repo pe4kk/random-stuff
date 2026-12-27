@@ -103,7 +103,7 @@ function versConseil(onglet, titre, texte = titre) {
     const c = [...document.querySelectorAll("#conseils [data-titre]")].find(c => c.dataset.titre === titre);
     if (c) {
       c.open = true;
-      c.classList.add("montre"); c.scrollIntoView({block: c.offsetHeight > innerHeight * .8 ? "start" : "center"});
+      c.classList.add("montre"); c.scrollIntoView({block: "start", behavior: "instant"});
       (c.querySelector("summary") ?? c).focus({preventScroll: true});
       setTimeout(() => c.classList.remove("montre"), 2500);
     }

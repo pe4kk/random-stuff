@@ -31,9 +31,10 @@ const PHOTOS = {
 };
 // Les compteurs du jeu restés sur une photo : [x, y, largeur, hauteur] à couvrir, puis le décalage du morceau de la même photo qui les remplace, et son ombre.
 const RETOUCHES = {
-  vague: [[1, 51, 19, 18, -1, -16]], mur: [[-6, 46, 22, 30, 52, 0, .5]], hauteur: [[-3, 58, 15, 16, 78, -9]], "vue d'en haut": [[-3, 51, 14, 21, 43, -38]],
-  "à couvert": [[-3, 58, 14, 14, 81, 0], [89, 54, 14, 17, -9, 0]], "à découvert": [[84, 2, 12, 14, -25, 0]], ruelle: [[-3, 55, 11, 12, 10, 0]],
-  "deux machines": [[-3, 57, 12, 15, 21, 0], [8, 57, 10, 15, 10, 0], [27, 51, 10, 21, -10, 0], [36, 51, 8, 21, -17, 0]], machine: [[2, 49, 18, 20, 40, 0]], terrasse: [[-3, 14, 11, 6, 0, 8]],
+  vague: [[1, 51, 19, 18, -1, -16], [-3, -4, 106, 9, 0, 5.5]], mur: [[-6, 47.5, 20.6, 30, 52, 0, .42]], hauteur: [[-3, 58, 15, 16, 78, -9]], "vue d'en haut": [[-3, 51, 14, 21, 43, -38]],
+  "à couvert": [[-3, 58, 14, 14, 81, 0], [89, 54, 14, 17, -9, 0]], "à découvert": [[84, 2, 12, 14, -25, 0], [30.5, 60, 8, 8, 11, 0]], ruelle: [[-3, 55, 11, 12, 10, 0]],
+  "petite pièce": [[28, 19.5, 10.5, 7, 0, 7], [14, 30.5, 6.5, 5, 0, -6]], "tire sur un sbire": [[44, 42, 8, 6.5, 9, 0]],
+  "deux machines": [[-2, 48.5, 10, 5, 22, 0], [-3, 57, 12, 15, 21, 0], [8, 57, 10, 15, 10, 0], [27, 51, 10, 21, -10, 0], [36, 51, 8, 21, -17, 0]], machine: [[2, 49, 18, 20, 40, 0]], terrasse: [[-3, 14, 11, 6, 0, 8]],
 };
 // Les problèmes sans image dans le jeu : une vie qui baisse, un contrôle, une brûlure.
 const SIGNES = {
@@ -151,7 +152,7 @@ function scene(s, ctx) {
   for (const [x, y, l, h, dx, dy, ombre] of reelle && RETOUCHES[s.photo] || []) {
     const n = `${id}-r${defs.childNodes.length}`, copie = photo(s.photo, L, H);
     copie.setAttribute("transform", `translate(${-dx * e} ${-dy * e})`);
-    defs.append(trait("filter", {id: `${n}f`, x: "-50%", y: "-50%", width: "200%", height: "200%"}, trait("feGaussianBlur", {stdDeviation: ombre ? 9 : 4})),
+    defs.append(trait("filter", {id: `${n}f`, x: "-50%", y: "-50%", width: "200%", height: "200%"}, trait("feGaussianBlur", {stdDeviation: 4})),
       trait("mask", {id: n, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: L, height: H}, trait("rect", {x: X(x), y: Y(y), width: l * e, height: h * e, rx: 8, fill: "#fff", filter: `url(#${n}f)`})));
     reelle.after(trait("g", {mask: `url(#${n})`}, copie, ombre ? trait("rect", {width: L, height: H, fill: "#141c3c", opacity: ombre}) : ""));
   }
