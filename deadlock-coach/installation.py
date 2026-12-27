@@ -171,6 +171,7 @@ if __name__ == "__main__":
     if os.name != "nt":
         sys.exit("L'installation automatique est prévue pour Windows. Ailleurs : python compagnon.py")
     try:
-        {"": installer, "maj": mettre_a_jour, "retirer": desinstaller}[sys.argv[1] if sys.argv[1:] else ""]()
+        # Unlock a déménagé : ici, installer veut dire prendre la dernière version dans le nouveau dépôt.
+        {"": mettre_a_jour, "maj": mettre_a_jour, "retirer": desinstaller}[sys.argv[1] if sys.argv[1:] else ""]()
     except (coach.Erreur, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as e:
         sys.exit(f"Erreur : {e}")
