@@ -103,7 +103,7 @@ function versConseil(onglet, titre, texte = titre) {
     const c = [...document.querySelectorAll("#conseils [data-titre]")].find(c => c.dataset.titre === titre);
     if (c) {
       c.open = true;
-      c.scrollIntoView({block: "center"}); c.classList.add("montre");
+      c.scrollIntoView({block: c.offsetHeight > innerHeight * .8 ? "start" : "center"}); c.classList.add("montre");
       (c.querySelector("summary") ?? c).focus({preventScroll: true});
       setTimeout(() => c.classList.remove("montre"), 2500);
     }
@@ -204,7 +204,7 @@ const enSecondes = t => t.split(":").reduce((n, x) => 60 * n + Number(x), 0);
 // Tes souls contre la moyenne de tes coéquipiers, avec tes morts.
 function courbe(p) {
   if ((p.courbe?.length ?? 0) < 4) return null;
-  const W = innerWidth < 700 ? 400 : 760, HT = 250, g = 38, d = 96, h = 16, b = 26, fin = p.courbe.at(-1)[0], max = Math.max(...p.courbe.flatMap(c => [c[1], c[2]])) * 1.05;
+  const W = innerWidth < 700 ? 400 : 760, HT = 280, g = 38, d = 96, h = 16, b = 56, fin = p.courbe.at(-1)[0], max = Math.max(...p.courbe.flatMap(c => [c[1], c[2]])) * 1.05;
   const X = t => g + (W - g - d) * t / fin, Y = v => h + (HT - h - b) * (1 - v / max);
   const s = trait("svg", {viewBox: `0 0 ${W} ${HT}`, class: "courbe", role: "img", "aria-label": `Tes souls : ${nombre(p.courbe.at(-1)[1])} à la fin, contre ${nombre(p.courbe.at(-1)[2])} en moyenne pour tes coéquipiers`});
   const pas = [5000, 10000, 20000].find(x => max / x < 6) ?? 40000;
@@ -213,13 +213,14 @@ function courbe(p) {
   const pts = [[0, 0, 0], ...p.courbe];
   for (const [i, c] of [[2, COULEURS.allie], [1, COULEURS.toi]]) s.append(trait("polyline", {points: pts.map(q => `${X(q[0])},${Y(q[i])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round"}));
   const a = t => { const i = Math.max(1, pts.findIndex(q => q[0] >= t)), [u, v] = [pts[i - 1], pts[i]], f = (t - u[0]) / (v[0] - u[0]); return [1, 2].map(k => u[k] + f * (v[k] - u[k])); };
-  const posees = [];
+  // Un point sur ta courbe à chaque mort, et son numéro en bas : le chiffre ne fausse pas la lecture.
+  let place = -99;
   p.morts.forEach((m, i) => {
-    const t = Math.min(m.seconde, fin), x = X(t), sol = Y(a(t)[0]);
-    let y = sol; while (y > 12 && posees.some(q => Math.hypot(q[0] - x, q[1] - y) < 19)) y -= 4;  // deux morts proches : la seconde monte
-    posees.push([x, y]);
-    if (sol - y > 8) s.append(trait("line", {x1: x, x2: x, y1: y, y2: sol, stroke: COULEURS.mal, "stroke-width": 1.5}));
-    s.append(trait("circle", {cx: x, cy: y, r: 8, fill: "#10171a", stroke: COULEURS.mal, "stroke-width": 2}), texteSvg(i + 1, x, y + 4, {class: "axe fort"}));
+    const t = Math.min(m.seconde, fin), x = X(t), y = Y(a(t)[0]), bas = HT - 32;
+    place = Math.max(x, place + 19);
+    s.append(trait("polyline", {points: `${x},${y} ${x},${bas - 16} ${place},${bas - 9}`, fill: "none", stroke: COULEURS.mal, "stroke-width": 1, opacity: .55}),
+      trait("circle", {cx: x, cy: y, r: 4.5, fill: COULEURS.mal, stroke: "#10171a", "stroke-width": 1.5}),
+      trait("circle", {cx: place, cy: bas, r: 8.5, fill: "#10171a", stroke: COULEURS.mal, "stroke-width": 2}), texteSvg(i + 1, place, bas + 4, {class: "axe fort"}));
   });
   const [moi, eux] = p.courbe.at(-1).slice(1), ecart = Math.abs(Y(moi) - Y(eux)) < 34 ? 17 - Math.abs(Y(moi) - Y(eux)) / 2 : 0, haut = moi >= eux ? -1 : 1;
   for (const [mot, v, c, k] of [["Toi", moi, COULEURS.toi, haut], ["Coéquipiers", eux, COULEURS.allie, -haut]]) {
@@ -514,7 +515,7 @@ function accueil(d) {
       const rythme = (Date.now() - depart.t) / (n - depart.n), reste = Number.isFinite(rythme) && n > depart.n ? Math.ceil(rythme * (total - n) / 60000) : null;
       const barre = el("i", "toi"); barre.style.width = `${100 * n / total}%`;
       p.append(el("p", "", `Je lis tes ${total} dernières parties. Tu peux jouer pendant ce temps.`), el("div", "piste", barre),
-        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ` : ". Il reste quelques minutes."}`));
+        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ` : ". Le temps restant s'affiche dans un instant."}`));
     } else p.append(el("p", "", "Je cherche ta première partie. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique, dans Deadlock."));
     bloc.push(p);
   }
@@ -522,7 +523,8 @@ function accueil(d) {
     const copie = bouton("principal", async () => { try { await navigator.clipboard.writeText("-condebug"); copie.textContent = "Copié ✓"; } catch { getSelection().selectAllChildren(code); } }, "Copier"), code = el("code", "", "-condebug");
     bloc.push(el("section", "tuile large reglage", el("h3", "", "Une seule chose à régler : les explications pendant la partie"),
       el("ol", "", el("li", "", "Dans Steam, clic droit sur Deadlock, puis « Propriétés »."), el("li", "", "Dans « Options de lancement », colle ceci :", el("div", "copie", code, copie)), el("li", "", "Relance Deadlock. Ce message disparaîtra tout seul.")),
-      el("div", "steam", el("small", "", "Steam, Propriétés de Deadlock"), el("b", "", "Options de lancement"), el("span", "", "-condebug"))));
+      el("figure", "steam", el("div", "titre", el("small", "", "Deadlock"), el("small", "", "✕")), el("div", "fenetre", el("div", "menu", el("small", "", "Général"), el("i", ""), el("i", ""), el("i", "")),
+        el("div", "", el("b", "", "Options de lancement"), el("span", "", "-condebug"))), el("figcaption", "", "Schéma de la fenêtre « Propriétés »"))));
   }
   if (!d.parties?.length && d.onglets.length) {
     const choix = ["Joue la vie de ton duo, pas seulement la tienne", "Pas d'information, pas de push", "Attaque le côté où ils ne sont pas"];
@@ -586,7 +588,8 @@ async function actualiser() {
   let d;
   try { d = await (await fetch("/etat.json")).json(); }
   catch { $("message").textContent = "Unlock est arrêté : relance-le depuis le bureau"; $("message").className = "arret"; return; }
-  $("message").textContent = d.direct?.partie ? "Partie suivie en direct" : /\d \/ \d/.test(d.message) ? d.message : `${d.message} (${d.maj})`;
+  $("message").textContent = d.direct?.partie ? "Partie suivie en direct" : /\d \/ \d/.test(d.message) ? d.message : d.message;
+  $("message").title = d.maj ? `Vérifié à ${d.maj}` : "";
   $("message").className = d.direct?.partie ? "direct" : "";
   $("ia").textContent = [d.ia, d.videos].filter(Boolean).join(". ");
   if (!d.parties) return;

@@ -141,7 +141,10 @@ function scene(s, ctx) {
     }
   }
   if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H, ctx.variante ?? 0));
-  if (reelle) mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}));
+  if (reelle) {  // les chiffres du jeu, en bas à gauche, s'effacent dans l'ombre
+    defs.append(trait("radialGradient", {id: `${id}-coin`, cx: 0, cy: 1, r: .42}, trait("stop", {offset: "35%", "stop-color": "#10171a", "stop-opacity": .94}), trait("stop", {offset: "100%", "stop-color": "#10171a", "stop-opacity": 0})));
+    mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}), trait("rect", {width: L, height: H, fill: `url(#${id}-coin)`}));
+  }
   for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
     trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, fill: `url(#${id}-brique)`, stroke: "#2b1f1a", "stroke-width": 1.5}),
     s.decor === "facade" ? trait("rect", {x: X(x) - 2, y: Y(y) - 2, width: nombre(l) * e + 4, height: 6, rx: 1, fill: "#b79a86"}) : null,
@@ -164,11 +167,11 @@ function scene(s, ctx) {
   if (vue) {
     const heros = pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires"));
     ecarter(heros, 33);
-    for (const p of heros) for (const q of poses) {  // un héros ne cache pas une structure
+    if (!s.ton) for (const p of heros) for (const q of poses) {  // un héros ne cache pas une structure
       const dx = p.x - q.x || .01, dy = p.y - q.y || .01, d = Math.hypot(dx, dy), mini = q.r + p.r + 1;
       if (p.genre !== "toi" && d < mini) { p.x = q.x + dx * mini / d; p.y = q.y + dy * mini / d; }
     }
-    ecarter(heros, 33);
+    if (!s.ton) ecarter(heros, 33);
   }
   for (const {genre, nom, vie, x: px, y: py, r} of pions) {
     if (genre === "?") { mettre(trait("rect", {x: px - 13, y: py - 13, width: 26, height: 26, rx: 5, fill: "#2a1f1d", stroke: COULEURS.ennemi, "stroke-width": 2, "stroke-dasharray": "4 3"}), texteSvg("?", px, py + 7, {class: "t gros"})); continue; }

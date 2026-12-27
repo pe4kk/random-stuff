@@ -3,11 +3,11 @@
   "titre": "Ne cherche jamais un combat équitable",
   "quoi_faire": "Engage quand vous êtes plus nombreux, ou par surprise.",
   "erreur": "Accepter un duel parce que tu penses pouvoir le gagner.",
-  "pour": ["inferiorite", "isolee"],
+  "pour": ["inferiorite", "isolee", "enchainee"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210, "quoi": "pas de combat équitable"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670, "quoi": "jouer avec les autres"}],
   "groupe": "Avant de te battre",
   "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Tu prends un duel à égalité : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
-  "quand": [{"allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}, {"ecart": [2, null], "minute": [9, null]}]
+  "quand": [{"allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}, {"ecart": [2, null], "minute": [9, null]}, {"revenu": true, "allies": [0, 1], "ennemis": [2, null], "minute": [9, null], "duree": [0, 90]}]
  },
  {
   "titre": "Bats-toi depuis les hauteurs",

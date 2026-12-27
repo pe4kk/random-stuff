@@ -86,7 +86,7 @@ def construire(racine, contenu):
             for fichier in eux:
                 visage(fichier, 30, MAL, groupe, side="left", padx=(0, u(5)))
         for p in points[1:2]:  # un seul rappel : on ne lit pas plus en pleine partie
-            ligne(cadre, f"Achète : {p['titre']}" if "souls non dépensées" in p["titre"] else f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 16, TEXTE, largeur, "souls non dépensées" in p["titre"], 4)
+            ligne(cadre, f"{p['titre'].partition(' souls')[0]} souls en poche : achète" if "souls non dépensées" in p["titre"] else f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 16, TEXTE, largeur, "souls non dépensées" in p["titre"], 4)
     if contenu.get("pied"):
         ligne(cadre, f"À lire après : {contenu['pied']}", 16, OR, largeur)
     racine.update_idletasks()

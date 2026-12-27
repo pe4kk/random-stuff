@@ -217,7 +217,7 @@
   "pour": ["souls9", "sbires9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1239, "quoi": "le cycle de 30 secondes"}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1227, "quoi": "rester tout près"}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1340, "quoi": "ton allié seul"}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["tire sur un sbire", "Tue la vague", ""], ["caisse", "15 à 20 secondes", "Les caisses toutes proches"], ["sbire arrive", "Sois revenu", "La vague suivante arrive"]]}
+  "schema": {"type": "suite", "etapes": [[{"photo": "ruelle", "pions": [["toi", 20, 48, null, 1.5], ["sbires_e", 74, 28, null, 1.5]], "fleches": [["tir toi", 31, 44, 62, 33]]}, "Tue la vague", ""], [{"vue": [0.79, 0.66, 0.3], "calques": ["lanes", "structures", "caisses"], "pions": [["toi", 0.765, 0.605, null, 1.5]], "fleches": [["toi", 0.783, 0.632, 0.84, 0.68, 0.878, 0.695]]}, "15 à 20 secondes", "Les caisses toutes proches"], ["sbire arrive", "Sois revenu", "La vague suivante arrive"]]}
  },
  {
   "titre": "À 5 minutes, passe par les égouts",

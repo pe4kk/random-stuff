@@ -6,7 +6,7 @@ Engage quand vous êtes plus nombreux, ou par surprise.
 
 **Erreur fréquente :** Accepter un duel parce que tu penses pouvoir le gagner.
 
-**Corrige :** morts en infériorité, morts seul en zone ennemie
+**Corrige :** morts en infériorité, morts seul en zone ennemie, morts à peine revenu
 
 ▶ [How to Position (Midknight), 36:50](https://www.youtube.com/watch?v=c32x_V3a6qk&t=2210s)  
 ▶ [How to Position (Midknight), 11:10](https://www.youtube.com/watch?v=c32x_V3a6qk&t=670s)  
