@@ -1,0 +1,40 @@
+{
+  "titre": "Unlock est prêt à tester",
+  "popup": "Elle arrive environ 35 secondes après ta mort : qui t'a tué, l'erreur, et quoi faire. Image de test : elle n'a pas encore tourné sur un vrai Windows.",
+  "a_voir": [
+    ["Le combo principal : bombe, Swap, mur, Carbine", "Paradox, étape par étape sur de vraies images"],
+    ["Attaque le côté où ils ne sont pas", "Macro, sur la vraie carte du jeu"],
+    ["Prends la position forte de ta lane", "Lane, à éviter et à faire"]
+  ],
+  "file": 0,
+  "jours": [
+    {"jour": "2026-12-27", "resume": "Une nuit de travail avec deux critiques, l'un habitué, l'autre qui découvrait Unlock.", "points": [
+      ["Des schémas partout", "sur la vraie carte ou sur de vraies images du jeu, avec toi, tes alliés et les ennemis"],
+      ["Un conseil pour tes erreurs", "la cause de mort qui revient dans une partie est écrite en haut, avec le conseil qui y répond"],
+      ["Les passages vidéo", "chaque conseil mène à la bonne seconde de la vidéo, et dit ce qu'on y voit"],
+      ["Une page Violet", "deux conseils tirés d'un guide, un enchaînement à essayer et tes chiffres"],
+      ["Average", "sa chaîne YouTube est suivie : elle reprend des extraits de ses streams Twitch"],
+      ["Un premier lancement guidé", "le temps restant s'affiche, et la seule chose à régler est expliquée"]
+    ]},
+    {"jour": "2026-12-26", "resume": "La naissance d'Unlock.", "points": [
+      ["Tes parties lues toutes seules", "morts, souls, dégâts, et un objectif sur 5 parties"],
+      ["Une fenêtre à chaque mort", "pendant la partie, sans toucher au jeu"],
+      ["Des vidéos regardées par l'IA", "gratuitement, chaque jour, même quand ton PC est éteint"]
+    ]}
+  ],
+  "notes": [["Le joueur habitué", 5.0, 9.2], ["Celui qui découvre", 7.8, 9.03]],
+  "reserve": "Ils ont noté la clarté et l'esthétique, pas la justesse des conseils. Unlock a encore changé depuis.",
+  "retour": [
+    ["Lance « Mettre à jour »", "tout ce que tu vois ici arrive sur ton PC"],
+    ["Ajoute -condebug", "dans Steam, propriétés de Deadlock, options de lancement"],
+    ["Mets le jeu en fenêtré sans bordure", "pour que la fenêtre d'Unlock passe devant"],
+    ["Joue une partie", "puis envoie-moi console.log et une capture de la fenêtre"]
+  ],
+  "suite": [
+    ["Plus de conseils", "les vidéos en attente, surtout Violet, la macro et average"],
+    ["Une fenêtre plus rapide", "dès la mort, si le journal du jeu le permet"],
+    ["Une fiche par adversaire", "quoi craindre et quel objet y répond"],
+    ["Un bilan de lane à 9 minutes", "souls, sbires et morts face à tes adversaires directs"],
+    ["Tes progrès", "ton point faible, semaine après semaine"]
+  ]
+}

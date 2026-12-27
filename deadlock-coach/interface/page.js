@@ -504,7 +504,7 @@ function direct(d, tout) {
     m.conseil && !r?.schema ? el("p", "", "Le conseil : ", versConseil(m.conseil.onglet, m.conseil.titre)) : null), place ? el("figure", "carte", place, el("figcaption", "", el("span", "", "Où tu es mort. La place des autres s'affiche après la partie."))) : null));
   if (r?.schema) bloc.push(el("section", "tuile large", el("h3", "", r.titre), schema(r.schema, {...contexte(m.heros, r.icones), sol: camp(m)}), el("p", "suite-lien", versConseil(m.conseil.onglet, m.conseil.titre, "Lire le conseil complet"))));
   bloc.push(el("div", "tuiles", souvent ? el("aside", "tuile rappel", el("p", "sur", "Ce qui revient"), el("p", "but", `${souvent.n} morts sur ${d.morts.length} ${souvent.mot}`)) : null, but));
-  if (d.morts.length > 1) bloc.push(plier("direct", `Tes ${pluriel(d.morts.length - 1, "autre")} morts`.replace("1 autre morts", "autre mort"), el("ul", "anciennes", ...d.morts.slice(0, -1).reverse().map(x =>
+  if (d.morts.length > 1) bloc.push(plier("direct", d.morts.length === 2 ? "Ton autre mort" : `Tes ${d.morts.length - 1} autres morts`, el("ul", "anciennes", ...d.morts.slice(0, -1).reverse().map(x =>
     el("li", "", portrait(x.tueur, 32), el("b", "", x.temps), el("span", "", x.tueur), el("div", "", constat(x), x.conseil ? el("small", "", "Le conseil : ", versConseil(x.conseil.onglet, x.conseil.titre)) : null))))));
   return bloc;
 }
