@@ -111,6 +111,30 @@ class Analyse(unittest.TestCase):
         with self.assertRaises(coach.Erreur):
             a.analyser(partie([joueur(1, 0, 0)]), 999, NOMS)
 
+    def test_faits_d_une_mort(self):
+        m = analyser(partie([joueur(1, 0, 300, [mort(900)]), joueur(2, 0, 280), joueur(7, 1, 310)]))["morts"][0]
+        self.assertEqual(m["faits"], {"seconde": 900, "allies": 1, "ennemis": 1, "chez_eux": True, "duree": 900,
+                                      "revenu": False, "vie": 100})
+        self.assertEqual(sorted((h, allie) for h, allie, *_ in m["autour"]), [("Haze", False), ("Haze", True)])
+
+    def test_degats_subis(self):
+        def recu(source, degats, cible=1):
+            return {"source_details_index": source, "damage_to_players": [{"target_player_slot": cible, "damage": [0, degats]}]}
+        matrice = {"source_details": {"stat_type": [0, 0, 0, 1, 0], "source_name": ["Bullet", "Ability", "bombe", "bombe", "bombe_crit"]},
+                   "damage_dealers": [{"dealer_player_slot": 7, "damage_sources": [
+                       recu(0, 300), recu(1, 100), recu(2, 70), recu(3, 999), recu(4, 30), recu(0, 50, cible=2)]},
+                       {"damage_sources": [recu(0, 500)]}]}  # sans numéro de joueur : un sbire
+        b = analyser(partie([joueur(1, 0, 300), joueur(7, 1, 310)], damage_matrix=matrice))
+        self.assertEqual(b["degats_subis"], {"genres": {"armes": 300, "competences": 100, "melee": 0},
+                                             "sources": [["Haze", "bombe", 100]]})
+        self.assertIsNone(analyser(partie([joueur(1, 0, 300)]))["degats_subis"])
+
+    def test_origine_des_souls(self):
+        moi, allie = joueur(1, 0, 300), joueur(2, 0, 280)
+        moi["stats"][-1] |= {"gold_neutral_creep": 500, "gold_neutral_creep_orbs": 100}
+        allie["stats"][-1] |= {"gold_neutral_creep": 1000}
+        self.assertEqual(analyser(partie([moi, allie]))["souls"]["jungle"], [600, 500])  # l'autre allié n'a rien
+
     def test_lane_comparee_aux_adversaires_directs(self):
         lane = [joueur(1, 0, 300, assigned_lane=1), joueur(2, 0, 300, assigned_lane=1),
                 joueur(7, 1, 310, assigned_lane=1), joueur(9, 1, 310, assigned_lane=4)]

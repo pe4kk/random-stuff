@@ -7,7 +7,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670}],
   "groupe": "Avant de te battre",
   "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Un duel équitable : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
-  "quand": [{"allies": [0, 0], "ennemis": [2, null]}, {"ecart": [2, null], "minute": [9, null]}]
+  "quand": [{"allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}, {"ecart": [2, null], "minute": [9, null]}]
  },
  {
   "titre": "Bats-toi depuis les hauteurs",

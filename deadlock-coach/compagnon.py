@@ -134,6 +134,12 @@ def regles_valides(brut):
             raise ValueError("champ pour invalide")
         return noms
 
+    def compris(quand):  # écrit pour une version plus récente d'Unlock ? Le conseil reste, sans ses conditions.
+        try:
+            return bool(quand) and bool(moteur.verifier(quand))
+        except ValueError:
+            return False
+
     def schema(r):  # la page ne dessine que ce qu'elle connaît ; ici on borne seulement la taille
         if not isinstance(r["schema"], dict) or len(json.dumps(r["schema"])) > 8000:
             raise ValueError("schéma invalide")
@@ -142,7 +148,7 @@ def regles_valides(brut):
     return [{**{k: texte(r, k, 3000) for k in ("titre", "quoi_faire", "erreur")},
              **{k: texte(r, k, 3000) for k in ("details", "groupe") if r.get(k)}, "pour": erreurs(r),
              **({"schema": schema(r)} if r.get("schema") else {}),
-             **({"quand": moteur.verifier(r["quand"])} if r.get("quand") else {}),
+             **({"quand": r["quand"]} if compris(r.get("quand")) else {}),
              "sources": [source(s) for s in liste(r.get("sources"), 20)]} for r in liste(json.loads(brut), 60)]
 
 

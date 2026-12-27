@@ -26,7 +26,8 @@
   "pour": ["structures", "inferiorite"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 815}],
   "groupe": "Attaquer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous foncez là où ils sont cinq.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.3, 0.5], ["allie", 0.36, 0.52], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.28, 0.47, 0.25, 0.44]]}, {"ton": "bien", "legende": "Ils sont à gauche : prends le Walker à droite.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.8, 0.44], ["allie", 0.87, 0.46], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.8, 0.4, 0.8, 0.31]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous foncez là où ils sont cinq.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.3, 0.5], ["allie", 0.36, 0.52], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.28, 0.47, 0.25, 0.44]]}, {"ton": "bien", "legende": "Ils sont à gauche : prends le Walker à droite.", "vue": [0.5, 0.4, 1.05], "pions": [["toi", 0.8, 0.44], ["allie", 0.87, 0.46], ["ennemi", 0.15, 0.36], ["ennemi", 0.22, 0.4], ["ennemi", 0.29, 0.35], ["ennemi", 0.2, 0.28], ["ennemi", 0.32, 0.27]], "fleches": [["toi", 0.8, 0.4, 0.8, 0.31]]}]},
+  "quand": [{"chez_eux": true, "ecart": [1, null], "minute": [9, null]}]
  },
  {
   "titre": "Achète au Secret Shop si tu as encore ta vie",

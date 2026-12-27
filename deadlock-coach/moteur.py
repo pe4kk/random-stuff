@@ -166,7 +166,7 @@ def correspond(cas, faits):
 def choisir(onglets, faits, erreurs, deja=()):
     """Le conseil le plus utile pour cette mort. deja : les titres déjà montrés, pour varier.
 
-    Répondre à l'erreur principale compte le plus, puis décrire exactement la situation."""
+    Répondre à l'erreur principale passe toujours avant, puis vient décrire exactement la situation."""
     f, notes = completer(faits), []
     for o in onglets:
         if o["heros"] and o["titre"] != f.get("heros"):
@@ -176,11 +176,13 @@ def choisir(onglets, faits, erreurs, deja=()):
             rangs = [i for i, p in enumerate(erreurs) if p["mesure"] in r.get("pour", [])]
             if o["nom"] == "lane" and f.get("minute", 0) > 12:
                 continue  # un conseil de lane n'aide plus à 30 minutes
+            if erreurs and not rangs and r.get("pour"):
+                continue  # il corrige une autre erreur que celles de cette mort
             if not justes and (not rangs or r.get("quand")):  # « quand » écrit mais faux : ce n'est pas le sujet
                 continue
-            note = 10 * max(justes, default=0) + ((30, 12, 4)[min(rangs)] if rangs else 0) + 4 * o["heros"]
-            notes.append((15 * deja.count(r["titre"]) - note, n, o["nom"], r["titre"]))
+            note = 10 * max(justes, default=0) + ((12, 8, 4)[min(rangs)] if rangs else 0) + 4 * o["heros"]
+            notes.append((0 not in rangs, 15 * deja.count(r["titre"]) - note, n, o["nom"], r["titre"]))
     if not notes:
         return None
-    _, _, onglet, titre = min(notes)
+    *_, onglet, titre = min(notes)
     return {"onglet": onglet, "titre": titre}

@@ -1,7 +1,7 @@
 # Unlock
 
 Un coach gratuit pour Deadlock, qui tourne à côté du jeu. Il analyse tes parties tout seul, trouve ton point
-faible, te fixe un objectif et apprend des vidéos YouTube.
+faible, te fixe un objectif et apprend des vidéos YouTube. La suite prévue est dans [ROADMAP.md](ROADMAP.md).
 
 ## Installation (Windows)
 
@@ -42,7 +42,9 @@ non dépensées, ultime gardé, farm trop lent, aucune structure frappée. Deux 
 - **Profil** : te compare à tes coéquipiers des mêmes parties, ce qui neutralise les victoires et
   les défaites. « Point faible » ou « point fort » veut dire que l'écart est net et régulier.
 - **Revue** : pour chaque partie, dit ce qui a vraiment manqué et renvoie au conseil qui y répond.
-- **Onglets** : bien laner, macro, combats et tes héros, avec d'abord ce que tu dois travailler.
+- **Morts** : où, à combien contre combien, qui était autour, et la cause principale. Clique sur une mort pour zoomer.
+- **Souls et dégâts** : d'où viennent tes souls, et quelles armes ou compétences t'ont fait le plus mal.
+- **Onglets** : bien laner, macro, combats et tes héros. Tes 3 priorités d'abord, chaque conseil avec son schéma.
 - **Défaites** : montre le moment où l'avance de souls a le plus chuté, et ce qui s'est passé.
 - **Objectif** : un seul, sur 5 parties, calculé d'après tes habitudes.
 - **Vidéos** : Gemini les regarde dans le cloud, sans ton PC, et prend des notes détaillées. Claude
@@ -56,7 +58,8 @@ notes, puis met à jour les règles :
 - `notes/videos/<id>.json` : tout ce que Gemini a noté dans une vidéo ;
 - `notes/regles/` : les conseils par onglet (`lane`, `macro`, `combat`, puis un par héros). Les `.json`
   sont rédigés à la main et lus par la page du coach ; `python3 regles.py` en fait des `.md`, à lire
-  sur téléphone. Le champ `pour` relie un conseil aux erreurs mesurées dans les parties.
+  sur téléphone. [notes/SCHEMAS.md](notes/SCHEMAS.md) explique comment dessiner un schéma et relier un conseil
+  aux morts mesurées dans les parties (`moteur.py` fait le choix).
 
 La clé Gemini est enregistrée dans les secrets réseau de l'environnement cloud, jamais dans ce dépôt.
 Tant que ces règles n'existent pas, c'est le PC qui regarde les vidéos.
@@ -72,7 +75,7 @@ Tant que ces règles n'existent pas, c'est le PC qui regarde les vidéos.
 
 - Le coach ne modifie pas le jeu et ne lit pas sa mémoire. Pendant la partie, il lit seulement le
   journal du jeu et la diffusion spectateur.
-- Les images viennent de deadlock-api.com et de YouTube.
+- Les images viennent de deadlock-api.com et appartiennent à Valve. La police Barlow est libre (licence OFL).
 - Les parties viennent de <https://deadlock-api.com>, un service communautaire indépendant de
   Valve : il reçoit l'identifiant de ton compte Steam et de tes parties, qui y sont publiques.
 - Gemini reçoit les statistiques de tes dernières parties. En version gratuite, Google peut

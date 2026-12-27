@@ -1,3 +1,5 @@
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -88,6 +90,25 @@ class Choisir(unittest.TestCase):
         for f in (ICI / "notes" / "regles").glob("*.json"):
             for r in compagnon.regles_valides(f.read_bytes()):
                 self.assertTrue(r.get("schema") and r.get("groupe"), r["titre"])
+            for r in json.loads(f.read_text(encoding="utf-8")):
+                if "quand" in r:
+                    moteur.verifier(r["quand"])
+
+
+class Relire(unittest.TestCase):
+    def test_le_direct_complete_l_apres_partie(self):
+        """Une mort vue en direct et la même dans l'analyse, à deux secondes près, n'en font qu'une."""
+        with tempfile.TemporaryDirectory() as d:
+            m = compagnon.Memoire(Path(d) / "coach.db")
+            m.ecrire("direct-7", [{"seconde": 902, "souls": 5000, "valeur": 20000, "allies": None}])
+            u = compagnon.Compagnon({"heros": ["Paradox"], "ia": {}}, {}, m, Path(d))
+            mort = {"seconde": 900, "temps": "15:00", "tueur": "Haze", "carte": [.5, .9], "autour": [],
+                    "faits": {"seconde": 900, "allies": 0, "ennemis": 3, "chez_eux": False, "duree": 200}}
+            p = u.relire({"id": 7, "heros": "Paradox", "sud": True, "mesures": {}, "morts": [mort]}, [])
+            m.base.close()
+        self.assertEqual([q["titre"] for q in p["morts"][0]["points"]][0], "Seul contre 3")
+        self.assertIn("souls non dépensées", p["morts"][0]["points"][1]["titre"])
+        self.assertEqual(p["morts"][0]["lieu"], "dans ta base")
 
 
 if __name__ == "__main__":

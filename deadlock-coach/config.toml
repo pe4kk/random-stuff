@@ -20,6 +20,7 @@ chaines = [
   "UCtHJA3hcQiBEi2DcXhsX0Tw",  # DuckFilms : macro
   "UCHp2wNAk3cOzgtksJPG2sQQ",  # Shotty : fondamentaux
   "UCxJ9JO1hiP3ZPXbUejGXqIg",  # Ando : Paradox
+  "UCutVx4q1bJhFjz89gILD_Pw",  # AVG : average, joueur de Cloud9 (extraits commentés de ses streams Twitch)
 ]
 
 # Vidéos choisies : elles passent en premier, dans cet ordre. Colle simplement les liens.
@@ -27,8 +28,13 @@ videos = [
   "https://www.youtube.com/watch?v=c32x_V3a6qk",  # Paradox : How to Position, coaching (Midknight)
   "https://www.youtube.com/watch?v=19gKDmxn0Gc",  # Paradox : You Can't Just Farm, coaching (Midknight)
   "https://www.youtube.com/watch?v=SNmByf4pHHs",  # Lane : The Only Lane Guide (Shotty)
-  "https://www.youtube.com/watch?v=2nnVJR_gCqM",  # Macro : guide complet (Paz)
+  "https://www.youtube.com/watch?v=-lL1fJ9zhVw",  # Macro : bien assiéger les Walkers (average)
   "https://www.youtube.com/watch?v=kW6zL2_22X4",  # Violet : guide complet (Paz)
+  "https://www.youtube.com/watch?v=gqufCrjMaOY",  # Lane : comment gagner sa lane (average)
+  "https://www.youtube.com/watch?v=2nnVJR_gCqM",  # Macro : guide complet (Paz)
+  "https://www.youtube.com/watch?v=mOyPbucB8NI",  # Violet : guide (Eskay)
+  "https://www.youtube.com/watch?v=aH9CZWtbsQ4",  # Macro : contrer une équipe qui se bat sans arrêt (average)
+  "https://www.youtube.com/watch?v=wQCYfKbIkW4",  # Macro : monter en classé (average)
   "https://www.youtube.com/watch?v=OBudvZQlCpc",  # Paradox : 10 Tips (Ando)
   "https://www.youtube.com/watch?v=FLzp9VJbCdM",  # Lane : le guide ultime, en français
   "https://www.youtube.com/watch?v=YUPVyxAro2Q",  # Macro : perdre des parties gagnées (DuckFilms)
@@ -41,7 +47,7 @@ videos = [
   "https://www.youtube.com/watch?v=jKqXJfRawzc",  # Violet : 20 tips (AndrewChicken)
   "https://www.youtube.com/watch?v=dvs92LW8T_I",  # Lane : guide 2026
   "https://www.youtube.com/watch?v=cf85nPXOSSQ",  # Macro : quand tourner (Ghoul)
-  "https://www.youtube.com/watch?v=mOyPbucB8NI",  # Violet : guide (Eskay)
+  "https://www.youtube.com/watch?v=qi8css3PxxQ",  # Combats : bouger comme un pro (average)
   "https://www.youtube.com/watch?v=TD8fyjmrcDw",  # Lane : les 10 premières minutes (Shotty)
   "https://www.youtube.com/watch?v=AOprsvGL9Ag",  # Macro : fin de partie (DuckFilms)
   "https://www.youtube.com/watch?v=NNbrCxDiS4o",  # Macro : farmer mieux (Shotty)

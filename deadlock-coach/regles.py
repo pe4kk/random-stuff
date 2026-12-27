@@ -3,6 +3,7 @@ import json
 
 import coach
 import compagnon
+import moteur
 
 DOSSIER = coach.ICI / "notes" / "regles"
 MESURES = {
@@ -38,6 +39,10 @@ if __name__ == "__main__":
     for o in compagnon.onglets(DOSSIER, heros):
         fichier = DOSSIER / f"{o['nom']}.json"
         regles = compagnon.regles_valides(fichier.read_bytes())  # une erreur arrête tout avant publication
-        fichier.write_text(ecrire(json.loads(fichier.read_text(encoding="utf-8"))), encoding="utf-8")
+        brutes = json.loads(fichier.read_text(encoding="utf-8"))
+        for r in brutes:
+            if "quand" in r:
+                moteur.verifier(r["quand"])
+        fichier.write_text(ecrire(brutes), encoding="utf-8")
         fichier.with_suffix(".md").write_text(page(o["titre"], regles), encoding="utf-8")
         print(f"{o['titre']} : {len(regles)} conseils")
