@@ -164,7 +164,7 @@ Commence avec des objets d'arme pour la Carbine, puis passe aux bombes en fin de
 
 ## 14. Prends de quoi te déplacer et survivre
 
-Warp Stone pour engager ou t'échapper, Kinetic Dash tôt dans la partie, Metal Skin contre les gros dégâts d'arme.
+Garde toujours une place pour un objet qui te sort d'affaire.
 
 **Détails :** Metal Skin est encore meilleur avec Superior Duration. Regarde le détail des dégâts reçus avant de choisir ton armure.
 

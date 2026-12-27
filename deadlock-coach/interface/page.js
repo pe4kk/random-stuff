@@ -286,9 +286,9 @@ function recit(p) {
   const tombes = t.perdus.filter((x, i) => x !== "Patron" || t.perdus.indexOf(x) === i);  // le Patron tombe en deux fois
   if (tombes.length) faits.push(`${pluriel(tombes.length, "structure")} perdue${tombes.length > 1 ? "s" : ""} (${[...new Set(tombes)].map(x => { const n = tombes.filter(y => y === x).length; return x === "Patron" ? "le Patron" : `${n} ${x}${n > 1 ? "s" : ""}`; }).join(", ")})`);
   if (t.mid_boss_adverse) faits.push("le Mid Boss pris par les ennemis");
-  return el("section", "tuile tournant", el("h3", "", perdue ? "Là où tout s'est écroulé" : "Le tournant de la défaite"),
+  return el("section", "tuile tournant", el("h3", "", perdue ? "Votre plus grosse chute" : "Le tournant de la défaite"),
     el("div", "ecart", el("span", "", el("small", "", t.debut), el("b", t.avant >= 0 ? "bien" : "mal", s(t.avant))), el("i", "", "→"), el("span", "", el("small", "", t.fin), el("b", t.apres >= 0 ? "bien" : "mal", s(t.apres)))),
-    avance(p), el("p", "note", `Souls de ton équipe moins souls de la leur. En rouge, ${perdue ? "votre plus grosse chute : vous étiez déjà loin derrière" : "le tournant"}.`), el("ul", "", ...faits.map(f => el("li", "", ...riche(f)))));
+    avance(p), el("p", "note", `Souls de ton équipe moins souls de la leur. En rouge, ${perdue ? "le moment où l'écart s'est le plus creusé : vous étiez déjà derrière" : "le tournant"}.`), el("ul", "", ...faits.map(f => el("li", "", ...riche(f)))));
 }
 // Le conseil qui répond le mieux à une mesure : celui du héros joué, sinon celui dont c'est le premier sujet.
 function lienPour(k, heros) {
@@ -330,7 +330,8 @@ function rangee(p) {
   const d = el("details", "rangee", el("summary", "", portrait(p.heros, 44), el("span", "", el("b", "", p.heros), el("small", "", jour(p))),
     el("span", p.victoire ? "pastille v" : "pastille d", p.victoire ? "Victoire" : "Défaite"), el("span", "kda", p.kda.join(" / ")), el("span", "temps", p.duree), el("span", "mot", mot)));
   d.dataset.id = p.id;
-  d.addEventListener("toggle", () => { if (d.open && d.children.length === 1) d.append(el("div", "dedans", ...partie(p))); });
+  d.remplir = () => { if (d.open && d.children.length === 1) d.append(el("div", "dedans", ...partie(p))); };
+  d.addEventListener("toggle", d.remplir);
   return d;
 }
 
@@ -412,7 +413,8 @@ function conseils(d, o) {
       return [titre, el("div", "grille", ...liste.map(r => {
         const c = el("details", "conseil", el("summary", "", apercu(r.schema, ctx(r)), el("span", "", el("b", "", r.titre), pourquoi(r) ? el("small", "etiquette", pourquoi(r)) : null)));
         c.dataset.titre = r.titre; c.dataset.id = r.titre;
-        c.addEventListener("toggle", () => { if (c.open && c.children.length === 1) c.append(corps(r, ctx(r))); });
+        c.remplir = () => { if (c.open && c.children.length === 1) c.append(corps(r, ctx(r))); };
+        c.addEventListener("toggle", c.remplir);
         return c;
       }))];
     }),
@@ -428,7 +430,7 @@ function bandeau(o) {
 }
 // Résumé des descriptions du jeu, pour les héros dont les conseils arrivent.
 const COMPETENCES = {
-  Violet: ["Dessine un trait d'encre. Utiliser une autre compétence recharge Flow State.", "Un pinceau qui avance tout seul : il ralentit, blesse, et les glissades de ton équipe vont plus loin dans sa trace. Appuie encore pour le lancer d'un coup.",
+  Violet: ["Tes 3 prochaines balles se guident et font plus mal : c'est « Empower ». Toucher un héros recharge un peu toutes tes compétences. Tu peux aussi dessiner un mur d'encre qui bloque les tirs.", "Un pinceau qui avance tout seul : il ralentit, blesse, et les glissades de ton équipe vont plus loin dans sa trace. Appuie encore pour le lancer d'un coup. Utiliser une autre compétence le recharge.",
     "Garde l'ennemi en vue jusqu'à finir son portrait : il est étourdi. Ramasse le dessin, tu gagnes des statistiques pour toute la partie.", "Un cercle d'encre qui bloque la vue. Un ennemi qui en sort est ralenti et ne peut plus lancer de compétences."],
 };
 function competences(heros) {
@@ -438,7 +440,7 @@ function competences(heros) {
 // Ce que les descriptions du jeu permettent d'enchaîner, en attendant qu'une vidéo le confirme.
 const ENCHAINEMENTS = {
   Violet: {note: "Déduit des descriptions du jeu : lancer une autre compétence recharge Flow State, donc tu l'as deux fois. À essayer à l'entraînement.",
-    etapes: [["Flow State", "Ralentis-le", "Flow State : le pinceau passe sur lui", "2"], ["Still Life", "Étourdis-le", "Still Life : garde-le en vue jusqu'au bout", "3"], ["Flow State", "Encore", "Flow State vient de se recharger", "2"], ["Living Ink", "Finis", "Living Ink : un trait d'encre sur lui", "1"]]},
+    etapes: [["Flow State", "Ralentis-le", "Flow State : le pinceau passe sur lui", "2"], ["Still Life", "Étourdis-le", "Still Life : garde-le en vue jusqu'au bout", "3"], ["Flow State", "Encore", "Flow State vient de se recharger", "2"], ["Living Ink", "Finis", "Living Ink : tes 3 balles renforcées", "1"]]},
 };
 function enPreparation(nom, siens = []) {
   const jouees = etat.parties.filter(p => p.heros === nom && p.comptee), {poids, pourquoi} = classer(etat);
@@ -446,13 +448,17 @@ function enPreparation(nom, siens = []) {
   const moyenne = (k, i) => jouees.reduce((n, p) => n + p.mesures[k][i], 0) / jouees.length, nomme = r => JSON.stringify([r.quoi_faire, r.details]).includes(nom);
   const trois = etat.onglets.filter(o => !o.heros).flatMap(o => o.regles).sort((a, b) => nomme(b) - nomme(a) || poids(b) - poids(a)).slice(0, 3);
   const carte = r => { const c = el("article", "priorite", el("header", "", el("div", "", pourquoi(r) ? el("p", "etiquette", pourquoi(r)) : null, el("h3", "", r.titre))), corps(r, contexte(nom, r.icones))); c.dataset.titre = r.titre; c.tabIndex = -1; return c; };
-  return [bandeau({titre: nom, heros: true}), ...competences(nom),
+  const titres = [["Compétences", "Ses 4 compétences"], ["Tes chiffres", `Tes chiffres avec ${nom}`], ["Conseils", `Pour jouer ${nom}`], ["Enchaînement", "Un enchaînement à essayer"], ["Conseils généraux", `Trois conseils généraux utiles avec ${nom}`]];
+  const page = [bandeau({titre: nom, heros: true}), ...competences(nom),
     ...(mesures.length ? [el("h2", "", `Tes chiffres avec ${nom}`), el("p", "note", `Moyenne sur ${jouees.length > 1 ? `${jouees.length} parties récentes` : "une partie récente"}, face à tes coéquipiers.`),
       el("div", "tuiles", ...mesures.map(k => el("section", "tuile", comparaison(k, [moyenne(k, 0), moyenne(k, 1)]))))] : []),
     ...(siens.length ? [el("h2", "", `Pour jouer ${nom}`), ...siens.map(carte)] : []),
     ...(ENCHAINEMENTS[nom] ? [el("h2", "", "Un enchaînement à essayer"), el("section", "tuile large", schema({type: "suite", etapes: ENCHAINEMENTS[nom].etapes}, contexte(nom, Object.fromEntries(etat.images?.competences?.[nom] ?? []))), el("p", "note", ENCHAINEMENTS[nom].note))] : []),
     el("h2", "", `Trois conseils généraux utiles avec ${nom}`), ...trois.map(carte),
     el("section", "tuile large", el("h3", "", `Bientôt : les conseils des meilleurs joueurs de ${nom}`), el("p", "", `L'IA regarde de nouvelles vidéos chaque jour, et les guides ${nom} sont en tête de liste. Cet onglet se remplira tout seul.`))];
+  const vers = titres.map(([court, long]) => [court, page.find(e => e.tagName === "H2" && e.textContent === long)]).filter(([, h]) => h);
+  page.splice(1, 0, el("nav", "puces", ...vers.map(([court, h]) => bouton("puce", () => h.scrollIntoView({block: "start"}), court))));
+  return page;
 }
 
 // ---------------------------------------------------------------- en direct
@@ -525,16 +531,17 @@ function rubriques() {
   const faits = etat.onglets.map(o => o.titre);
   return [{nom: "parties", titre: "Mes parties"}, ...etat.onglets, ...(etat.onglets.length ? etat.attendus ?? [] : []).filter(h => !faits.includes(h)).map(h => ({nom: `attendu-${h}`, titre: h, heros: true, attendu: true}))];
 }
+const enHaut = y => scrollTo({top: y, behavior: "instant"});  // une remontée animée s'arrête en route quand le contenu change
 function ouvrir(nom) {
   const noms = rubriques(), o = noms.find(o => o.nom === nom) ?? noms[0];
   ouvert = o.nom;
   $("onglets").replaceChildren(...(noms.length > 1 ? noms.map(({nom, titre, heros}, i) => {
-    const b = bouton("", () => { retour = null; aller(nom); scrollTo(0, 0); $(`onglet-${nom}`).focus(); }, heros ? portrait(titre, 26) : null, titre);
+    const b = bouton("", () => { retour = null; aller(nom); enHaut(0); $(`onglet-${nom}`).focus({preventScroll: true}); }, heros ? portrait(titre, 26) : null, titre);
     b.id = `onglet-${nom}`; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", nom === ouvert);
     b.setAttribute("aria-controls", nom === "parties" ? "parties" : "conseils"); b.tabIndex = nom === ouvert ? 0 : -1;
     b.onkeydown = e => {
       const j = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: noms.length - 1}[e.key];
-      if (j != null) { e.preventDefault(); const n = noms[(j + noms.length) % noms.length].nom; retour = null; aller(n); $(`onglet-${n}`).focus(); }
+      if (j != null) { e.preventDefault(); const n = noms[(j + noms.length) % noms.length].nom; retour = null; aller(n); enHaut(0); $(`onglet-${n}`).focus({preventScroll: true}); }
     };
     return b;
   }) : []));
@@ -558,10 +565,13 @@ ouvert = adresse();
 if (location.hash && !location.hash.startsWith("#/")) history.replaceState(null, "", `#/${encodeURIComponent(ouvert)}`);  // un vieux favori
 // Recharger la page rend la même partie dépliée, au même endroit.
 let laisse = null;
+// Ce qui est déplié, et la mort choisie dans chaque partie.
+const lecture = () => ({ids: [...document.querySelectorAll("details[open]")].map(e => e.dataset.id),
+  morts: [...document.querySelectorAll("#parties .choisie .ouvre")].map(b => { const d = b.closest("details"); return [d?.dataset.id ?? null, [...(d ?? $("derniere")).querySelectorAll(".ouvre")].indexOf(b)]; })});
 try { laisse = JSON.parse(sessionStorage.getItem("lecture")); } catch { /* rien à reprendre */ }
 history.scrollRestoration = "manual";
 addEventListener("pagehide", () => {
-  try { sessionStorage.setItem("lecture", JSON.stringify({ouvert, y: scrollY, ids: [...document.querySelectorAll("details[open]")].map(e => e.dataset.id)})); } catch { /* tant pis */ }
+  try { sessionStorage.setItem("lecture", JSON.stringify({ouvert, y: scrollY, ...lecture()})); } catch { /* tant pis */ }
 });
 
 let vu = "";
@@ -578,7 +588,7 @@ async function actualiser() {
   vu = contenu; etat = d;
   const actif = document.activeElement?.id, reprise = laisse?.ouvert === ouvert ? laisse : null, y = reprise?.y ?? scrollY;
   laisse = null;
-  const ouvertes = new Set([...document.querySelectorAll("details[open]")].map(e => e.dataset.id).concat(reprise?.ids ?? []));  // ne pas refermer ce qui est en train d'être lu
+  const lu = reprise ?? lecture(), ouvertes = new Set(lu.ids);  // ne pas refermer ce qui est en train d'être lu
   const suivie = d.direct?.partie, [p, ...reste] = d.parties;
   $("direct").replaceChildren(...direct(d.direct, d));
   $("accueil").replaceChildren(...accueil(d));
@@ -590,8 +600,10 @@ async function actualiser() {
   $("profil").replaceChildren(...profil(d));
   $("avant").replaceChildren(...(reste.length ? [el("h2", "", "Parties précédentes"), ...reste.map(rangee)] : []));
   ouvrir(ouvert);
-  for (const e of document.querySelectorAll("details")) if (ouvertes.has(e.dataset.id)) e.open = true;
+  for (const e of document.querySelectorAll("details")) if (ouvertes.has(e.dataset.id)) { e.open = true; e.remplir?.(); }
+  for (const [id, i] of lu.morts ?? []) { const d = id == null ? $("derniere") : [...document.querySelectorAll("details.rangee")].find(e => e.dataset.id === id); d?.querySelectorAll(".ouvre")[i]?.click(); }
   if (actif?.startsWith("onglet-")) $(actif)?.focus({preventScroll: true});
-  scrollTo(0, y);
+  enHaut(y);
+  if (reprise) { const pose = scrollY; setTimeout(() => { if (Math.abs(scrollY - pose) < 90) enHaut(y); }, 700); }  // les images ont fini de prendre leur place
 }
 actualiser(); setInterval(actualiser, 5000);

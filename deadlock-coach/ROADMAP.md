@@ -7,7 +7,7 @@
 - 61 conseils tirés de vidéos, chacun avec un schéma sur la vraie carte ou avec de vraies images du jeu.
 - Pour chaque mort : l'endroit, qui était autour, la cause principale, le conseil qui y répond.
 - Après la partie : ce qui a fait mal, d'où viennent les souls, courbe comparée aux coéquipiers, avance de l'équipe.
-- Page Violet provisoire : ses compétences, tes chiffres avec Violet et trois conseils généraux.
+- Page Violet : ses compétences, tes chiffres avec Violet, deux conseils tirés d’un guide vidéo, un enchaînement à essayer et trois conseils généraux.
 - Un moteur commun au direct et à l'après-partie. Une nouvelle vidéo ajoute des conseils et des situations sans
   toucher au code.
 
@@ -15,7 +15,7 @@
 
 - **Regarder les vidéos en attente**, une fois par jour : siège des Walkers et gain de lane par average, guide Violet
   de Paz, puis macro. Chaque passage ajoute des conseils, leurs schémas et les situations auxquelles ils répondent.
-- **Remplacer la page Violet provisoire** par de vrais conseils dès que son premier guide est vu.
+- **Compléter la page Violet** : passer de deux conseils à une vraie série dès que ses guides sont vus.
 
 ## 2. Au retour devant le PC
 

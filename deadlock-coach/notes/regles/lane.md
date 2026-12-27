@@ -2,7 +2,7 @@
 
 ## 1. Avant 2 minutes : sbires, orbes et tirs de loin
 
-Tire de loin sur l'ennemi, tue les sbires, confirme tes orbes et bloque les siennes. Rien d'autre.
+Le but : prendre plus de souls que lui, sans risquer ta vie.
 
 **Erreur fréquente :** Chercher un kill à tout prix dans les deux premières minutes.
 
@@ -131,7 +131,7 @@ Mieux vaut un aller-retour à la base que mourir sous ton Guardian.
 
 ## 12. Tu perds la course aux vagues : Monster Rounds
 
-Achète Monster Rounds (800 souls) pour nettoyer plus vite.
+Si leurs vagues avancent plus vite que les tiennes, achète-le tôt.
 
 **Détails :** Cultist Sacrifice aide aussi à rattraper un retard, plus tard dans la partie.
 

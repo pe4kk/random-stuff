@@ -20,8 +20,8 @@ const PHOTOS = {
   "petite pièce": ["EM2ekxpxz60", 1, 33, 17, 45, "J Vo"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
   "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
   barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 56, 14, 44, "Side Quest"], taxi: ["FsN1rnj_VQ0", 1, 50, 12, 38, "Goober70"], boulevard: ["qsa0t5AdJKA", 3, 31, 13, 47, "Midknight"],
-  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["BV0x6QGkPcg", 2, 18, 14, 38, "Salendurrella"], renfort: ["L_yU-0kb24g", 2, 66, 20, 32, "Shotty"], rue: ["QMXSA11WOAg", 2, 31, 20, 50, "TheBrakeTrain"], mur: ["QMXSA11WOAg", 1, 22, 12, 56, "TheBrakeTrain"], "lane violet": ["lz40rN-cGrY", 3, 30, 13, 44, "3 Minute Deadlock"], "living ink": ["T0jI9Uk95Qc", 3, 28, 14, 42, "Deadlock Pro Gameplay"],
-  poussee: ["gxg1i2Cj4RA", 3, 18, 13, 50, "Cat In A Cauldron"],
+  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["BV0x6QGkPcg", 2, 30, 17, 33, "Salendurrella"], "tire sur un sbire": ["lt5Lqi2ShZ4", 2, 38, 27, 30, "Side Quest"], "sbire arrive": ["cTjdCuImgUQ", 1, 56, 46, 30, "ovvcci"], "retour en lane": ["cTjdCuImgUQ", 1, 2, 22, 46, "ovvcci"], "vraie orbe": ["Qib5-898IhI", 2, 48, 36, 18, "Save Slot Replay"], rue: ["QMXSA11WOAg", 2, 31, 20, 50, "TheBrakeTrain"], mur: ["QMXSA11WOAg", 1, 22, 12, 56, "TheBrakeTrain"], "lane violet": ["lz40rN-cGrY", 3, 30, 13, 44, "3 Minute Deadlock"], "living ink": ["T0jI9Uk95Qc", 3, 28, 14, 42, "Deadlock Pro Gameplay"],
+  poussee: ["ICGa6m4E_cA", 2, 31, 14, 53, "Zerggy"],
   couloir: ["qsa0t5AdJKA", 1, 30, 12, 48, "Midknight"], angle: ["ls2P06a74HU", 2, 26, 10, 42, "Leif"], terrasse: ["D8PiCCqQo5g", 3, 21, 10, 50, "Leif"],
   walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
   "sous le guardian": ["cz3vBILDWMI", 3, 27, 19, 50, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
@@ -246,7 +246,7 @@ const GENRES = {
   duel: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => {
     const camp = (liste, nom) => el("div", `camp ${nom}`, ...liste.map(([heros, vie]) => {
       const barre = el("i", ""); barre.style.width = `${vie}%`;
-      return el("div", heros === "toi" ? "combattant moi" : "combattant", image(ctx.portraits?.[heros === "toi" ? ctx.heros : heros], 52, ""), el("span", "vie", barre), el("small", "", heros === "toi" ? "Toi" : `${vie} %`));
+      return el("div", heros === "toi" ? "combattant moi" : "combattant", image(ctx.portraits?.[heros === "toi" ? ctx.heros : heros], 52, ""), el("span", "vie", barre), el("small", "", heros === "toi" ? `Toi, ${vie} %` : `${vie} %`));
     }));
     return el("figure", x.ton ?? "", el("div", "duel", camp(x.nous, "nous"), el("b", "contre", x.signe ?? "contre"), camp(x.eux, "eux")), legende(x));
   })),

@@ -82,7 +82,7 @@ def construire(racine, contenu):
         eux = [f for f, allie in contenu.get("autour", []) if not allie][:4]
         if eux:
             groupe = bloc(texte, fill="x", pady=(u(8), 0))
-            ligne(bloc(groupe, side="left", padx=(0, u(8))), "En renfort :", 15, DOUX, place)
+            ligne(bloc(groupe, side="left", padx=(0, u(8))), f"Avec {contenu['titre'].partition('tué par ')[2] or 'lui'} :", 15, DOUX, place)
             for fichier in eux:
                 visage(fichier, 30, MAL, groupe, side="left", padx=(0, u(5)))
         for p in points[1:2]:  # un seul rappel : on ne lit pas plus en pleine partie
