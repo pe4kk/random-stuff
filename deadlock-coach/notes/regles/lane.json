@@ -27,7 +27,7 @@
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 275}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 300}],
   "details": "De là, tu vois tout, tu tires sans trop prendre de dégâts et tu tues les sbires tranquillement.",
   "groupe": "Premières minutes",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au milieu de la rue, tout le monde te touche.", "murs": [[0, 60, 100, 10], [0, 30, 16, 30, "Bâtiment"], [84, 30, 16, 30, "Bâtiment"]], "pions": [["toi", 45, 54], ["ennemi", 72, 54, "Haze"], ["ennemi", 60, 54, "Seven"]], "fleches": [["tir ennemi", 66, 48, 51, 48]], "decor": "facade"}, {"ton": "bien", "legende": "Depuis le gazebo, tu vois tout et tu recules à couvert.", "decor": "facade", "murs": [[0, 60, 100, 10], [4, 38, 36, 22, "Gazebo"], [2, 8, 40, 4], [6, 12, 2, 26], [36, 12, 2, 26]], "pions": [["toi", 21, 26], ["ennemi", 78, 53, "Haze"], ["sbires_e", 60, 54]], "fleches": [["tir toi", 29, 28, 71, 48], ["tir toi", 28, 32, 54, 49]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au milieu de la rue, tout le monde te touche.", "photo": "à découvert", "pions": [["toi", 36, 47], ["ennemi", 62, 42, "Haze"], ["ennemi", 44, 16, "Seven"]], "fleches": [["tir ennemi", 55, 43, 44, 46], ["tir ennemi", 43, 23, 38, 38]]}, {"ton": "bien", "legende": "Derrière un mur, tu tires sans être touché.", "photo": "à couvert", "pions": [["toi", 32, 48], ["ennemi", 62, 10, "Haze"]], "fleches": [["tir toi", 38, 41, 56, 16]], "textes": [[66, 58, "À couvert", "bien"]]}]},
   "quand": [{"minute": [2.5, 10], "lieu": ["lane"], "vie": [40, 100]}]
  },
  {
@@ -47,7 +47,7 @@
   "pour": ["souls9", "morts9"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 63}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu fonces sur l’orbe, sous leurs tirs.", "pions": [["image", 58, 34, "orbe", 1.1], ["sbires_e", 72, 40], ["ennemi", 84, 30, "Haze"], ["toi", 24, 34]], "fleches": [["toi", 32, 34, 51, 34], ["tir ennemi", 78, 31, 64, 33]]}, {"ton": "bien", "legende": "1. La vague. 2. L’orbe, elle attend 18 secondes.", "pions": [["image", 56, 24, "orbe", 1.1], ["sbires_e", 62, 48], ["ennemi", 88, 18, "Haze"], ["toi", 20, 34]], "fleches": [["tir toi", 28, 37, 54, 47], ["toi", 27, 31, 49, 25]], "numeros": [[41, 48, "1"], [38, 22, "2"]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu fonces sur l’orbe, sous leurs tirs.", "pions": [["image", 58, 34, "orbe", 1.1], ["sbires_e", 72, 40], ["ennemi", 84, 30, "Haze"], ["toi", 24, 34]], "fleches": [["toi", 32, 34, 51, 34], ["tir ennemi", 78, 31, 64, 33]], "photo": "avenue"}, {"ton": "bien", "legende": "1. La vague. 2. L’orbe, elle attend 18 secondes.", "pions": [["image", 56, 24, "orbe", 1.1], ["sbires_e", 62, 48], ["ennemi", 88, 18, "Haze"], ["toi", 20, 34]], "fleches": [["tir toi", 28, 37, 54, 47], ["toi", 27, 31, 49, 25]], "numeros": [[41, 48, "1"], [38, 22, "2"]], "photo": "avenue"}]}
  },
  {
   "titre": "Tire sur les orbes au lieu d'aller au corps à corps",
@@ -56,7 +56,7 @@
   "pour": ["sbires9", "souls9"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 182}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 175}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu vas la frapper au corps à corps : environ 100 PV perdus.", "pions": [["sbires_e", 60, 36], ["toi", 50, 36], ["ennemi", 84, 30, "Seven"]], "fleches": [["tir ennemi", 78, 31, 58, 34]], "textes": [[50, 14, "−100 PV", "mal"]]}, {"ton": "bien", "legende": "De loin : l’orbe est à toi, sans risque.", "pions": [["image", 62, 30, "orbe", 1.1], ["sbires_e", 66, 46], ["toi", 16, 36], ["ennemi", 90, 30, "Seven"]], "fleches": [["tir toi", 24, 35, 55, 31]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu vas la frapper au corps à corps : environ 100 PV perdus.", "pions": [["sbires_e", 60, 36], ["toi", 50, 36], ["ennemi", 84, 30, "Seven"]], "fleches": [["tir ennemi", 78, 31, 58, 34]], "textes": [[50, 14, "−100 PV", "mal"]], "photo": "place"}, {"ton": "bien", "legende": "De loin : l’orbe est à toi, sans risque.", "pions": [["image", 62, 30, "orbe", 1.1], ["sbires_e", 66, 46], ["toi", 16, 36], ["ennemi", 90, 30, "Seven"]], "fleches": [["tir toi", 24, 35, 55, 31]], "photo": "place"}]}
  },
  {
   "titre": "Pousse ta vague avant de partir",
@@ -86,7 +86,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 105}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 80}],
   "details": "À l'inverse, respecte un ennemi qui vient d'avoir son ultime, comme Vindicta.",
   "groupe": "Échanger des coups",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu l’attaques alors qu’il a tous ses sorts.", "pions": [["toi", 24, 38], ["ennemi", 74, 36, "Vindicta"]], "zones": [["ennemi", 74, 36, 20]], "textes": [[74, 10, "Sorts prêts", "mal"]], "fleches": [["toi", 32, 38, 48, 37]]}, {"ton": "bien", "legende": "Il vient d’utiliser ses sorts sur les sbires : tu l’attaques.", "pions": [["toi", 18, 42], ["sbires", 34, 34], ["ennemi", 80, 36, "Vindicta"]], "fleches": [["tir toi", 26, 44, 72, 38]], "textes": [[80, 14, "Sorts utilisés", "bien"]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu l’attaques alors qu’il a tous ses sorts.", "pions": [["toi", 24, 38], ["ennemi", 74, 36, "Vindicta"]], "zones": [["ennemi", 74, 36, 20]], "textes": [[74, 10, "Sorts prêts", "mal"]], "fleches": [["toi", 32, 38, 48, 37]], "photo": "place"}, {"ton": "bien", "legende": "Il vient d’utiliser ses sorts sur les sbires : tu l’attaques.", "pions": [["toi", 18, 42], ["sbires", 34, 34], ["ennemi", 80, 36, "Vindicta"]], "fleches": [["tir toi", 26, 44, 72, 38]], "textes": [[80, 14, "Sorts utilisés", "bien"]], "photo": "place"}]}
  },
  {
   "titre": "Attention aux sbires ennemis",
@@ -164,7 +164,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 370}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 375}],
   "groupe": "Échanger des coups",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "De près contre lui : la moitié de ta vie pour 100 souls.", "pions": [["image", 56, 34, "monstre", 1.4], ["toi", 42, 40], ["ennemi", 72, 34, "Abrams"]], "fleches": [["ennemi", 65, 35, 50, 39]]}, {"ton": "bien", "legende": "Il est occupé avec le camp : tu lui tires dessus de loin.", "pions": [["image", 86, 42, "monstre", 1.3], ["toi", 14, 44], ["ennemi", 70, 34, "Abrams"]], "fleches": [["tir toi", 22, 42, 61, 36], ["ennemi", 75, 36, 80, 39]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "De près contre lui : la moitié de ta vie pour 100 souls.", "pions": [["image", 56, 34, "monstre", 1.4], ["toi", 42, 40], ["ennemi", 72, 34, "Abrams"]], "fleches": [["ennemi", 65, 35, 50, 39]], "photo": "barricade"}, {"ton": "bien", "legende": "Il est occupé avec le camp : tu lui tires dessus de loin.", "pions": [["image", 86, 42, "monstre", 1.3], ["toi", 14, 44], ["ennemi", 70, 34, "Abrams"]], "fleches": [["tir toi", 22, 42, 61, 36], ["ennemi", 75, 36, 80, 39]], "photo": "barricade"}]},
   "quand": [{"minute": [2, 10], "lieu": ["jungle"]}]
  },
  {
@@ -175,7 +175,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 720}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 733}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 708}],
   "groupe": "Défendre ton Guardian",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au sol, ils t’encerclent.", "decor": "facade", "murs": [[0, 60, 100, 10], [4, 30, 30, 30, "Toit"]], "pions": [["image", 48, 51, "guardian", 1.3], ["toi", 62, 53], ["ennemi", 76, 53, "Haze"], ["ennemi", 90, 53, "Seven"]], "fleches": [["tir ennemi", 84, 46, 68, 47]]}, {"ton": "bien", "legende": "Sur le toit, ils te suivent sous les tirs du Guardian.", "decor": "facade", "murs": [[0, 60, 100, 10], [4, 30, 30, 30, "Toit"]], "pions": [["image", 48, 51, "guardian", 1.3], ["toi", 14, 23], ["ennemi", 66, 53, "Haze"], ["ennemi", 84, 53, "Seven"]], "fleches": [["tir allie", 52, 43, 61, 48], ["toi", 22, 20, 31, 20]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes au sol : ils t’encerclent sous ton Guardian.", "photo": "sous le guardian", "pions": [["toi", 26, 46], ["ennemi", 10, 28, "Haze"], ["ennemi", 48, 56, "Seven"]], "fleches": [["ennemi", 14, 34, 20, 40], ["ennemi", 41, 54, 34, 50]], "textes": [[66, 10, "Ton Guardian", "allie"]]}, {"ton": "bien", "legende": "Grimpe et tourne sur le toit : s’ils te suivent, le Guardian leur tire dessus.", "photo": "toit", "pions": [["toi", 50, 38], ["ennemi", 20, 45, "Haze"], ["image", 9, 60, "guardian", 1.3]], "fleches": [["toi", 58, 36, 72, 38, 74, 50, 56, 55, 40, 51], ["tir allie", 12, 53, 16, 49]], "textes": [[84, 62, "Le toit"]]}]},
   "quand": [{"minute": [2, 10], "lieu": ["lane"], "chez_eux": false, "ennemis": [2, null]}]
  },
  {
@@ -196,7 +196,7 @@
   "pour": ["souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 750}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 600}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 646}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 676}],
   "groupe": "Premières minutes",
-  "schema": {"type": "suite", "etapes": [["boutique", "Dépense tes souls", "À la boutique du milieu"], ["sbire", "4:50, tue la vague", "Toute la vague"], ["bonus", "5:00, prends le bonus", "Sois là avant eux"], ["Haze", "Quelqu’un arrive ?", "Tire dessus sur la zipline, ça le fait tomber"]]}
+  "schema": {"type": "suite", "etapes": [["boutique", "Dépense tes souls", "À la boutique du milieu"], ["sbire", "4:50, tue la vague", "Toute la vague"], ["bonus", "5:00, prends le bonus", "Sois là avant eux"], ["zipline", "Quelqu’un arrive ?", "Tire dessus sur la zipline, ça le fait tomber"]]}
  },
  {
   "titre": "Dépense tes souls avant de te battre",
@@ -206,7 +206,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 606}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 616}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 600}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu te bats avec tes souls en poche : tu les perds.", "pions": [["image", 18, 20, "caisse", 0.9], ["toi", 46, 40], ["ennemi", 82, 36, "Haze"]], "fleches": [["toi", 24, 25, 37, 34], ["tir ennemi", 74, 36, 55, 39]], "textes": [[46, 60, "−400 souls", "mal"]]}, {"ton": "bien", "legende": "1. Tu achètes. 2. Tu te bats, plus fort.", "pions": [["image", 14, 18, "caisse", 0.9], ["image", 34, 50, "boutique", 1.1], ["toi", 58, 38], ["ennemi", 88, 30, "Haze"]], "fleches": [["toi", 17, 25, 28, 42], ["toi", 41, 47, 50, 42]], "numeros": [[15, 40, "1"], [47, 55, "2"]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu te bats avec tes souls en poche : tu les perds.", "pions": [["image", 18, 20, "caisse", 0.9], ["toi", 46, 40], ["ennemi", 82, 36, "Haze"]], "fleches": [["toi", 24, 25, 37, 34], ["tir ennemi", 74, 36, 55, 39]], "textes": [[46, 60, "−400 souls", "mal"]], "photo": "avenue"}, {"ton": "bien", "legende": "1. Tu achètes. 2. Tu te bats, plus fort.", "pions": [["image", 14, 18, "caisse", 0.9], ["image", 34, 50, "boutique", 1.1], ["toi", 58, 38], ["ennemi", 88, 30, "Haze"]], "fleches": [["toi", 17, 25, 28, 42], ["toi", 41, 47, 50, 42]], "numeros": [[15, 40, "1"], [47, 55, "2"]], "photo": "avenue"}]},
   "quand": [{"minute": [2.5, 10], "souls": [400, null]}]
  },
  {
@@ -227,7 +227,7 @@
   "pour": ["souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1295}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["guardian", "Derrière ton Guardian", "Prends l’escalier"], ["caisse", "Dans les égouts", "Casse toutes les caisses"], ["sbire", "Remonte", "Pour la vague suivante"]]}
+  "schema": {"type": "scenes", "scenes": [{"legende": "1. L’escalier est juste derrière ton Guardian, au milieu.", "vue": [0.49, 0.62, 0.34], "zones": [["bien", 0.487, 0.625, 0.03]], "pions": [["toi", 0.55, 0.6]], "fleches": [["toi", 0.535, 0.605, 0.512, 0.618]], "textes": [[0.487, 0.685, "Escalier", "bien"]]}, {"legende": "2. En bas, casse toutes les caisses, puis remonte.", "photo": "égouts", "zones": [["toi", 28, 32, 9], ["toi", 84, 33, 17]]}]}
  },
  {
   "titre": "Au milieu : un sur le pont, un dessous",
@@ -237,7 +237,7 @@
   "pour": ["morts9", "sbires9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1030}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1063}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1175}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1005}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1200}],
   "groupe": "Premières minutes",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous restez tous les deux en haut : dessous, il est tranquille.", "decor": "facade", "murs": [[0, 60, 100, 10], [0, 28, 62, 7, "Pont"]], "pions": [["toi", 20, 20, "Paradox"], ["allie", 42, 20, "Violet"], ["ennemi", 48, 52, "Haze"]]}, {"ton": "bien", "legende": "Paradox tire d’en haut, Violet l’attend en bas.", "decor": "facade", "murs": [[0, 60, 100, 10], [0, 28, 62, 7, "Pont"]], "pions": [["toi", 50, 20, "Paradox"], ["allie", 24, 52, "Violet"], ["ennemi", 84, 52, "Haze"]], "fleches": [["tir toi", 57, 24, 77, 46], ["allie", 32, 53, 50, 53]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous restez tous les deux en haut : dessous, il est tranquille.", "photo": "pont", "pions": [["toi", 38, 30, "Paradox"], ["allie", 55, 30, "Violet"], ["ennemi", 47, 60, "Haze"]], "textes": [[78, 31, "Le pont"]]}, {"ton": "bien", "legende": "Paradox tire d’en haut, Violet l’attend en bas.", "photo": "pont", "pions": [["toi", 38, 30, "Paradox"], ["allie", 30, 60, "Violet"], ["ennemi", 62, 60, "Haze"]], "fleches": [["tir toi", 43, 36, 56, 53], ["allie", 37, 60, 52, 60]], "textes": [[78, 31, "Le pont"]]}]}
  },
  {
   "titre": "La petite pièce à côté de la lane est un piège",
@@ -247,7 +247,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1360}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1378}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1408}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1416}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu y vas seul : tu ressors presque mort, et il t’attend.", "decor": "dessus", "murs": [[44, 8, 52, 8], [44, 54, 52, 8], [88, 8, 8, 54]], "pions": [["toi", 58, 36], ["image", 76, 35, "coffre", 3], ["ennemi", 16, 36, "Haze"]], "fleches": [["ennemi", 24, 36, 48, 36]], "textes": [[58, 56, "20 % de vie", "mal"]]}, {"ton": "bien", "legende": "Tu frappes, ton allié surveille l’entrée.", "decor": "dessus", "pions": [["toi", 68, 36], ["image", 86, 24, "coffre", 2.6], ["image", 86, 48, "coffre", 2.6], ["allie", 34, 36, "Dynamo"], ["ennemi", 8, 36, "Haze"]], "fleches": [["tir allie", 27, 36, 16, 36]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu y vas seul et trop tôt : tu ressors presque mort.", "photo": "petite pièce", "pions": [["toi", 28, 47, null, 1, 20], ["ennemi", 86, 50, "Haze"]], "fleches": [["ennemi", 78, 50, 60, 50]]}, {"ton": "bien", "legende": "Dès 8 minutes, les deux machines ensemble : ton allié surveille.", "photo": "deux machines", "pions": [["toi", 48, 48], ["allie", 12, 56, "Dynamo"]], "zones": [["bien", 14, 37, 11], ["bien", 84, 34, 12]]}]},
   "quand": [{"minute": [2, 10], "lieu": ["jungle"], "vie": [0, 50]}]
  }
 ]

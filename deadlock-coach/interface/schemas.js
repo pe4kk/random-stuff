@@ -12,6 +12,26 @@ const JEU = {
   caisse: "shop/images/minimap/item_crate_spawn", urne: "shop/images/minimap/soul_jar_marker",
   "sbire et orbe": "shop/images/getting_started/lane_training_trooper_coin", logo: "shop/images/main_menu/logo_logo",
 };
+// Vraies images du jeu : YouTube sert trois vues de chaque vidéo. [vidéo, vue, cadre x, y, largeur en %, chaîne, petit cadre].
+const PHOTOS = {
+  "à couvert": ["WNV0ubSdHXs", 3, 27, 12, 52, "DeadlockEliteVODs"], "à découvert": ["WNV0ubSdHXs", 2, 22, 13, 52, "DeadlockEliteVODs"],
+  hauteur: ["jKqXJfRawzc", 3, 26, 24, 44, "AndrewChicken"], ruelle: ["qi8css3PxxQ", 3, 28, 27, 40, "AVG"],
+  pont: ["DEAb-LfSXq0", 1, 36, 25, 40, "Sensu"], fosse: ["rF_970WfWAc", 1, 14, 14, 64, "NitroNat2"],
+  "petite pièce": ["qBxL-QzGuJU", 1, 18, 15, 58, "Side Quest"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
+  "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
+  barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 47, 14, 53, "Side Quest"],
+  walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
+  "sous le guardian": ["cz3vBILDWMI", 3, 26, 11, 52, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
+  zipline: ["VZ3h-vNzXnw", 3, 2, 8, 46, "Leif", [10, 30, 26]],
+  caisse: ["X94oxlqTOU4", 3, 40, 36, 38, "M1-Demo", [42.5, 51, 14]], bonus: ["xuNED2jnEBY", 1, 28, 12, 36, "Karebu", [38, 28, 18]],
+  boutique: ["N9cmZnSj_JU", 2, 4, 0, 80, "Gart", [28, 0, 40]],
+};
+// Une photo cadrée dans un rectangle de l × h, en SVG.
+function photo(nom, l, h, petit = false) {
+  if (!Object.hasOwn(PHOTOS, nom)) return null;
+  const [video, vue, ...reste] = PHOTOS[nom], [x, y, part] = petit && reste[4] || reste, W = 100 * l / part, H = W * 9 / 16;
+  return vignetteSvg(`https://i.ytimg.com/vi/${video}/maxres${vue}.jpg`, W / 2 - x / 100 * W, H / 2 - Math.min(y / 100 * H, H - h), W, H, {preserveAspectRatio: "none"});
+}
 const CARTE = BASE + "maps/minimap_midtown_mid.png";
 const imageDuJeu = nom => Object.hasOwn(JEU, nom) ? `${BASE}${JEU[nom]}.webp` : null;
 const COULEURS = {toi: "#e8b64c", allie: "#5aa9e6", ennemi: "#ef6f5c", neutre: "#c3cac7", bien: "#6cc79a", mal: "#ef6f5c", violet: "#a77bd8"};
@@ -59,7 +79,7 @@ function scene(s, ctx) {
     const echange = x => x.map(([genre, ...p]) => [genre.replace(/toi|allie/, q => q === "toi" ? "allie" : "toi"), ...p]);
     s = {...s, pions: echange(s.pions), fleches: echange(s.fleches ?? [])};
   }
-  const id = `s${++numeroSvg}`, nombre = v => Number(v) || 0;
+  const id = `s${++numeroSvg}`, reelle = !s.vue && photo(s.photo, L, Number(s.hauteur) || 250), nombre = v => Number(v) || 0;
   const H = nombre(s.hauteur) || 250;
   const vue = Array.isArray(s.vue) ? s.vue.map(nombre) : null;
   const e = vue ? L / vue[2] : L / 100;
@@ -93,13 +113,16 @@ function scene(s, ctx) {
     poser("urne", () => "urne", 26);
     if (calques.includes("bonus")) for (const p of (t.bonus ?? []).filter(dedans)) mettre(
       trait("circle", {cx: X(p[0]), cy: Y(p[1]), r: 11, fill: "#7c4ec4", stroke: "#fff", "stroke-width": 1.5}), texteSvg("+", X(p[0]), Y(p[1]) + 6, {class: "t gros"}));
+    const tombee = (x, y) => (s.tombees ?? []).some(p => Math.hypot(x - p[0], y - p[1]) < .05);
     if (calques.includes("structures")) for (const [x, y, genre, equipe] of (t.structures ?? []).filter(dedans)) {
+      if (tombee(x, y)) { mettre(trait("path", {d: `M${X(x) - 8} ${Y(y) - 8}l16 16m0-16l-16 16`, stroke: "#8d9996", "stroke-width": 4, "stroke-linecap": "round"})); continue; }
       const c = equipe === (ctx.equipe ?? 0) ? COULEURS.allie : COULEURS.ennemi, r = genre === "patron" ? 15 : 11;
       mettre(trait("rect", {x: X(x) - r, y: Y(y) - r, width: 2 * r, height: 2 * r, rx: 4, fill: "#10171a", stroke: c, "stroke-width": 2}),
         genre === "patron" ? vignetteSvg(imageDuJeu("patron"), X(x), Y(y), 25) : vignetteSvg(imageDuJeu(genre === "walker" ? "t2" : "t1"), X(x), Y(y), 15));
     }
   }
   if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H, ctx.variante ?? 0));
+  if (reelle) mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}));
   for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
     trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, fill: `url(#${id}-brique)`, stroke: "#2b1f1a", "stroke-width": 1.5}),
     s.decor === "facade" ? trait("rect", {x: X(x) - 2, y: Y(y) - 2, width: nombre(l) * e + 4, height: 6, rx: 1, fill: "#b79a86"}) : null,
@@ -141,7 +164,7 @@ function scene(s, ctx) {
       forme({fill: "none", stroke: COULEURS[camp], "stroke-width": camp === "toi" ? 3.5 : 2.5}),
       camp === "toi" ? texteSvg("TOI", px, Math.min(H - 4, py + r + 13), {class: "t toi"}) : null);
     if (vie != null) mettre(trait("rect", {x: px - 20, y: py - r - 13, width: 40, height: 8, rx: 2, fill: "#10171a", stroke: "#f0eadc", "stroke-width": 1}),
-      trait("rect", {x: px - 19, y: py - r - 12, width: 38 * nombre(vie) / 100, height: 6, rx: 1, fill: vie < 35 ? COULEURS.ennemi : COULEURS.bien}));
+      trait("rect", {x: px - 19, y: py - r - 12, width: 38 * nombre(vie) / 100, height: 6, rx: 1, fill: camp === "ennemi" || vie < 35 ? COULEURS.ennemi : COULEURS.bien}));
   }
   for (const [x, y, nom] of s.numeros ?? []) mettre(
     trait("circle", {cx: X(x), cy: Y(y), r: 10, fill: COULEURS.toi}), texteSvg(nom, X(x), Y(y) + 5, {class: "t nuit"}));
@@ -154,12 +177,18 @@ function legende(s) {
   const [mot, signe] = TONS[s.ton] ?? ["", ""];
   return el("figcaption", "", mot ? el("b", s.ton, `${signe} ${mot}`) : null, s.legende ? el("span", "", s.legende) : null);
 }
-function icone(nom, ctx, taille = 44) {
-  if (nom === "bonus") return el("span", "case bonus", "+");  // le bonus du pont est une boule violette sans icône officielle
+// Un objet, un héros, ou une photo du jeu. « mort Haze » : son portrait éteint.
+function icone(nom, ctx, taille = 44, large = false) {
+  if (Object.hasOwn(PHOTOS, nom)) {
+    const l = 150, h = large ? 100 : 150;
+    return el("span", large ? "case photo" : "case photo carree", trait("svg", {viewBox: `0 0 ${l} ${h}`, "aria-hidden": "true"}, photo(nom, l, h, !large)));
+  }
+  const mort = nom.startsWith("mort ");
+  if (mort) nom = nom.slice(5);
   if (nom.endsWith("camp")) nom = "monstre";  // l'icône de la minimap serait minuscule
   const visage = ctx.portraits?.[nom], adresse = ctx.icones?.[nom] ?? imageDuJeu(nom) ?? visage;
   const i = image(adresse, nom === "coffre" ? 1.6 * taille : taille, "icone");  // le jeu l'entoure de beaucoup de vide
-  return el("span", visage ? "case visage" : "case", i ?? "");
+  return el("span", `case${visage ? " visage" : ""}${mort ? " eteint" : ""}${nom === "sbire" ? " plein" : ""}`, i ?? "");
 }
 
 // Les deux scènes d'un conseil gardent le même décor ; d'un conseil à l'autre, il change.
@@ -168,8 +197,8 @@ const GENRES = {
   // Une ou deux scènes côte à côte.
   scenes: (s, ctx) => el("div", "scenes", ...varier(s, ctx, c => s.scenes.map(x => el("figure", x.ton ?? "", scene(x, c), legende(x))))),
   // Un enchaînement : combo, liste à cocher, étapes.
-  suite: (s, ctx) => el("ol", "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
-    el("li", "", icone(nom, ctx, 64), el("b", "", titre), texte ? el("span", "", texte) : null, touche ? el("kbd", "", touche) : null))),
+  suite: (s, ctx) => el("ol", s.etapes.some(e => Object.hasOwn(PHOTOS, e[0])) ? "suite imagee" : "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
+    el("li", "", icone(nom, ctx, 64, true), el("b", "", titre), texte ? el("span", "", texte) : null, touche ? el("kbd", "", touche) : null))),
   // Les étapes d'un build.
   paliers: (s, ctx) => el("ol", "paliers", ...s.colonnes.map(([nom, objets, texte]) =>
     el("li", "", el("b", "", nom), ...objets.map(o => el("span", "objet", icone(o, ctx, 44), o)), el("small", "", texte)))),
@@ -198,8 +227,17 @@ const GENRES = {
   // Des crans pleins ou vides : endurance, recharges.
   jauge: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", el("div", x.qui && x.qui !== "toi" ? "crans eux" : "crans", image(ctx.portraits?.[!x.qui || x.qui === "toi" ? ctx.heros : x.qui], 52, "portrait"), ...Array.from({length: x.total}, (_, i) => el("i", i < x.plein ? "plein" : ""))), legende(x)))),
 };
+// Les chaînes dont viennent les photos, avec un lien vers la vidéo.
+function credits(s) {
+  const noms = [...(s.scenes ?? []).map(x => x.photo), ...(s.etapes ?? []).map(e => e[0]), ...(s.lignes ?? []).flatMap(e => [e[0], e[2]]), ...(s.moments ?? []).map(e => e[1])];
+  const vues = [...new Map(noms.filter(n => n && Object.hasOwn(PHOTOS, n)).map(n => [PHOTOS[n][0], PHOTOS[n][5]]))];
+  return vues.length ? el("p", "credits", vues.length > 1 ? "Images du jeu : " : "Image du jeu : ", ...vues.flatMap(([video, chaine], i) => {
+    const a = el("a", "", chaine); a.href = `https://www.youtube.com/watch?v=${video}`; a.target = "_blank"; a.rel = "noopener";
+    return [i ? ", " : "", a];
+  })) : null;
+}
 function schema(s, ctx) {
-  try { return Object.hasOwn(GENRES, s?.type) ? el("div", "schema", GENRES[s.type](s, ctx), s.type !== "scenes" && s.type !== "duel" && s.type !== "jauge" && s.scenes ? GENRES.scenes(s, ctx) : null) : null; }
+  try { return Object.hasOwn(GENRES, s?.type) ? el("div", "schema", GENRES[s.type](s, ctx), s.type !== "scenes" && s.type !== "duel" && s.type !== "jauge" && s.scenes ? GENRES.scenes(s, ctx) : null, credits(s)) : null; }
   catch (e) { console.warn("schéma illisible", e); return null; }  // le texte du conseil suffit
 }
 // Une petite image pour reconnaître un conseil replié : sa bonne scène, ou ses premières icônes.

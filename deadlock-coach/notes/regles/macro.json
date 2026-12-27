@@ -47,7 +47,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1003}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1535}],
   "details": "Si l'ennemi arrive, arrêtez tous de frapper le boss et battez-vous. Continuer à taper le boss a fait perdre le combat dans l'exemple.",
   "groupe": "Objectifs",
-  "schema": {"type": "suite", "etapes": [["Haze", "Un ennemi mort", "Vous êtes plus nombreux"], ["sbire", "Vagues poussées", "Les lanes avancent seules"], ["Dynamo", "Équipe réunie", "Jamais seul"], ["Seven", "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
+  "schema": {"type": "suite", "etapes": [["mort Haze", "Un ennemi mort", "Vous êtes plus nombreux"], ["sbire", "Vagues poussées", "Les lanes avancent seules"], ["Dynamo", "Équipe réunie", "Jamais seul"], ["Seven", "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
  },
  {
   "titre": "Ils ont le Rejuvenator : joue prudent",
@@ -57,7 +57,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1990}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1570}],
   "details": "Défends pour leur faire perdre du temps, puis lâche la structure avant que tout le monde meure.",
   "groupe": "Défendre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous vous battez au centre alors qu’ils sont plus forts.", "vue": [0.5, 0.6, 0.95], "zones": [["ennemi", 0.5, 0.47, 0.16]], "pions": [["toi", 0.47, 0.52], ["ennemi", 0.5, 0.41], ["ennemi", 0.57, 0.45], ["ennemi", 0.43, 0.42]]}, {"ton": "bien", "legende": "Reste près de tes Walkers et laisse passer leur bonus.", "vue": [0.5, 0.7, 0.95], "zones": [["allie", 0.45, 0.78, 0.19]], "pions": [["toi", 0.43, 0.75], ["allie", 0.5, 0.74], ["ennemi", 0.5, 0.5], ["ennemi", 0.57, 0.53]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous vous battez au centre alors qu’ils sont plus forts.", "vue": [0.5, 0.6, 0.95], "zones": [["ennemi", 0.5, 0.47, 0.16]], "pions": [["toi", 0.47, 0.52], ["ennemi", 0.5, 0.41], ["ennemi", 0.57, 0.45], ["ennemi", 0.43, 0.42]]}, {"ton": "bien", "legende": "Reste près de ta base et laisse passer leur bonus.", "vue": [0.5, 0.7, 0.95], "zones": [["allie", 0.45, 0.78, 0.19]], "pions": [["toi", 0.43, 0.75], ["allie", 0.5, 0.74], ["ennemi", 0.5, 0.5], ["ennemi", 0.57, 0.53]]}]}
  },
  {
   "titre": "En défense de base, ne mourez pas un par un",
@@ -97,16 +97,16 @@
   "pour": ["structures", "participation"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 951}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 985}],
   "groupe": "Attaquer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes seul sur ta lane : ton avance ne sert à rien.", "vue": [0.68, 0.42, 0.6], "pions": [["toi", 0.86, 0.5]], "calques": ["lanes", "structures", "camps"]}, {"ton": "bien", "legende": "1. Leurs camps. 2. Tu arrives dans le dos de l’autre lane.", "vue": [0.68, 0.42, 0.6], "calques": ["lanes", "structures", "camps"], "pions": [["toi", 0.86, 0.44], ["ennemi", 0.5, 0.47, "Haze"], ["allie", 0.5, 0.6, "Dynamo"]], "fleches": [["toi", 0.84, 0.41, 0.74, 0.36], ["toi", 0.71, 0.36, 0.545, 0.45]], "numeros": [[0.8, 0.345, "1"], [0.61, 0.36, "2"]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes seul sur ta lane : ton avance ne sert à rien.", "vue": [0.68, 0.42, 0.6], "pions": [["toi", 0.86, 0.5]], "calques": ["lanes", "structures", "camps"], "tombees": [[0.88, 0.41]]}, {"ton": "bien", "legende": "1. Leurs camps. 2. Tu arrives dans le dos de l’autre lane.", "vue": [0.68, 0.42, 0.6], "calques": ["lanes", "structures", "camps"], "pions": [["toi", 0.86, 0.44], ["ennemi", 0.5, 0.47, "Haze"], ["allie", 0.5, 0.6, "Dynamo"]], "fleches": [["toi", 0.84, 0.41, 0.74, 0.36], ["toi", 0.71, 0.36, 0.545, 0.45]], "numeros": [[0.8, 0.345, "1"], [0.61, 0.36, "2"]], "tombees": [[0.88, 0.41]]}]}
  },
  {
   "titre": "Seul en file : garde les bonus permanents",
   "quoi_faire": "Un bonus permanent est libre ? Prends-le pour toi.",
   "erreur": "Le laisser à un inconnu qui n'en fera peut-être rien.",
-  "details": "En équipe avec des amis, c'est différent : le soutien les laisse à celui qui fait les dégâts.",
+  "details": "Ces bonus viennent des machines Sinner's Sacrifice et des Walkers. En équipe avec des amis, c'est différent : le soutien les laisse à celui qui fait les dégâts.",
   "pour": [],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 930}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 908}],
   "groupe": "Farmer et acheter",
-  "schema": {"type": "choix", "lignes": [["Violet", "Tu joues seul", "coffre", "Prends-le pour toi"], ["Dynamo", "Tu joues avec des amis", "coffre", "Pour celui qui fait les dégâts"]]}
+  "schema": {"type": "choix", "lignes": [["Violet", "Tu joues seul", "machine", "Prends-le pour toi"], ["Dynamo", "Tu joues avec des amis", "machine", "Pour celui qui fait les dégâts"]]}
  }
 ]

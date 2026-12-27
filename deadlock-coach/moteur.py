@@ -106,7 +106,7 @@ def points(faits):
             dire("inferiorite", f"Vous étiez {allies + 1} contre {ennemis}" if allies else f"Seul contre {ennemis}",
                  "Quand le compte n'est pas bon, recule tout de suite.")
     if f.get("revenu") and duree < 90:
-        dire("enchainee", f"Mort {round(duree)} s après ton retour", "Rejoins d'abord un allié avant de te battre.")
+        dire("enchainee", f"Mort {5 * round(duree / 5)} s après ton retour", "Rejoins d'abord un allié avant de te battre.")
     if f.get("souls", 0) >= 1600 and f.get("part_souls", 0) >= 15:
         dire("souls20", f"{milliers(f['souls'])} souls non dépensées", "Achète avant de repartir te battre.")
     if duree > 15 and 0 < f.get("vie", 100) < 40:

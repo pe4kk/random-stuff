@@ -234,7 +234,7 @@ function courbe(p) {
 // L'avance de souls de ton équipe : au-dessus de zéro vous menez, en dessous vous êtes menés.
 function avance(p) {
   if ((p.avances?.length ?? 0) < 4 || !p.tournant) return null;
-  const W = 440, HT = 190, g = 44, h = 12, b = 24, pts = [[0, 0], ...p.avances], fin = pts.at(-1)[0];
+  const W = innerWidth < 700 ? 330 : 440, HT = innerWidth < 700 ? 190 : 285, g = 44, h = 12, b = 24, pts = [[0, 0], ...p.avances], fin = pts.at(-1)[0];
   const haut = Math.max(1000, ...pts.map(q => q[1])) * 1.12, bas = Math.min(-1000, ...pts.map(q => q[1])) * 1.12;
   const X = t => g + (W - g - 12) * t / fin, Y = v => h + (HT - h - b) * (haut - v) / (haut - bas), k = v => `${v > 0 ? "+" : "−"}${nombre(Math.abs(v) / 1000)}k`;
   const [a, z] = [p.tournant.debut, p.tournant.fin].map(enSecondes), [min, max] = [Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[1]))];
@@ -283,7 +283,8 @@ function recit(p) {
   if (!t) return null;
   const s = n => `${n >= 0 ? "+" : "−"}${nombre(Math.abs(n))}`;
   const faits = [`${pluriel(t.morts_equipe, "mort")} dans ton équipe${t.mes_morts.length ? `, dont toi à ${t.mes_morts.join(" et ")}` : ", mais pas toi"}`];
-  if (t.perdus.length) faits.push(`${pluriel(t.perdus.length, "structure")} perdue${t.perdus.length > 1 ? "s" : ""} (${[...new Set(t.perdus)].map(x => { const n = t.perdus.filter(y => y === x).length; return x === "Patron" ? x : `${n} ${x}${n > 1 ? "s" : ""}`; }).join(", ")})`);
+  const tombes = t.perdus.filter((x, i) => x !== "Patron" || t.perdus.indexOf(x) === i);  // le Patron tombe en deux fois
+  if (tombes.length) faits.push(`${pluriel(tombes.length, "structure")} perdue${tombes.length > 1 ? "s" : ""} (${[...new Set(tombes)].map(x => { const n = tombes.filter(y => y === x).length; return x === "Patron" ? "le Patron" : `${n} ${x}${n > 1 ? "s" : ""}`; }).join(", ")})`);
   if (t.mid_boss_adverse) faits.push("le Mid Boss pris par les ennemis");
   return el("section", "tuile tournant", el("h3", "", "Le tournant de la défaite"),
     el("div", "ecart", el("span", "", el("small", "", t.debut), el("b", t.avant >= 0 ? "bien" : "mal", s(t.avant))), el("i", "", "→"), el("span", "", el("small", "", t.fin), el("b", t.apres >= 0 ? "bien" : "mal", s(t.apres)))),
@@ -313,10 +314,17 @@ function partie(p) {
   return [p.comptee ? null : el("p", "note", "Partie spéciale ou non comptée : elle n'entre pas dans ton profil ni dans ton objectif."),
     p.resume ? el("p", "resume", p.resume) : null,
     el("section", "tuile large", el("h3", "", "Tes morts"), morts(p)),
-    el("div", "tuiles paires", revue(p), recit(p), origine(p), degats(p)), courbe(p)].filter(Boolean);
+    ...details(p), courbe(p)].filter(Boolean);
+}
+// Avec un tournant à raconter, sa courbe occupe toute une colonne ; sinon les tuiles vont par deux.
+function details(p) {
+  const [a, b, c, d] = [revue(p), recit(p), origine(p), degats(p)];
+  if (!a || !b || !c) return [el("div", "tuiles paires", a, b, c, d)];
+  d?.classList.add("large");
+  return [el("div", "tuiles paires", el("div", "pile", a, c), b), d];
 }
 function rangee(p) {
-  const pire = p.morts.flatMap(m => m.points.slice(0, 1).map(q => q.mesure)), compte = k => pire.filter(x => x === k).length;
+  const pire = p.morts.flatMap(m => m.points.slice(0, 1).map(cause)), compte = k => pire.filter(x => x === k).length;
   const k = [...new Set(pire)].sort((a, b) => compte(b) - compte(a))[0];
   const mot = !p.comptee ? "Non comptée" : k && compte(k) > 1 && COMPTEUR[k] ? `${compte(k)} morts ${COMPTEUR[k]}` : p.revue[0] ? `${MESURES[p.revue[0]]} : ${valeur(p.revue[0], p.mesures[p.revue[0]][0])}` : "Rien à signaler";
   const d = el("details", "rangee", el("summary", "", portrait(p.heros, 44), el("span", "", el("b", "", p.heros), el("small", "", jour(p))),
@@ -443,10 +451,12 @@ function enPreparation(nom) {
 // ---------------------------------------------------------------- en direct
 
 const COMPTEUR = {isolee: "seul en zone ennemie", inferiorite: "en infériorité", enchainee: "juste après ton retour", souls20: "avec trop de souls en poche", morts: "en restant blessé"};
+// « Seul contre 2 chez eux » compte aussi comme une infériorité.
+const cause = q => / contre /.test(q.titre) ? "inferiorite" : q.mesure;
 // Qui était à portée au moment de la mort. Des noms, jamais de position : la partie n'est pas finie.
 function presents(m) {
   if (!m.autour?.length) return null;
-  const groupe = (classe, noms) => el("span", classe, ...noms.map(h => { const i = portrait(h, 48); if (i) { i.alt = h; i.title = h; } return i; }));
+  const groupe = (classe, noms) => el("span", classe, ...noms.map((h, i) => el("span", "", portrait(h, 60) ?? "", el("small", "", classe === "nous" && !i ? "Toi" : h))));
   return el("div", "presents", groupe("nous", [m.heros, ...m.autour.filter(a => a[1]).map(a => a[0])]), el("b", "", "contre"), groupe("eux", m.autour.filter(a => !a[1]).map(a => a[0])));
 }
 function direct(d, tout) {
@@ -456,14 +466,14 @@ function direct(d, tout) {
   if (!d.morts.length) return [...bloc, but].filter(Boolean);
   const m = d.morts.at(-1), r = trouver(m.conseil), [premier, ...autres] = m.points;
   const compte = {};
-  for (const x of d.morts) for (const k of new Set(x.points.map(q => q.mesure))) compte[k] = (compte[k] ?? 0) + 1;
+  for (const x of d.morts) for (const k of new Set(x.points.map(cause))) compte[k] = (compte[k] ?? 0) + 1;
   const [k, n] = Object.entries(compte).filter(([k]) => COMPTEUR[k]).sort((a, b) => b[1] - a[1])[0] ?? [];
   const place = m.carte ? scene({vue: [m.carte[0], m.carte[1], .4], hauteur: 250, legende: `Ta mort, ${m.lieu ?? ""}`, pions: [["toi", ...m.carte, m.heros, 1.1]]}, {...contexte(m.heros), equipe: camp(m)}) : null;
   bloc.push(el("article", "derniere-mort", el("div", "mots", el("p", "sur", `Mort ${m.numero}, à ${m.temps}`),
     el("h2", "", premier?.titre ?? "Pas d'erreur évidente"), el("p", "faire", premier?.texte ?? "Combat perdu, ça arrive."),
     el("p", "tueur", portrait(m.tueur, 36), `Tué par ${m.tueur}${m.lieu ? `, ${m.lieu}` : ""}`), presents(m),
     autres.length ? el("ul", "aussi", ...autres.map(q => el("li", "", el("b", "", `${q.titre}.`), ` ${q.texte}`))) : null,
-    m.conseil ? el("p", "", "Le conseil : ", versConseil(m.conseil.onglet, m.conseil.titre)) : null), place ? el("figure", "carte", place) : null));
+    m.conseil ? el("p", "", "Le conseil : ", versConseil(m.conseil.onglet, m.conseil.titre)) : null), place ? el("figure", "carte", place, el("figcaption", "", el("span", "", "Où tu es mort. La place des autres s'affiche après la partie."))) : null));
   if (r?.schema) bloc.push(el("section", "tuile large", el("h3", "", r.titre), schema(r.schema, contexte(m.heros, r.icones))));
   bloc.push(el("div", "tuiles", n > 1 ? el("aside", "tuile rappel", el("p", "sur", "Ce qui revient"), el("p", "but", `${n} morts sur ${d.morts.length} ${COMPTEUR[k]}`)) : null, but));
   if (d.morts.length > 1) bloc.push(plier("direct", `Tes ${pluriel(d.morts.length - 1, "autre")} morts`.replace("1 autre morts", "autre mort"), el("ul", "anciennes", ...d.morts.slice(0, -1).reverse().map(x =>
@@ -484,7 +494,7 @@ function accueil(d) {
       const rythme = (Date.now() - depart.t) / (n - depart.n), reste = Number.isFinite(rythme) && n > depart.n ? Math.ceil(rythme * (total - n) / 60000) : null;
       const barre = el("i", "toi"); barre.style.width = `${100 * n / total}%`;
       p.append(el("p", "", `Je lis tes ${total} dernières parties. Tu peux jouer pendant ce temps.`), el("div", "piste", barre),
-        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ` : ""}`));
+        el("p", "note", `${n} sur ${total}${reste ? `, encore ${reste} min environ` : ". Il reste quelques minutes."}`));
     } else p.append(el("p", "", "Je cherche ta première partie. Si une partie terminée n'apparaît pas au bout de 10 minutes, ouvre-la dans ton historique, dans Deadlock."));
     bloc.push(p);
   }
@@ -516,8 +526,8 @@ function ouvrir(nom) {
     b.id = `onglet-${nom}`; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", nom === ouvert);
     b.setAttribute("aria-controls", nom === "parties" ? "parties" : "conseils"); b.tabIndex = nom === ouvert ? 0 : -1;
     b.onkeydown = e => {
-      const pas = {ArrowRight: 1, ArrowLeft: -1}[e.key];
-      if (pas) { const n = noms[(i + pas + noms.length) % noms.length].nom; retour = null; aller(n); $(`onglet-${n}`).focus(); }
+      const j = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: noms.length - 1}[e.key];
+      if (j != null) { e.preventDefault(); const n = noms[(j + noms.length) % noms.length].nom; retour = null; aller(n); $(`onglet-${n}`).focus(); }
     };
     return b;
   }) : []));

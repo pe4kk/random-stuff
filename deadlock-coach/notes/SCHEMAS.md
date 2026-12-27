@@ -50,7 +50,14 @@ Avec `vue: [x, y, largeur]`, c'est la vraie carte du jeu, de 0 à 1. Ta base est
 Patrons : 0.44, 0.87 (toi) et 0.56, 0.13 (eux). `calques` : `lanes`, `structures` (par défaut), `camps`, `caisses`,
 `boutiques`, `soins`, `bonus`, `urne`.
 
-Sans `vue`, la scène mesure 100 sur 70. `decor` : `rue` (par défaut), `facade` (vue de côté) ou `dessus`.
+Sans `vue`, la scène mesure 100 sur 70. Préfère une vraie image du jeu : `photo` vaut un nom de `PHOTOS`, dans
+`interface/schemas.js` (`pont`, `fosse`, `toit`, `égouts`, `à couvert`, `ruelle`, `avenue`, `place`…). Pose les pions sur
+les vrais personnages et les flèches le long du sol. Pour en ajouter une, choisis une des trois vues que YouTube sert pour
+chaque vidéo (`maxres1` à `maxres3`), avec sa chaîne, et cadre-la sans webcam ni minimap. L'image reste chez YouTube, elle
+n'est jamais copiée dans le dépôt, et sa source s'affiche toute seule sous le schéma. Ces noms marchent aussi comme images
+d'une `suite`, d'un `choix` ou d'une `frise`. `"mort Haze"` éteint le portrait d'un héros.
+
+Sur la carte, `tombees` : `[[x, y]]` barre une structure déjà détruite. Sans photo, `decor` : `rue` (par défaut), `facade` (vue de côté) ou `dessus`.
 
 - `pions` : `["toi" | "allie" | "ennemi" | "sbires" | "sbires_e" | "?" | "image", x, y, nom, taille, vie]` (`vie` en % ajoute une barre)
 - `fleches` : `["toi" | "allie" | "ennemi", x1, y1, x2, y2, …]`. Trait plein : on se déplace. `"tir toi"`, en pointillé :

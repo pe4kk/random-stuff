@@ -55,17 +55,15 @@ def construire(racine, contenu):
     tete = bloc(cadre, fill="x", pady=(0, u(8)))
     images = tete.images = []  # sinon Tk les efface aussitôt
 
-    def visage(fichier, taille, bord, **place):
+    def visage(fichier, taille, bord, parent=tete, **place):
         try:
             image = tk.PhotoImage(file=fichier)
         except (TypeError, tk.TclError):
             return  # sans portrait, le reste suffit
         images.append(image.subsample(max(1, round(image.width() / u(taille)))))
-        tk.Label(tete, image=images[-1], bg="#4a6067", bd=0, highlightthickness=u(2),
+        tk.Label(parent, image=images[-1], bg="#4a6067", bd=0, highlightthickness=u(2),
                  highlightbackground=bord).pack(**place)
     visage(contenu.get("image"), 44, MAL, side="left", padx=(0, u(12)))
-    for fichier, allie in contenu.get("autour", [])[:4][::-1]:  # qui d'autre était là
-        visage(fichier, 30, ALLIE if allie else MAL, side="right", padx=(u(5), 0))
     noms = bloc(tete, side="left", fill="x", expand=True)
     ligne(noms, contenu["titre"], 16, TEXTE, largeur - u(60), True)
     if contenu.get("sous_titre"):
@@ -81,6 +79,12 @@ def construire(racine, contenu):
         place = largeur - (cote + u(18) if plan else 0)
         ligne(texte, points[0]["titre"], 26, MAL, place, True, 4, mini=18)
         ligne(texte, points[0]["texte"], 16, TEXTE, place)
+        eux = [contenu.get("image")] + [f for f, allie in contenu.get("autour", []) if not allie][:4]
+        if len(eux) > 1:
+            groupe = bloc(texte, fill="x", pady=(u(8), 0))
+            ligne(bloc(groupe, side="left", padx=(0, u(8))), f"Ils étaient {len(eux)} :", 14, DOUX, place)
+            for fichier in eux:
+                visage(fichier, 30, MAL, groupe, side="left", padx=(0, u(5)))
         for p in points[1:]:
             ligne(cadre, f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 15, DOUX, largeur, dessous=2)
     if contenu.get("pied"):

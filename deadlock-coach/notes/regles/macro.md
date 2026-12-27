@@ -116,7 +116,7 @@ Leur Guardian est tombé avant 8 minutes ? Entre dans leur jungle et va aider un
 
 Un bonus permanent est libre ? Prends-le pour toi.
 
-**Détails :** En équipe avec des amis, c'est différent : le soutien les laisse à celui qui fait les dégâts.
+**Détails :** Ces bonus viennent des machines Sinner's Sacrifice et des Walkers. En équipe avec des amis, c'est différent : le soutien les laisse à celui qui fait les dégâts.
 
 **Erreur fréquente :** Le laisser à un inconnu qui n'en fera peut-être rien.
 

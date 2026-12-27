@@ -100,7 +100,7 @@
   "pour": ["morts"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1885}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2060}],
   "groupe": "Survivre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes devant sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]]}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes devant sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]], "photo": "place"}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]], "photo": "place"}]},
   "quand": [{"ultime": false, "allies": [1, null], "minute": [9, null]}]
  },
  {
@@ -150,6 +150,6 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1585}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1618}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1595}],
   "groupe": "Objectifs",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu descends dans la fosse : tu es coincé.", "zones": [["neutre", 50, 35, 26, "Fosse"]], "pions": [["image", 50, 30, "rejuvenator", 1.4], ["toi", 42, 44], ["ennemi", 62, 42, "Haze"], ["ennemi", 58, 20, "Seven"], ["ennemi", 36, 24, "Bebop"]], "decor": "dessus"}, {"ton": "bien", "legende": "Reste au bord : mur sur le Rejuvenator, bombe dans la fosse.", "zones": [["neutre", 56, 35, 26, "Fosse"], ["violet", 62, 38, 14]], "barres": [[42, 20, 50, 46]], "pions": [["image", 46, 33, "rejuvenator", 1.4], ["ennemi", 66, 42, "Haze"], ["ennemi", 64, 26, "Seven"], ["toi", 12, 35]], "fleches": [["tir toi", 20, 35, 36, 34]], "decor": "dessus"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu descends dans la fosse : tu es coincé.", "photo": "fosse", "pions": [["toi", 50, 46], ["ennemi", 30, 34, "Haze"], ["ennemi", 70, 34, "Seven"], ["ennemi", 66, 54, "Bebop"]]}, {"ton": "bien", "legende": "Reste au bord : mur sur le Rejuvenator, bombe dans la fosse.", "photo": "fosse", "pions": [["toi", 14, 56], ["ennemi", 62, 46, "Haze"], ["ennemi", 66, 28, "Seven"]], "barres": [[42, 24, 42, 46]], "zones": [["violet", 62, 40, 15]], "fleches": [["tir toi", 21, 50, 37, 38]]}]}
  }
 ]

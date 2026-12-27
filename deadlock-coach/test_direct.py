@@ -148,7 +148,7 @@ class Morts(unittest.TestCase):
         self.p.etat[1] |= {"vivant": True, "vie": 1000}
         self.p.avancer(1112, 1120)
         self.p.mourir(1120)
-        self.assertEqual(self.titres(), ["Mort 8 s après ton retour"])
+        self.assertEqual(self.titres(), ["Mort 10 s après ton retour"])
 
     def test_donnees_deja_recues_avant_une_coupure(self):
         self.p.avancer(700, 760)

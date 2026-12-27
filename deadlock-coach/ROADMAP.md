@@ -4,9 +4,10 @@
 
 - Analyse automatique de chaque partie, profil, objectif sur 5 parties, tournant des défaites.
 - Pop-up à chaque mort, environ 35 secondes après.
-- 48 conseils tirés de vidéos, chacun avec un schéma sur la vraie carte ou les vraies images du jeu.
+- 59 conseils tirés de vidéos, chacun avec un schéma sur la vraie carte ou avec de vraies images du jeu.
 - Pour chaque mort : l'endroit, qui était autour, la cause principale, le conseil qui y répond.
-- Après la partie : ce qui a fait mal, d'où viennent les souls, courbe comparée aux coéquipiers.
+- Après la partie : ce qui a fait mal, d'où viennent les souls, courbe comparée aux coéquipiers, avance de l'équipe.
+- Page Violet provisoire : ses compétences, tes chiffres avec Violet et trois conseils généraux.
 - Un moteur commun au direct et à l'après-partie. Une nouvelle vidéo ajoute des conseils et des situations sans
   toucher au code.
 
@@ -14,7 +15,7 @@
 
 - **Regarder les vidéos en attente**, une fois par jour : siège des Walkers et gain de lane par average, guide Violet
   de Paz, puis macro. Chaque passage ajoute des conseils, leurs schémas et les situations auxquelles ils répondent.
-- **Ouvrir l'onglet Violet** dès que son premier guide est vu.
+- **Remplacer la page Violet provisoire** par de vrais conseils dès que son premier guide est vu.
 
 ## 2. Au retour devant le PC
 
@@ -29,7 +30,8 @@
 - **Bilan de lane à 9 minutes** : souls, sbires et morts face à tes deux adversaires directs, en une pop-up.
 - **Achats** : signaler un objet qui manque face aux dégâts vraiment reçus dans la partie.
 - **Comparer aux meilleurs** : tes chiffres de Paradox et Violet face à ceux des joueurs les mieux classés.
-- **Suivre un joueur précis** : si average publie son profil Steam, étudier ses parties automatiquement.
+- **Étudier average** : ses vidéos YouTube (chaîne AVG) sont déjà dans la file. Avec son profil Steam, s'il est public,
+  Unlock pourrait aussi étudier ses parties automatiquement.
 - **Mesurer les progrès** : une courbe de ton point faible semaine après semaine.
 
 ## 4. Plus ambitieux
