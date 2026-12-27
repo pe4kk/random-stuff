@@ -155,3 +155,4 @@ span.case{display:inline-grid;place-items:center;overflow:hidden;flex:none;width
   .anciennes li{grid-template-columns:32px 48px 1fr}
 }
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.derniere-mort .presents{flex-wrap:wrap}

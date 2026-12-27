@@ -23,8 +23,7 @@ import compagnon
 NOM, ANCIEN_NOM = "Unlock", "Coach Deadlock"
 RACINE = coach.DONNEES.parent  # garde son nom d'origine : la clé et l'historique y sont déjà
 PROGRAMME = RACINE / "programme"
-VERSION_EN_LIGNE = ("https://github.com/pe4kk/random-stuff/archive/refs/heads/"
-                    "claude/awesome-curie-1qg859.zip")
+VERSION_EN_LIGNE = "https://github.com/pe4kk/unlock/archive/refs/heads/main.zip"
 FICHIERS = ("*.py", "*.html", "*.toml", "*.md", "*.bat")
 
 
@@ -32,7 +31,8 @@ def anciens_dossiers():
     """Les copies téléchargées avant l'installation, où se trouvent déjà la clé et les règles."""
     dossiers = [coach.ICI]
     for depart in {Path.home() / "Downloads", *list(coach.ICI.parents)[1:3]}:
-        for motif in ("random-stuff*/deadlock-coach", "random-stuff*/random-stuff*/deadlock-coach"):
+        for motif in ("unlock-main*", "unlock-main*/unlock-main*",
+                      "random-stuff*/deadlock-coach", "random-stuff*/random-stuff*/deadlock-coach"):  # l'ancien dépôt
             dossiers += depart.glob(motif)
     return list(dict.fromkeys(dossiers))
 
@@ -151,7 +151,7 @@ def mettre_a_jour():
         archive = zipfile.ZipFile(io.BytesIO(r.read()))
     with tempfile.TemporaryDirectory() as d:
         archive.extractall(d)
-        nouveau = next(Path(d).glob("*/deadlock-coach"))
+        nouveau = next(Path(d).glob("*/installation.py")).parent
         print("Vérification...")
         # Une version cassée ne remplace jamais celle qui marche.
         if subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=nouveau).returncode:

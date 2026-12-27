@@ -1,12 +1,18 @@
 # Unlock
 
+> **Unlock a déménagé : <https://github.com/pe4kk/unlock>.** Ce dossier ne sert plus qu'à faire passer les anciennes
+> installations au nouveau dépôt, avec « Mettre à jour ». Il ne changera plus.
+
 Un coach gratuit pour Deadlock, qui tourne à côté du jeu. Il analyse tes parties tout seul, trouve ton point
 faible, te fixe un objectif et apprend des vidéos YouTube. La suite prévue est dans [ROADMAP.md](ROADMAP.md).
+
+**À voir en ligne, même sur téléphone : <https://pe4kk.github.io/unlock/>**
 
 ## Installation (Windows)
 
 1. Installe [Python](https://www.python.org/downloads/) (3.11 ou plus).
-2. Double-clique sur `installer.bat`. S'il demande une clé Gemini, colle celle que tu crées sur
+2. [Télécharge Unlock](https://github.com/pe4kk/unlock/archive/refs/heads/main.zip) et décompresse-le.
+3. Double-clique sur `installer.bat`. S'il demande une clé Gemini, colle celle que tu crées sur
    <https://aistudio.google.com/apikey>, dans un projet **sans facturation**.
 
 C'est tout. Le coach démarre ensuite avec Windows, sans fenêtre. L'icône « Unlock » du

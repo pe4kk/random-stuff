@@ -14,6 +14,7 @@
       ["Les passages vidéo", "chaque conseil mène à la bonne seconde de la vidéo, et dit ce qu'on y voit"],
       ["Une page Violet", "deux conseils tirés d'un guide, un enchaînement à essayer et tes chiffres"],
       ["Average", "sa chaîne YouTube est suivie : elle reprend des extraits de ses streams Twitch"],
+      ["Son propre dépôt GitHub", "avec une page que tout le monde peut ouvrir"],
       ["Un premier lancement guidé", "le temps restant s'affiche, et la seule chose à régler est expliquée"]
     ]},
     {"jour": "2026-12-26", "resume": "La naissance d'Unlock.", "points": [
@@ -28,7 +29,7 @@
     ["Lance « Mettre à jour »", "tout ce que tu vois ici arrive sur ton PC"],
     ["Ajoute -condebug", "dans Steam, propriétés de Deadlock, options de lancement"],
     ["Mets le jeu en fenêtré sans bordure", "pour que la fenêtre d'Unlock passe devant"],
-    ["Joue une partie", "puis envoie-moi console.log et une capture de la fenêtre"]
+    ["Joue une partie", "les explications arrivent à chaque mort, puis la revue à la fin"]
   ],
   "suite": [
     ["Plus de conseils", "les vidéos en attente, surtout Violet, la macro et average"],

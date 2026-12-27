@@ -1,5 +1,6 @@
 """Prépare la version téléphone d'Unlock : la vraie page, avec ses données et ses images à côté.
 
+python3 telephone/construire.py --public
 python3 telephone/construire.py <données> <sortie>
 <données> contient etat.json et direct.json (tes parties : jamais dans le dépôt) et popup.webp.
 Les conseils sont relus dans notes/regles. Seuls les fichiers de <sortie> sont à publier.
@@ -27,6 +28,22 @@ def page():
     return t
 
 
+def publique():
+    """index.html à la racine et telephone/public.json : la page que GitHub affiche à tout le monde."""
+    onglets, cfg, vues, c = conseils()
+    etat = {"message": "", "ia": "", "videos": "", "maj": "", "parties": [], "onglets": onglets, "images": {k: c.images.get(k, {}) for k in ("heros", "fonds", "cartes", "competences")}, "terrain": c.images.get("terrain"),
+            "attendus": cfg["heros"][:1], "nombre": 0, "file": en_attente(cfg, vues), "profil": {}, "objectif": None, "dernier": None, "suivi": None,
+            "direct": {"message": "", "partie": None, "morts": []}}
+    (ICI / "public.json").write_text(json.dumps(etat, ensure_ascii=False), "utf-8")
+    (ICI / "vide.json").write_text("{}\n", "utf-8")
+    t = page().replace('<html lang="fr">', '<html lang="fr" data-publique>')
+    t = re.sub(r'<meta name="claude:search"[^>]*>', '<meta name="description" content="Un coach gratuit pour Deadlock : conseils illustrés de lane, de macro et de combat, et une explication à chaque mort.">', t)
+    for f in ("page.css", "schemas.js", "page.js"): t = t.replace(f'"{f}"', f'"interface/{f}"')
+    for f in ("nouveautes.css", "avant.js", "nouveautes.js"): t = t.replace(f'"{f}"', f'"telephone/{f}"')
+    (RACINE / "index.html").write_text(t, "utf-8")
+    (RACINE / ".nojekyll").touch()
+
+
 def conseils():
     import coach, compagnon
     cfg, _ = coach.lire_config()
@@ -34,7 +51,11 @@ def conseils():
         c = compagnon.Compagnon(cfg, {}, compagnon.Memoire(Path(d) / "vide.db"), RACINE / "notes/regles")
         c.actualiser_images()
         vues = {s["video"] for f in (RACINE / "notes/regles").glob("*.json") for r in json.loads(f.read_text("utf-8")) for s in r["sources"]}
-        return compagnon.onglets(RACINE / "notes/regles", cfg["heros"], c.images["objets"]), cfg, vues
+        return compagnon.onglets(RACINE / "notes/regles", cfg["heros"], c.images["objets"]), cfg, vues, c
+
+
+def en_attente(cfg, vues):
+    return len({re.search(r"v=([\w-]+)", v)[1] for v in str_videos(cfg)} - vues)
 
 
 def une_image(adresse, dossier):
@@ -66,15 +87,14 @@ def servir(dossier):
 
 def main(donnees, sortie):
     sortie.mkdir(parents=True, exist_ok=True); (sortie / "i").mkdir(exist_ok=True)
-    onglets, cfg, vues = conseils()
+    onglets, cfg, vues, _ = conseils()
     etat = json.loads((donnees / "etat.json").read_text("utf-8"))
     dernier = datetime.fromtimestamp(max(p["date"] for p in etat["parties"]))
     mois = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
     etat.update(onglets=onglets, message=f"Parties jusqu'au {dernier.day} {mois[dernier.month - 1]}", ia="", videos="", maj="", direct={"message": "", "partie": None, "morts": []})
     etat["attendus"] = [h for h in etat["attendus"] if h not in {o["titre"] for o in onglets}]
     journal = json.loads((ICI / "journal.json").read_text("utf-8"))
-    ids = {re.search(r"v=([\w-]+)", v)[1] for v in str_videos(cfg)}
-    journal["file"] = len(ids - vues)
+    journal["file"] = en_attente(cfg, vues)
     for nom, d in (("etat.json", etat), ("journal.json", journal), ("direct.json", json.loads((donnees / "direct.json").read_text("utf-8")))):
         (sortie / nom).write_text(json.dumps(d, ensure_ascii=False), "utf-8")
     (sortie / "index.html").write_text(page(), "utf-8")
@@ -103,4 +123,5 @@ def str_videos(d):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--public"]: sys.exit(publique())
     main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())

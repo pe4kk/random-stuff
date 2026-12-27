@@ -36,8 +36,7 @@ COMMENTEES = 5            # seules les dernières parties sont commentées par l
 ARRET = coach.DONNEES / "arret"
 PAUSE = 5
 # Règles rédigées dans le cloud à partir des vidéos.
-REGLES_EN_LIGNE = ("https://raw.githubusercontent.com/pe4kk/random-stuff/"
-                   "claude/awesome-curie-1qg859/deadlock-coach/notes/regles/")
+REGLES_EN_LIGNE = "https://raw.githubusercontent.com/pe4kk/unlock/main/notes/regles/"
 TAILLE_REGLES = 200_000   # octets
 CARTE = "https://assets-bucket.deadlock-api.com/assets-api-res/images/maps/minimap_midtown_mid.png"
 THEMES = {"lane": "Bien laner", "macro": "Macro", "combat": "Combats"}
