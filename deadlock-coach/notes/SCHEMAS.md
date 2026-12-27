@@ -26,7 +26,7 @@ Sans fait mesurable (une parade ratée, par exemple), n'écris pas `quand`.
 | `type` | Pour montrer | Champs |
 |---|---|---|
 | `scenes` | où se placer, où aller | `scenes` : une ou deux scènes, trois pour un avant / après |
-| `suite` | un enchaînement | `etapes` : `[image, titre, précision, touche]`, 3 ou 4. `scenes` peut s'ajouter dessous |
+| `suite` | un enchaînement | `etapes` : `[image, titre, précision, touche]`, 3 ou 4. `image` peut être une petite scène : `{"photo": …, "pions": …, "fleches": …}`, pions en taille 1.5. `scenes` peut s'ajouter dessous |
 | `frise` | des horaires | `fin` (minutes), `bandes` : `[de, à, nom]`, `moments` : `[minute, image, texte]` |
 | `duel` | un rapport de force | `scenes` : `{ton, legende, nous: [[héros, vie %]], eux: […]}` ; `"toi"` pour le joueur |
 | `choix` | quel objet acheter | `lignes` : `[image, problème, objet, réponse]` |
