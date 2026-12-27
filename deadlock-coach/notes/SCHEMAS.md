@@ -1,10 +1,13 @@
 # Écrire un conseil complet
 
-Chaque conseil de `notes/regles/*.json` a, en plus du texte, trois champs. Aucun ne demande de code.
+Chaque conseil de `notes/regles/*.json` a, en plus du texte, ces champs. Aucun ne demande de code.
 
 - `groupe` : l'intertitre sous lequel il est rangé dans l'onglet. Réutilise ceux qui existent.
 - `quand` (facultatif) : les morts auxquelles il répond. La liste des faits est dans `FAITS`, en haut de `moteur.py`.
 - `schema` : le dessin. Il doit montrer ce que dit le texte, et rien de plus.
+
+Dans `sources`, ajoute `quoi` à chaque passage : ce qu'on y voit, en deux à cinq mots, sans majuscule ni point
+(`{"titre": …, "video": …, "seconde": 520, "quoi": "un part, l'autre tient"}`). La page l'affiche à côté du minutage.
 
 `python3 regles.py` refuse un conseil mal écrit. Un test refuse un conseil sans schéma ni groupe.
 
@@ -51,7 +54,7 @@ Patrons : 0.44, 0.87 (toi) et 0.56, 0.13 (eux). `calques` : `lanes`, `structures
 `boutiques`, `soins`, `bonus`, `urne`.
 
 Sans `vue`, la scène mesure 100 sur 70. Préfère une vraie image du jeu : `photo` vaut un nom de `PHOTOS`, dans
-`interface/schemas.js` (`pont`, `fosse`, `toit`, `égouts`, `vague`, `couloir`, `angle`, `taxi`, `avenue`, `rue`, `mur`, `renfort`…, deux conseils au plus par photo). Pose les pions sur
+`interface/schemas.js` (`pont`, `fosse`, `toit`, `égouts`, `vague`, `couloir`, `angle`, `taxi`, `avenue`, `rue`, `mur`, `poussee`…, deux conseils au plus par photo). Pose les pions sur
 les vrais personnages et les flèches le long du sol. Pour en ajouter une, choisis une des trois vues que YouTube sert pour
 chaque vidéo (`maxres1` à `maxres3`), avec sa chaîne, et cadre-la sans webcam ni minimap. L'image reste chez YouTube, elle
 n'est jamais copiée dans le dépôt, et sa source s'affiche toute seule sous le schéma. Ces noms marchent aussi comme images
