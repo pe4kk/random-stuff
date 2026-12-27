@@ -258,7 +258,7 @@ function origine(p) {
     el("p", "note", pire ? `Le plus gros manque : ${SOURCES[pire[0]][0].toLowerCase()}, ${nombre(pire[1][1] - pire[1][0])} souls de moins que tes coéquipiers.` : "Aucun gros manque face à tes coéquipiers."),
     el("div", "origines", ...s.map(([k, [moi, eux]]) => {
       const i = el("i", "toi"), r = el("em", ""); i.style.width = `${100 * moi / max}%`; r.style.left = `${100 * eux / max}%`;
-      const e = el("div", "", image(imageDuJeu(SOURCES[k][1]), 24, ""), el("span", "", SOURCES[k][0]), el("span", "piste", i, r), el("b", "", nombre(moi)));
+      const e = el("div", "", k === "caisses" ? icone("caisse", {}) : image(imageDuJeu(SOURCES[k][1]), 24, ""), el("span", "", SOURCES[k][0]), el("span", "piste", i, r), el("b", "", nombre(moi)));
       e.title = `${SOURCES[k][0]} : ${nombre(moi)} pour toi, ${nombre(eux)} en moyenne pour tes coéquipiers`;
       return e;
     })), el("p", "note legende", el("em", ""), "moyenne de tes coéquipiers"));
@@ -537,9 +537,10 @@ function ouvrir(nom) {
   $("conseils").replaceChildren(...(ouvert === "parties" ? [] : o.attendu ? enPreparation(o.titre) : conseils(etat, o)));
   $("retour").hidden = !retour;
 }
-// Chaque onglet a son adresse : Précédent et Recharger marchent comme sur un site.
-function aller(nom) { if (nom !== ouvert) history.pushState(null, "", `#${encodeURIComponent(nom)}`); ouvrir(nom); }
-const adresse = () => { try { return decodeURIComponent(location.hash.slice(1)) || "parties"; } catch { return "parties"; } };
+// Chaque onglet a son adresse : Précédent et Recharger marchent comme sur un site. Avec « / », elle ne désigne
+// aucun élément de la page : sinon le navigateur ferait défiler tout seul.
+function aller(nom) { if (nom !== ouvert) history.pushState(null, "", `#/${encodeURIComponent(nom)}`); ouvrir(nom); }
+const adresse = () => { try { return decodeURIComponent(location.hash.replace(/^#\/?/, "")) || "parties"; } catch { return "parties"; } };
 function revenir() {
   const r = retour; retour = null; ouvrir(r.ouvert); scrollTo({top: r.y, behavior: "instant"});
   [...document.querySelectorAll("[data-vers]")].filter(b => b.dataset.vers === r.titre)[r.rang]?.focus({preventScroll: true});

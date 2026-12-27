@@ -25,7 +25,7 @@
   "pour": ["morts", "isolee"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1455}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu forces le kill : tu meurs juste avant lui.", "pions": [["toi", 50, 40, null, 1, 5], ["ennemi", 72, 36, "Haze", 1, 20]], "fleches": [["tir ennemi", 64, 36, 58, 38]], "photo": "avenue"}, {"ton": "bien", "legende": "Il a perdu la moitié de sa vie : tu recules, tu as gagné l’échange.", "pions": [["toi", 13, 40, null, 1, 45], ["ennemi", 80, 34, "Haze", 1, 50]], "fleches": [["toi", 72, 44, 22, 41]], "photo": "avenue"}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu forces le kill : tu meurs juste avant lui.", "photo": "taxi", "pions": [["toi", 38, 44, null, 1, 5], ["ennemi", 64, 40, "Haze", 1, 20]], "fleches": [["tir ennemi", 56, 40, 46, 43]]}, {"ton": "bien", "legende": "Il a perdu la moitié de sa vie : tu recules, tu as gagné l’échange.", "photo": "taxi", "pions": [["depart", 58, 42], ["toi", 18, 48, null, 1, 45], ["ennemi", 84, 38, "Haze", 1, 50]], "fleches": [["toi", 50, 43, 26, 47]], "textes": [[40, 60, "Tu recules", "toi"]]}]},
   "quand": [{"ennemis": [1, 1], "vie": [0, 60], "duree": [30, null]}]
  },
  {
@@ -54,7 +54,7 @@
   "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 93}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2285}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
   "details": "Regarde dans le détail des dégâts reçus si ce sont les armes ou l'esprit qui te tuent.",
   "groupe": "Achats",
-  "schema": {"type": "choix", "lignes": [["Haze", "Dégâts d’arme", "Metal Skin", "Metal Skin"], ["Dynamo", "Beaucoup de contrôles", "Counterspell", "Counterspell"], ["Infernus", "Saignement ou brûlure", "Dispel Magic", "Dispel Magic"], ["Lash", "Héros très mobile", "Slowing Hex", "Slowing Hex"]]}
+  "schema": {"type": "choix", "lignes": [["signe balle", "Dégâts d’arme", "Metal Skin", "Metal Skin"], ["signe eclair", "Beaucoup de contrôles", "Counterspell", "Counterspell"], ["signe flamme", "Saignement ou brûlure", "Dispel Magic", "Dispel Magic"], ["signe vitesse", "Héros très mobile", "Slowing Hex", "Slowing Hex"]]}
  },
  {
   "titre": "Tu entends l'ultime d'Ivy : rentre dans un bâtiment",
@@ -63,7 +63,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1455}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "murs": [[0, 58, 100, 12], [66, 26, 30, 32, "Bâtiment"]], "pions": [["toi", 30, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 30, 20, 30, 41]], "decor": "facade"}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "murs": [[0, 58, 100, 12], [56, 24, 40, 5], [92, 24, 4, 34]], "pions": [["toi", 76, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 37, 14, 64, 20]], "decor": "facade"}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "photo": "ivy", "pions": [["toi", 24, 56], ["ennemi", 56, 22, "Ivy"]], "fleches": [["ennemi", 50, 28, 31, 49]]}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "photo": "couloir", "pions": [["toi", 20, 50]], "textes": [[62, 60, "Dans un bâtiment", "bien"]]}]},
   "quand": [{"tueur": ["Ivy"], "minute": [8, null]}]
  },
  {
@@ -74,6 +74,6 @@
   "pour": ["morts"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1132}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1100}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1120}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu veux finir au poing : il pare, tu es étourdi.", "pions": [["toi", 46, 38], ["ennemi", 62, 38, "Haze"]], "barres": [], "textes": [[62, 14, "Parade", "mal"]], "zones": [["ennemi", 62, 38, 13]], "photo": "avenue"}, {"ton": "bien", "legende": "Reste à distance et tire encore.", "pions": [["toi", 18, 42], ["ennemi", 80, 34, "Haze"]], "fleches": [["tir toi", 26, 41, 72, 35]], "photo": "avenue"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu veux finir au poing : il pare, tu es étourdi.", "pions": [["toi", 46, 38], ["ennemi", 62, 38, "Haze"]], "barres": [], "textes": [[62, 14, "Parade", "mal"]], "zones": [["ennemi", 62, 38, 13]], "photo": "boulevard"}, {"ton": "bien", "legende": "Reste à distance et tire encore.", "pions": [["toi", 18, 42], ["ennemi", 80, 34, "Haze"]], "fleches": [["tir toi", 26, 41, 72, 35]], "photo": "boulevard"}]}
  }
 ]

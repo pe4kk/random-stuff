@@ -14,17 +14,25 @@ const JEU = {
 };
 // Vraies images du jeu : YouTube sert trois vues de chaque vidéo. [vidéo, vue, cadre x, y, largeur en %, chaîne, petit cadre].
 const PHOTOS = {
-  "à couvert": ["WNV0ubSdHXs", 3, 27, 12, 52, "DeadlockEliteVODs"], "à découvert": ["WNV0ubSdHXs", 2, 22, 13, 52, "DeadlockEliteVODs"],
+  "à couvert": ["WNV0ubSdHXs", 3, 27, 12, 52, "DeadlockEliteVODs"], "à découvert": ["WNV0ubSdHXs", 2, 33, 20, 42, "DeadlockEliteVODs"], "vue d'en haut": ["VjswdS70VUQ", 1, 23, 14, 53, "The Amber Hand"],
   hauteur: ["jKqXJfRawzc", 3, 26, 24, 44, "AndrewChicken"], ruelle: ["qi8css3PxxQ", 3, 28, 27, 40, "AVG"],
   pont: ["DEAb-LfSXq0", 1, 36, 25, 40, "Sensu"], fosse: ["rF_970WfWAc", 1, 14, 14, 64, "NitroNat2"],
-  "petite pièce": ["qBxL-QzGuJU", 1, 18, 15, 58, "Side Quest"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
+  "petite pièce": ["EM2ekxpxz60", 1, 33, 17, 45, "J Vo"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
   "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
-  barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 47, 14, 53, "Side Quest"],
+  barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 56, 14, 44, "Side Quest"], taxi: ["FsN1rnj_VQ0", 1, 50, 12, 38, "Goober70"], boulevard: ["qsa0t5AdJKA", 3, 31, 13, 47, "Midknight"],
+  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["-PNzXND-Vd0", 1, 26, 22, 45, "2Retry"],
+  couloir: ["qsa0t5AdJKA", 1, 30, 12, 48, "Midknight"], angle: ["ls2P06a74HU", 2, 26, 10, 42, "Leif"], terrasse: ["D8PiCCqQo5g", 3, 21, 10, 50, "Leif"],
   walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
-  "sous le guardian": ["cz3vBILDWMI", 3, 26, 11, 52, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
+  "sous le guardian": ["cz3vBILDWMI", 3, 27, 19, 50, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
   zipline: ["VZ3h-vNzXnw", 3, 2, 8, 46, "Leif", [10, 30, 26]],
   caisse: ["X94oxlqTOU4", 3, 40, 36, 38, "M1-Demo", [42.5, 51, 14]], bonus: ["xuNED2jnEBY", 1, 28, 12, 36, "Karebu", [38, 28, 18]],
   boutique: ["N9cmZnSj_JU", 2, 4, 0, 80, "Gart", [28, 0, 40]],
+};
+// Les problèmes sans image dans le jeu : une vie qui baisse, un contrôle, une brûlure.
+const SIGNES = {
+  coeur: ["#ef6f5c", "M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z"], goutte: ["#ef6f5c", "M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13Z"],
+  croix: ["#6cc79a", "M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"], vitesse: ["#e8b64c", "M3 5l8 7-8 7ZM12 5l9 7-9 7Z"], sortie: ["#e8b64c", "M3 3h9v4H7v10h5v4H3ZM14 7l7 5-7 5v-3h-4v-4h4Z"],
+  balle: ["#c98a3a", "M8 22V10c0-4 2-7 4-8 2 1 4 4 4 8v12Z"], eclair: ["#a77bd8", "M13 2 4 14h6l-2 8 10-13h-6Z"], flamme: ["#ef8a3c", "M12 2c1 5 6 7 6 13a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 2 3 2 1-3 0-5 0-8Z"],
 };
 // Une photo cadrée dans un rectangle de l × h, en SVG.
 function photo(nom, l, h, petit = false) {
@@ -145,6 +153,11 @@ function scene(s, ctx) {
   if (vue) ecarter(pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires")), 33);
   for (const {genre, nom, vie, x: px, y: py, r} of pions) {
     if (genre === "?") { mettre(trait("rect", {x: px - 13, y: py - 13, width: 26, height: 26, rx: 5, fill: "#2a1f1d", stroke: COULEURS.ennemi, "stroke-width": 2, "stroke-dasharray": "4 3"}), texteSvg("?", px, py + 7, {class: "t gros"})); continue; }
+    if (genre === "image" && Object.hasOwn(PHOTOS, nom)) {
+      const decoupe = `${id}-p${dessin.childNodes.length}`, g = trait("svg", {x: px - r, y: py - r, width: 2 * r, height: 2 * r, viewBox: "0 0 100 100"}, photo(nom, 100, 100, true));
+      defs.append(trait("clipPath", {id: decoupe}, trait("circle", {cx: px, cy: py, r})));
+      mettre(trait("g", {"clip-path": `url(#${decoupe})`}, g), trait("circle", {cx: px, cy: py, r, fill: "none", stroke: "#f0eadc", "stroke-width": 2})); continue;
+    }
     if (genre === "image") {
       mettre(vignetteSvg(ctx.icones?.[nom] ?? imageDuJeu(nom), px, py, 2 * r)); continue;
     }
@@ -153,6 +166,11 @@ function scene(s, ctx) {
       for (const [dx, dy] of (vue ? [[-9, 5], [9, 5], [0, -8]] : [[-14, 8], [14, 8], [0, -12]])) mettre(trait("circle", {cx: px + dx, cy: py + dy, r: vue ? 7.5 : 12, fill: "#10171a", stroke: c, "stroke-width": 2}),
         vignetteSvg(imageDuJeu("sbire"), px + dx, py + dy, vue ? 12 : 19));
       continue;
+    }
+    if (genre === "depart") {  // où tu étais avant de bouger
+      const decoupe = `${id}-p${dessin.childNodes.length}`;
+      defs.append(trait("clipPath", {id: decoupe}, trait("circle", {cx: px, cy: py, r})));
+      mettre(vignetteSvg(ctx.portraits?.[ctx.heros], px, py, 2 * r, 2 * r, {"clip-path": `url(#${decoupe})`, opacity: .4}), trait("circle", {cx: px, cy: py, r, fill: "none", stroke: COULEURS.toi, "stroke-width": 2, "stroke-dasharray": "4 4", opacity: .7})); continue;
     }
     const camp = genre === "toi" ? "toi" : genre === "allie" ? "allie" : "ennemi";
     const heros = camp === "toi" ? nom ?? ctx.heros : nom ?? (camp === "allie" ? ALLIES[a++ % 5] : ENNEMIS[n++ % 6]);
@@ -183,12 +201,14 @@ function icone(nom, ctx, taille = 44, large = false) {
     const l = 150, h = large ? 100 : 150;
     return el("span", large ? "case photo" : "case photo carree", trait("svg", {viewBox: `0 0 ${l} ${h}`, "aria-hidden": "true"}, photo(nom, l, h, !large)));
   }
+  const signe = nom.startsWith("signe ") && SIGNES[nom.slice(6)];
+  if (signe) return el("span", "case", trait("svg", {viewBox: "0 0 24 24", width: taille * .8, height: taille * .8, "aria-hidden": "true"}, trait("path", {d: signe[1], fill: signe[0]})));
   const mort = nom.startsWith("mort ");
   if (mort) nom = nom.slice(5);
   if (nom.endsWith("camp")) nom = "monstre";  // l'icône de la minimap serait minuscule
   const visage = ctx.portraits?.[nom], adresse = ctx.icones?.[nom] ?? imageDuJeu(nom) ?? visage;
   const i = image(adresse, nom === "coffre" ? 1.6 * taille : taille, "icone");  // le jeu l'entoure de beaucoup de vide
-  return el("span", `case${visage ? " visage" : ""}${mort ? " eteint" : ""}${nom === "sbire" ? " plein" : ""}`, i ?? "");
+  return el("span", `case${visage ? " visage" : ""}${mort ? " eteint" : ""}`, i ?? "");
 }
 
 // Les deux scènes d'un conseil gardent le même décor ; d'un conseil à l'autre, il change.
@@ -232,7 +252,7 @@ function credits(s) {
   const noms = [...(s.scenes ?? []).map(x => x.photo), ...(s.etapes ?? []).map(e => e[0]), ...(s.lignes ?? []).flatMap(e => [e[0], e[2]]), ...(s.moments ?? []).map(e => e[1])];
   const vues = [...new Map(noms.filter(n => n && Object.hasOwn(PHOTOS, n)).map(n => [PHOTOS[n][0], PHOTOS[n][5]]))];
   return vues.length ? el("p", "credits", vues.length > 1 ? "Images du jeu : " : "Image du jeu : ", ...vues.flatMap(([video, chaine], i) => {
-    const a = el("a", "", chaine); a.href = `https://www.youtube.com/watch?v=${video}`; a.target = "_blank"; a.rel = "noopener";
+    const a = el("a", "", vues.filter(v => v[1] === chaine).length > 1 ? `${chaine} (${1 + vues.slice(0, i).filter(v => v[1] === chaine).length})` : chaine); a.href = `https://www.youtube.com/watch?v=${video}`; a.target = "_blank"; a.rel = "noopener";
     return [i ? ", " : "", a];
   })) : null;
 }

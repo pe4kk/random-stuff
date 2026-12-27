@@ -79,10 +79,10 @@ def construire(racine, contenu):
         place = largeur - (cote + u(18) if plan else 0)
         ligne(texte, points[0]["titre"], 26, MAL, place, True, 4, mini=18)
         ligne(texte, points[0]["texte"], 16, TEXTE, place)
-        eux = [contenu.get("image")] + [f for f, allie in contenu.get("autour", []) if not allie][:4]
-        if len(eux) > 1:
+        eux = [f for f, allie in contenu.get("autour", []) if not allie][:4]
+        if eux:
             groupe = bloc(texte, fill="x", pady=(u(8), 0))
-            ligne(bloc(groupe, side="left", padx=(0, u(8))), f"Ils étaient {len(eux)} :", 14, DOUX, place)
+            ligne(bloc(groupe, side="left", padx=(0, u(8))), "Aussi contre toi :", 14, DOUX, place)
             for fichier in eux:
                 visage(fichier, 30, MAL, groupe, side="left", padx=(0, u(5)))
         for p in points[1:]:

@@ -27,7 +27,7 @@
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 275}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 300}],
   "details": "De là, tu vois tout, tu tires sans trop prendre de dégâts et tu tues les sbires tranquillement.",
   "groupe": "Premières minutes",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au milieu de la rue, tout le monde te touche.", "photo": "à découvert", "pions": [["toi", 36, 47], ["ennemi", 62, 42, "Haze"], ["ennemi", 44, 16, "Seven"]], "fleches": [["tir ennemi", 55, 43, 44, 46], ["tir ennemi", 43, 23, 38, 38]]}, {"ton": "bien", "legende": "Derrière un mur, tu tires sans être touché.", "photo": "à couvert", "pions": [["toi", 32, 48], ["ennemi", 62, 10, "Haze"]], "fleches": [["tir toi", 38, 41, 56, 16]], "textes": [[66, 58, "À couvert", "bien"]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au milieu de la rue, tout le monde te touche.", "photo": "à découvert", "pions": [["toi", 20, 49], ["ennemi", 56, 46, "Haze"], ["ennemi", 38, 26, "Seven"]], "fleches": [["tir ennemi", 49, 46, 28, 48], ["tir ennemi", 34, 32, 25, 42]]}, {"ton": "bien", "legende": "D’un point haut, tu vois toute la lane et tu te caches vite.", "photo": "vue d'en haut", "pions": [["toi", 24, 42], ["ennemi", 62, 12, "Haze"], ["sbires_e", 44, 14]], "fleches": [["tir toi", 31, 37, 55, 16]], "textes": [[24, 64, "Point haut", "bien"], [62, 27, "La lane"]]}]},
   "quand": [{"minute": [2.5, 10], "lieu": ["lane"], "vie": [40, 100]}]
  },
  {
@@ -95,7 +95,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 45}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 235}],
   "groupe": "Échanger des coups",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes à découvert : 200 PV perdus en une lane.", "pions": [["toi", 28, 36], ["sbires_e", 74, 24], ["sbires_e", 74, 48]], "fleches": [["tir ennemi", 65, 25, 36, 33], ["tir ennemi", 65, 47, 36, 40]], "decor": "dessus"}, {"ton": "bien", "legende": "Derrière un mur, leurs tirs ne passent pas.", "murs": [[36, 20, 6, 32]], "pions": [["toi", 24, 36], ["sbires_e", 76, 24], ["sbires_e", 76, 48]], "fleches": [["tir ennemi", 67, 25, 46, 31], ["tir ennemi", 67, 47, 46, 41]], "decor": "dessus"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes à découvert : 200 PV perdus en une lane.", "photo": "vague", "pions": [["toi", 42, 50], ["sbires_e", 10, 34], ["sbires_e", 28, 30]], "fleches": [["tir ennemi", 17, 37, 34, 48], ["tir ennemi", 33, 35, 39, 42]]}, {"ton": "bien", "legende": "Derrière un mur, leurs tirs ne passent pas.", "photo": "vague", "pions": [["toi", 88, 42], ["sbires_e", 10, 34], ["sbires_e", 28, 30]], "fleches": [["tir ennemi", 36, 31, 66, 36]], "textes": [[80, 14, "Le mur"]]}]}
  },
  {
   "titre": "Trop bas en PV : rentre",
@@ -135,7 +135,7 @@
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 415}],
   "details": "Pour le premier achat : Monster Rounds, High-Velocity Rounds ou Mystic Burst.",
   "groupe": "Achats",
-  "schema": {"type": "choix", "lignes": [["Haze", "Tu manques de vie", "Extra Health", "Extra Health"], ["Seven", "Tu perds un peu de vie, souvent", "Extra Regen", "Extra Regen"], ["Dynamo", "Tu dois te soigner sans rentrer", "Healing Rite", "Healing Rite"]]},
+  "schema": {"type": "choix", "lignes": [["signe coeur", "Tu manques de vie", "Extra Health", "Extra Health"], ["signe goutte", "Tu perds un peu de vie, souvent", "Extra Regen", "Extra Regen"], ["signe croix", "Tu dois te soigner sans rentrer", "Healing Rite", "Healing Rite"]]},
   "quand": [{"minute": [4, 12], "revenu": true}]
  },
  {
@@ -145,7 +145,7 @@
   "pour": ["souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 450}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["Healing Rite", "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["orbe", "Reviens en lane", "Soigné, avec des souls"]]}
+  "schema": {"type": "suite", "etapes": [["Healing Rite", "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["sbire", "Reviens en lane", "Soigné, avec des souls"]]}
  },
  {
   "titre": "Retiens les horaires du début",
@@ -175,7 +175,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 720}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 733}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 708}],
   "groupe": "Défendre ton Guardian",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes au sol : ils t’encerclent sous ton Guardian.", "photo": "sous le guardian", "pions": [["toi", 26, 46], ["ennemi", 10, 28, "Haze"], ["ennemi", 48, 56, "Seven"]], "fleches": [["ennemi", 14, 34, 20, 40], ["ennemi", 41, 54, 34, 50]], "textes": [[66, 10, "Ton Guardian", "allie"]]}, {"ton": "bien", "legende": "Grimpe et tourne sur le toit : s’ils te suivent, le Guardian leur tire dessus.", "photo": "toit", "pions": [["toi", 50, 38], ["ennemi", 20, 45, "Haze"], ["image", 9, 60, "guardian", 1.3]], "fleches": [["toi", 58, 36, 72, 38, 74, 50, 56, 55, 40, 51], ["tir allie", 12, 53, 16, 49]], "textes": [[84, 62, "Le toit"]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes au sol : ils t’encerclent sous ton Guardian.", "photo": "sous le guardian", "pions": [["toi", 24, 40], ["ennemi", 9, 20, "Haze"], ["ennemi", 46, 54, "Seven"]], "fleches": [["ennemi", 13, 26, 18, 33], ["ennemi", 39, 50, 32, 45]], "textes": [[84, 60, "Ton Guardian", "allie"]]}, {"ton": "bien", "legende": "Grimpe et tourne sur le toit : s’ils te suivent, le Guardian leur tire dessus.", "photo": "toit", "pions": [["toi", 58, 38], ["ennemi", 32, 42, "Haze"], ["image", 9, 56, "guardian", 1.5]], "fleches": [["toi", 66, 36, 78, 38, 80, 50, 62, 55, 46, 51], ["allie", 15, 53, 24, 46]], "textes": [[21, 67, "Ton Guardian", "allie"], [84, 63, "Le toit"]]}]},
   "quand": [{"minute": [2, 10], "lieu": ["lane"], "chez_eux": false, "ennemis": [2, null]}]
  },
  {
@@ -227,7 +227,7 @@
   "pour": ["souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1295}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"legende": "1. L’escalier est juste derrière ton Guardian, au milieu.", "vue": [0.49, 0.62, 0.34], "zones": [["bien", 0.487, 0.625, 0.03]], "pions": [["toi", 0.55, 0.6]], "fleches": [["toi", 0.535, 0.605, 0.512, 0.618]], "textes": [[0.487, 0.685, "Escalier", "bien"]]}, {"legende": "2. En bas, casse toutes les caisses, puis remonte.", "photo": "égouts", "zones": [["toi", 28, 32, 9], ["toi", 84, 33, 17]]}]}
+  "schema": {"type": "scenes", "scenes": [{"legende": "1. L’escalier est juste derrière ton Guardian, au milieu.", "vue": [0.49, 0.62, 0.34], "zones": [["bien", 0.487, 0.625, 0.03]], "pions": [["toi", 0.55, 0.6]], "fleches": [["toi", 0.535, 0.605, 0.512, 0.618]], "textes": [[0.487, 0.685, "Escalier", "bien"]]}, {"legende": "2. En bas, casse toutes les caisses, puis remonte.", "photo": "égouts", "zones": [["toi", 31, 51, 10], ["toi", 85, 52, 17]], "textes": [[50, 64, "Caisses (décor de Noël)"]]}]}
  },
  {
   "titre": "Au milieu : un sur le pont, un dessous",
@@ -247,7 +247,7 @@
   "pour": ["morts9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1360}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1378}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1408}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1416}],
   "groupe": "Farmer",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu y vas seul et trop tôt : tu ressors presque mort.", "photo": "petite pièce", "pions": [["toi", 28, 47, null, 1, 20], ["ennemi", 86, 50, "Haze"]], "fleches": [["ennemi", 78, 50, 60, 50]]}, {"ton": "bien", "legende": "Dès 8 minutes, les deux machines ensemble : ton allié surveille.", "photo": "deux machines", "pions": [["toi", 48, 48], ["allie", 12, 56, "Dynamo"]], "zones": [["bien", 14, 37, 11], ["bien", 84, 34, 12]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu y vas seul et trop tôt : tu ressors presque mort.", "photo": "petite pièce", "pions": [["toi", 24, 48, null, 1, 20], ["ennemi", 88, 50, "Haze"]], "fleches": [["ennemi", 80, 50, 62, 50]]}, {"ton": "bien", "legende": "Dès 8 minutes, les deux machines ensemble : ton allié surveille.", "photo": "deux machines", "pions": [["toi", 53, 46], ["allie", 35, 58, "Dynamo"]], "zones": [["bien", 14, 37, 11], ["bien", 84, 34, 12]]}]},
   "quand": [{"minute": [2, 10], "lieu": ["jungle"], "vie": [0, 50]}]
  }
 ]

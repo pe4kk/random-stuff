@@ -100,7 +100,7 @@
   "pour": ["morts"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1885}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2060}],
   "groupe": "Survivre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes devant sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]], "photo": "place"}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]], "photo": "place"}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes devant sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]], "photo": "taxi"}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]], "photo": "taxi"}]},
   "quand": [{"ultime": false, "allies": [1, null], "minute": [9, null]}]
  },
  {
@@ -110,7 +110,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1730}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1740}],
   "groupe": "Combo",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu swappes en terrain ouvert : il esquive sur le côté.", "pions": [["toi", 14, 35], ["ennemi", 66, 35, "Haze"]], "fleches": [["tir toi", 22, 35, 56, 35], ["ennemi", 68, 26, 74, 10], ["ennemi", 68, 44, 74, 60]], "decor": "dessus"}, {"ton": "bien", "legende": "Au bord du mur, il ne peut aller que tout droit.", "murs": [[60, 8, 40, 22], [60, 44, 40, 18]], "pions": [["toi", 14, 37], ["ennemi", 54, 37, "Haze"]], "fleches": [["tir toi", 22, 37, 45, 37], ["ennemi", 62, 37, 82, 37]], "decor": "dessus"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu swappes en terrain ouvert : il esquive sur le côté.", "photo": "terrasse", "pions": [["toi", 28, 46], ["ennemi", 66, 30, "Haze"]], "fleches": [["tir toi", 36, 42, 58, 33], ["ennemi", 62, 23, 52, 10], ["ennemi", 73, 33, 90, 42]]}, {"ton": "bien", "legende": "Au bord du mur, il ne peut aller que tout droit.", "photo": "angle", "pions": [["toi", 18, 46], ["ennemi", 58, 38, "Haze"]], "fleches": [["tir toi", 26, 45, 50, 39], ["ennemi", 65, 37, 80, 34]], "textes": [[84, 58, "L’angle du mur"]]}]}
  },
  {
   "titre": "Attends que l'ennemi mobile ait utilisé ses dashs",
@@ -141,7 +141,7 @@
   "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 269}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 655}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1950}],
   "details": "Metal Skin est encore meilleur avec Superior Duration. Regarde le détail des dégâts reçus avant de choisir ton armure.",
   "groupe": "Objets",
-  "schema": {"type": "choix", "lignes": [["Lash", "Engager ou t’échapper", "Warp Stone", "Warp Stone"], ["Dynamo", "Te déplacer tôt dans la partie", "Kinetic Dash", "Kinetic Dash"], ["Haze", "Gros dégâts d’arme", "Metal Skin", "Metal Skin"]]}
+  "schema": {"type": "choix", "lignes": [["signe sortie", "Engager ou t’échapper", "Warp Stone", "Warp Stone"], ["signe vitesse", "Te déplacer tôt dans la partie", "Kinetic Dash", "Kinetic Dash"], ["signe balle", "Gros dégâts d’arme", "Metal Skin", "Metal Skin"]]}
  },
  {
   "titre": "Au Mid Boss : mur sur le Rejuvenator, bombe dans la fosse",
