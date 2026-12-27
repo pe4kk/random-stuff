@@ -156,7 +156,7 @@ Repère quand ton héros devient dangereux (une compétence, un objet) et garde 
 
 ## 14. Tu perds tes échanges : deuxième objet défensif
 
-Prends Extra Health, Extra Regen ou Healing Rite dès ton deuxième achat.
+Ton deuxième achat doit te garder en vie, pas ajouter des dégâts.
 
 **Détails :** Pour le premier achat : Monster Rounds, High-Velocity Rounds ou Mystic Burst.
 

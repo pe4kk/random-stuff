@@ -59,7 +59,7 @@ d'une `suite`, d'un `choix` ou d'une `frise`. `"mort Haze"` éteint le portrait 
 
 Sur la carte, `tombees` : `[[x, y]]` barre une structure déjà détruite. Sans photo, `decor` : `rue` (par défaut), `facade` (vue de côté) ou `dessus`.
 
-- `pions` : `["toi" | "allie" | "ennemi" | "sbires" | "sbires_e" | "?" | "image", x, y, nom, taille, vie]` (`vie` en % ajoute une barre). `"depart"` montre où tu étais avant de bouger
+- `pions` : `["toi" | "allie" | "ennemi" | "sbires" | "sbires_e" | "sbire_e" | "?" | "image", x, y, nom, taille, vie]` (`vie` en % ajoute une barre). `"depart"` montre où tu étais avant de bouger
 - `fleches` : `["toi" | "allie" | "ennemi", x1, y1, x2, y2, …]`. Trait plein : on se déplace. `"tir toi"`, en pointillé :
   on tire ou on lance une compétence
 - `zones` : `[ton, x, y, rayon, nom]`, `murs` : `[x, y, largeur, hauteur, nom]`, `barres` : `[x1, y1, x2, y2, nom]`

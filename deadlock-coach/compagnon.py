@@ -124,6 +124,8 @@ def regles_valides(brut):
             raise ValueError("identifiant de vidéo invalide")
         if type(propre["seconde"]) is not int or not 0 <= propre["seconde"] < 86400:
             raise ValueError("seconde invalide")
+        if s.get("quoi"):  # ce qu'on voit à ce moment de la vidéo
+            propre["quoi"] = texte(s, "quoi", 80)
         return propre
 
     if len(brut) > TAILLE_REGLES:

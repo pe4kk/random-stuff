@@ -67,7 +67,7 @@ def construire(racine, contenu):
     noms = bloc(tete, side="left", fill="x", expand=True)
     ligne(noms, contenu["titre"], 16, TEXTE, largeur - u(60), True)
     if contenu.get("sous_titre"):
-        ligne(noms, contenu["sous_titre"], 15, DOUX, largeur - u(60))
+        ligne(noms, contenu["sous_titre"], 16, DOUX, largeur - u(60))
 
     points = contenu.get("points", [])
     if points:  # une seule erreur en grand : en pleine partie, on ne lit que ça
@@ -82,13 +82,13 @@ def construire(racine, contenu):
         eux = [f for f, allie in contenu.get("autour", []) if not allie][:4]
         if eux:
             groupe = bloc(texte, fill="x", pady=(u(8), 0))
-            ligne(bloc(groupe, side="left", padx=(0, u(8))), f"Avec {contenu['titre'].partition('tué par ')[2] or 'lui'} :", 15, DOUX, place)
+            ligne(bloc(groupe, side="left", padx=(0, u(8))), f"Avec {contenu['titre'].partition('tué par ')[2] or 'lui'} :", 16, DOUX, place)
             for fichier in eux:
                 visage(fichier, 30, MAL, groupe, side="left", padx=(0, u(5)))
         for p in points[1:2]:  # un seul rappel : on ne lit pas plus en pleine partie
-            ligne(cadre, f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 16, TEXTE, largeur, dessous=4)
+            ligne(cadre, f"Achète : {p['titre']}" if "souls non dépensées" in p["titre"] else f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 16, TEXTE, largeur, dessous=4)
     if contenu.get("pied"):
-        ligne(cadre, f"À lire après : {contenu['pied']}", 15, OR, largeur)
+        ligne(cadre, f"À lire après : {contenu['pied']}", 16, OR, largeur)
     racine.update_idletasks()
     haut, bord = racine.winfo_reqheight(), u(24)
     x = bord if contenu.get("cote") == "gauche" else racine.winfo_screenwidth() - u(LARGEUR) - bord

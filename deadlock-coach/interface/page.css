@@ -32,7 +32,7 @@ footer{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;ma
 #onglets button:hover{color:var(--texte)}#onglets button[aria-selected=true]{color:var(--texte);border-color:var(--or)}
 #onglets :focus-visible{outline-offset:-4px}
 #message{color:var(--doux);font-size:14px;max-width:210px;line-height:1.25}#message.direct{color:var(--bien)}#message.arret{color:var(--mal)}
-#retour{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:6;background:var(--or);color:var(--fond);font-weight:600;padding:12px 22px;border-radius:8px;box-shadow:0 6px 24px #000a}
+#retour{position:fixed;left:0;right:0;bottom:0;width:100%;z-index:6;background:var(--or);color:var(--fond);font-weight:600;padding:13px;box-shadow:0 -4px 18px #0008}.passages>span{display:block}
 
 .bandeau{position:relative;overflow:hidden;border-radius:12px;background:var(--carte);min-height:210px;display:flex;align-items:center;isolation:isolate}
 .bandeau .fond{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-position:50% 30%}
@@ -50,7 +50,7 @@ footer{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;ma
 .bilan{display:flex;flex-wrap:wrap;align-items:center;gap:10px 30px;margin-left:auto}.bilan b{font:600 25px/1.1 var(--titre)}
 .pastille{border-radius:6px;padding:3px 12px;font-weight:600;color:var(--fond);background:var(--bien);font-size:16px}.pastille.d{background:var(--mal)}
 .resume{font-size:19px;max-width:70ch;margin:0 0 20px}
-.tuiles{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}.tuiles>.tuile{flex:1 1 350px;min-width:0}.tuiles:has(>:nth-child(4):last-child)>.tuile{flex-basis:45%}.tuile.large+.tuile.large{margin-top:16px}.pile{display:grid;gap:16px;grid-template-rows:auto 1fr}.tuile.large .sources{display:flex;flex-wrap:wrap;gap:8px 40px}.tuile.large .sources>div{flex:1 1 250px}.tuiles.paires{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
+.tuiles{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}.tuiles>.tuile{flex:1 1 350px;min-width:0}@media(min-width:760px){.tuiles:has(>:nth-child(4):last-child)>.tuile{flex-basis:45%}}.tuile.large+.tuile.large{margin-top:16px}.pile{display:grid;gap:16px;grid-template-rows:auto 1fr}.tuile.large .sources{display:flex;flex-wrap:wrap;gap:8px 40px}.tuile.large .sources>div{flex:1 1 250px}.tuiles.paires{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
 .tuile{background:var(--carte);border-radius:12px;padding:22px 24px}.tuile h3{margin-bottom:6px}.tuile h3+.schema{margin-top:14px}
 .tuile.rappel .but{font-size:28px;margin:0}
 
@@ -143,7 +143,7 @@ span.case{display:inline-grid;place-items:center;overflow:hidden;flex:none;width
 .steam{background:#1b2838;border-radius:8px;padding:18px 20px;color:#dfe3e6}.steam b{display:block;margin:12px 0 6px}.steam span{display:block;background:#0e141b;border:2px solid var(--or);border-radius:4px;padding:7px 12px;font-family:monospace}
 @media(max-width:900px){
   main{padding:14px 14px 90px}html{scroll-padding-top:112px}
-  #retour{left:0;right:0;bottom:0;transform:none;width:100%;border-radius:0;padding:14px}#barre>div{flex-wrap:wrap;gap:0 14px;height:auto;padding:8px 14px 0}#onglets{order:3;flex-basis:100%;height:44px;padding-right:34px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}#onglets button{padding:0 10px}#message{margin-left:auto;text-align:right}
+  #barre>div{flex-wrap:wrap;gap:0 14px;height:auto;padding:8px 14px 0}#onglets{order:3;flex-basis:100%;height:44px;padding-right:34px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}#onglets button{padding:0 10px}#message{margin-left:auto;text-align:right}
   .competences,.corps.large .mots{grid-template-columns:minmax(0,1fr)}.corps,.corps.large{grid-template:"s" "m" "v"/minmax(0,1fr)}.corps.large .suite .icone{width:60px;height:60px}
   .deux,.derniere-mort,.reglage{grid-template-columns:minmax(0,1fr);gap:16px}.place{position:static}.grille{grid-template-columns:minmax(0,1fr)}
   .bandeau>div{padding:22px}.bandeau .affiche{opacity:.3;right:-46px}.tuile,.priorite,.derniere-mort,.bienvenue{padding:18px 16px}.bilan{margin:0;gap:10px 22px}

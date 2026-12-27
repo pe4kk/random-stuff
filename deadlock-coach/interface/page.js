@@ -372,7 +372,7 @@ function liens(regle) {
   return el("div", "videos", ...Object.values(videos).map(passages => {
     const [s] = passages, vue = image(`https://i.ytimg.com/vi/${encodeURIComponent(s.video)}/mqdefault.jpg`, 128, "", ""), v = lien(s, "vignette", vue, el("i", "", "▶"));
     vue.height = 72; v.setAttribute("aria-label", `Voir ${s.titre} à ${horloge(s.seconde)}`);
-    return el("div", "", v, el("span", "", el("b", "", s.titre), el("span", "", "Voir à ", ...[...passages].sort((a, b) => a.seconde - b.seconde).slice(0, 3).flatMap((q, i) => [i ? ", " : "", lien(q, "", horloge(q.seconde))]))));
+    return el("div", "", v, el("span", "", el("b", "", s.titre), el("span", "passages", ...[...passages].sort((a, b) => a.seconde - b.seconde).slice(0, 3).map(q => el("span", "", lien(q, "", horloge(q.seconde)), q.quoi ? ` ${q.quoi}` : " voir ce passage")))));
   }));
 }
 function detail(r, ctx) {

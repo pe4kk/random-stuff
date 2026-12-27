@@ -4,7 +4,7 @@
   "quoi_faire": "Engage quand vous êtes plus nombreux, ou par surprise.",
   "erreur": "Accepter un duel parce que tu penses pouvoir le gagner.",
   "pour": ["inferiorite", "isolee"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210, "quoi": "pas de combat équitable"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670, "quoi": "jouer avec les autres"}],
   "groupe": "Avant de te battre",
   "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Tu prends un duel à égalité : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
   "quand": [{"allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}, {"ecart": [2, null], "minute": [9, null]}]
@@ -14,7 +14,7 @@
   "quoi_faire": "Cherche un toit, un balcon ou un escalier avant de tirer.",
   "erreur": "Se battre au fond d'une fosse ou au milieu de la rue.",
   "pour": ["morts"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2275}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2035}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2275, "quoi": "chercher la hauteur"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2035, "quoi": "en défense aussi"}],
   "groupe": "Avant de te battre",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu te bats au fond : ils tirent tous sur toi.", "photo": "ruelle", "pions": [["toi", 36, 50], ["ennemi", 12, 12, "Haze"], ["ennemi", 84, 16, "Seven"]], "fleches": [["tir ennemi", 17, 19, 30, 42], ["tir ennemi", 77, 22, 44, 45]]}, {"ton": "bien", "legende": "D’en haut, tu vois tout : tu tires, puis tu te caches.", "photo": "hauteur", "pions": [["toi", 20, 38], ["ennemi", 86, 16, "Haze"], ["ennemi", 68, 46, "Seven"]], "fleches": [["tir toi", 27, 34, 78, 18], ["tir toi", 28, 40, 60, 45]]}]}
  },
@@ -33,7 +33,7 @@
   "quoi_faire": "Attends que l'ennemi soit assez près pour frapper.",
   "erreur": "Parer trop tôt, ou juste après avoir éloigné l'ennemi.",
   "pour": [],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1570}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1907}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1570, "quoi": "parade trop tôt"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1907, "quoi": "ennemi trop loin"}],
   "groupe": "Pendant le combat",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu pares alors qu’il est loin : ta parade part dans le vide.", "pions": [["toi", 18, 36], ["ennemi", 80, 36, "Abrams"]], "zones": [["neutre", 18, 36, 14]], "photo": "barricade"}, {"ton": "bien", "legende": "Il est au contact et frappe : pare maintenant.", "pions": [["toi", 40, 36], ["ennemi", 58, 36, "Abrams"]], "zones": [["bien", 40, 36, 14]], "photo": "barricade"}]}
  },
@@ -42,7 +42,7 @@
   "quoi_faire": "Garde un dash pour fuir. Fais des dashs simples au sol plutôt que des doubles sauts.",
   "erreur": "Enchaîner tous tes dashs, puis ne plus pouvoir bouger quand le danger arrive.",
   "pour": ["morts"],
-  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2085}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1173}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 58}],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2085, "quoi": "trop de dashs"}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1173, "quoi": "le dash simple"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 58, "quoi": "les dashs en l'air"}],
   "groupe": "Pendant le combat",
   "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 0, "legende": "Tu as tout dépensé : tu ne peux plus fuir."}, {"ton": "bien", "total": 3, "plein": 1, "legende": "Il te reste un dash pour partir."}]}
  },
@@ -51,7 +51,7 @@
   "quoi_faire": "Regarde ce qui te tue le plus, puis achète l'objet qui y répond.",
   "erreur": "Suivre le même build à chaque partie.",
   "pour": ["morts"],
-  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 93}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2285}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 93, "quoi": "contre les contrôles"}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2285, "quoi": "contre les armes"}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321, "quoi": "contre les mobiles"}],
   "details": "Le bilan de chaque partie te le montre, dans « Ce qui t'a fait mal ».",
   "groupe": "Achats",
   "schema": {"type": "choix", "lignes": [["signe balle", "Dégâts d’arme", "Metal Skin", "Metal Skin"], ["signe eclair", "Beaucoup de contrôles", "Counterspell", "Counterspell"], ["signe flamme", "Saignement ou brûlure", "Dispel Magic", "Dispel Magic"], ["signe vitesse", "Héros très mobile", "Slowing Hex", "Slowing Hex"]]}
@@ -72,7 +72,7 @@
   "erreur": "Le coup de poing pour finir vite : il pare et c'est toi qui es étourdi.",
   "details": "Même chose contre quelqu'un qui grimpe un rebord : beaucoup s'attendent au coup et parent. À l'inverse, quand c'est toi qui grimpes devant un ennemi, essaie de parer en arrivant en haut.",
   "pour": ["morts"],
-  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1132}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1100}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1120}],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1132, "quoi": "tirer pour finir"}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1100, "quoi": "le réflexe à perdre"}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1120, "quoi": "parer après un rebord"}],
   "groupe": "Pendant le combat",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu veux finir au poing : il pare, tu es étourdi.", "pions": [["toi", 46, 38], ["ennemi", 62, 38, "Haze"]], "barres": [], "textes": [[62, 14, "Parade", "mal"]], "zones": [["ennemi", 62, 38, 13]], "photo": "boulevard"}, {"ton": "bien", "legende": "Reste à distance et tire encore.", "pions": [["toi", 18, 42], ["ennemi", 80, 34, "Haze"]], "fleches": [["tir toi", 26, 41, 72, 35]], "photo": "boulevard"}]}
  }
