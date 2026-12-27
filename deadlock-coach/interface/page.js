@@ -64,7 +64,7 @@ const MESURES = {
   structures: "Dégâts aux structures", degats: "Dégâts aux héros", morts: "Morts",
   isolee: "Morts seul en zone ennemie", inferiorite: "Morts en infériorité", enchainee: "Morts à peine revenu",
   participation: "Participation aux kills", souls20: "Souls à 20 min",
-  souls9: "Souls à 9 min", sbires9: "Sbires tués à 9 min", morts9: "Morts avant 9 min",
+  souls9: "Souls à 9 min, sur ta lane", sbires9: "Sbires tués à 9 min, sur ta lane", morts9: "Morts avant 9 min",
 };
 const EN_LANE = ["souls9", "sbires9", "morts9"];  // comparées aux adversaires de la lane
 const face = k => EN_LANE.includes(k) ? "tes adversaires" : "tes coéquipiers";
@@ -103,7 +103,7 @@ function versConseil(onglet, titre, texte = titre) {
     const c = [...document.querySelectorAll("#conseils [data-titre]")].find(c => c.dataset.titre === titre);
     if (c) {
       c.open = true;
-      c.scrollIntoView({block: c.offsetHeight > innerHeight * .8 ? "start" : "center"}); c.classList.add("montre");
+      c.classList.add("montre"); c.scrollIntoView({block: c.offsetHeight > innerHeight * .8 ? "start" : "center"});
       (c.querySelector("summary") ?? c).focus({preventScroll: true});
       setTimeout(() => c.classList.remove("montre"), 2500);
     }

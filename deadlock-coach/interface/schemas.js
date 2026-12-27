@@ -15,7 +15,7 @@ const JEU = {
 // Vraies images du jeu : YouTube sert trois vues de chaque vidéo. [vidéo, vue, cadre x, y, largeur en %, chaîne, petit cadre].
 const PHOTOS = {
   "à couvert": ["WNV0ubSdHXs", 3, 27, 12, 52, "DeadlockEliteVODs"], "à découvert": ["WNV0ubSdHXs", 2, 33, 20, 42, "DeadlockEliteVODs"], "vue d'en haut": ["VjswdS70VUQ", 1, 23, 14, 53, "The Amber Hand"],
-  hauteur: ["jKqXJfRawzc", 3, 26, 24, 44, "AndrewChicken"], ruelle: ["qi8css3PxxQ", 3, 28, 27, 40, "AVG"],
+  hauteur: ["jKqXJfRawzc", 3, 26, 22, 40, "AndrewChicken"], ruelle: ["qi8css3PxxQ", 3, 28, 27, 40, "AVG"],
   pont: ["DEAb-LfSXq0", 1, 36, 25, 40, "Sensu"], fosse: ["rF_970WfWAc", 1, 14, 14, 64, "NitroNat2"],
   "petite pièce": ["EM2ekxpxz60", 1, 33, 17, 45, "J Vo"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
   "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
@@ -29,7 +29,12 @@ const PHOTOS = {
   caisse: ["X94oxlqTOU4", 3, 40, 36, 38, "M1-Demo", [42.5, 51, 14]], bonus: ["xuNED2jnEBY", 1, 28, 12, 36, "Karebu", [38, 28, 18]],
   boutique: ["N9cmZnSj_JU", 2, 4, 0, 80, "Gart", [28, 0, 40]],
 };
-const CHIFFRES = new Set(["vague", "à découvert", "vue d'en haut", "hauteur", "mur"]);  // sombres, avec un compteur du jeu dans le coin
+// Les compteurs du jeu restés sur une photo : [x, y, largeur, hauteur] à couvrir, puis le décalage du morceau de la même photo qui les remplace, et son ombre.
+const RETOUCHES = {
+  vague: [[1, 51, 19, 18, -1, -16]], mur: [[-6, 46, 22, 30, 52, 0, .5]], hauteur: [[-3, 58, 15, 16, 78, -9]], "vue d'en haut": [[-3, 51, 14, 21, 43, -38]],
+  "à couvert": [[-3, 58, 14, 14, 81, 0], [89, 54, 14, 17, -9, 0]], "à découvert": [[84, 2, 12, 14, -25, 0]], ruelle: [[-3, 55, 11, 12, 10, 0]],
+  "deux machines": [[-3, 57, 12, 15, 21, 0], [8, 57, 10, 15, 10, 0], [27, 51, 10, 21, -10, 0], [36, 51, 8, 21, -17, 0]], machine: [[2, 49, 18, 20, 40, 0]], terrasse: [[-3, 14, 11, 6, 0, 8]],
+};
 // Les problèmes sans image dans le jeu : une vie qui baisse, un contrôle, une brûlure.
 const SIGNES = {
   coeur: ["#ef6f5c", "M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z"], goutte: ["#ef6f5c", "M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13Z"],
@@ -143,9 +148,12 @@ function scene(s, ctx) {
   }
   if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H, ctx.variante ?? 0));
   if (reelle) mettre(reelle, trait("rect", {width: L, height: H, fill: "#10171a", opacity: .16}));
-  if (reelle && CHIFFRES.has(s.photo)) {  // les chiffres du jeu, en bas à gauche, s'effacent dans l'ombre
-    defs.append(trait("radialGradient", {id: `${id}-coin`, cx: 0, cy: 1, r: .5}, trait("stop", {offset: "66%", "stop-color": "#10171a", "stop-opacity": .95}), trait("stop", {offset: "100%", "stop-color": "#10171a", "stop-opacity": 0})));
-    mettre(trait("rect", {width: L, height: H, fill: `url(#${id}-coin)`}));
+  for (const [x, y, l, h, dx, dy, ombre] of reelle && RETOUCHES[s.photo] || []) {
+    const n = `${id}-r${defs.childNodes.length}`, copie = photo(s.photo, L, H);
+    copie.setAttribute("transform", `translate(${-dx * e} ${-dy * e})`);
+    defs.append(trait("filter", {id: `${n}f`, x: "-50%", y: "-50%", width: "200%", height: "200%"}, trait("feGaussianBlur", {stdDeviation: ombre ? 9 : 4})),
+      trait("mask", {id: n, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: L, height: H}, trait("rect", {x: X(x), y: Y(y), width: l * e, height: h * e, rx: 8, fill: "#fff", filter: `url(#${n}f)`})));
+    reelle.after(trait("g", {mask: `url(#${n})`}, copie, ombre ? trait("rect", {width: L, height: H, fill: "#141c3c", opacity: ombre}) : ""));
   }
   for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
     trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, fill: `url(#${id}-brique)`, stroke: "#2b1f1a", "stroke-width": 1.5}),
@@ -297,6 +305,8 @@ function apercu(s, ctx) {
     if (s?.type === "scenes") return el("span", "apercu", ...varier(s, ctx, c => [scene(s.scenes.find(x => x.ton === "bien") ?? s.scenes[0], c)]));
     const noms = {suite: () => s.etapes.map(e => e[0]), frise: () => s.moments.map(e => e[1]), choix: () => s.lignes.map(e => e[2]), paliers: () => s.colonnes.flatMap(e => e[1]),
       duel: () => { const x = s.scenes.find(x => x.ton === "bien") ?? s.scenes[0]; return [...x.nous, ...x.eux].map(e => e[0] === "toi" ? ctx.heros : e[0]); }}[s?.type]?.();
+    const petite = noms?.findLast(n => typeof n === "object" && n && (n.pions?.length || n.fleches));  // une étape dessinée : elle remplit la vignette
+    if (petite) return el("span", "apercu", scene(petite, ctx));
     return noms ? el("span", "apercu", ...noms.slice(0, 4).map(n => icone(n, ctx, noms.length > 3 ? 30 : 36))) : s?.type === "jauge" ? el("span", "apercu", GENRES.jauge({scenes: [{...s.scenes[0], legende: "", ton: null}]}, ctx)) : null;
   } catch { return null; }
 }
