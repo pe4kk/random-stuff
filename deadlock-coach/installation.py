@@ -130,6 +130,7 @@ def installer():
             for f in coach.ICI.glob(motif):
                 if not f.name.startswith("cles") or f.name == "cles.exemple.toml":
                     shutil.copy2(f, PROGRAMME / f.name)
+        shutil.copytree(coach.ICI / "interface", PROGRAMME / "interface", dirs_exist_ok=True)
     config, _ = coach.lire_config()
     demander_cle(config)
     # L'ancienne version passait par une tâche planifiée : elle ferait double emploi.

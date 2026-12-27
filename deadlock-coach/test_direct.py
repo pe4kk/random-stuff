@@ -12,6 +12,7 @@ from unittest import mock
 import coach
 import compagnon
 import direct
+import moteur
 
 MOI, DEBUT = 42, 60
 
@@ -103,14 +104,14 @@ class Morts(unittest.TestCase):
         self.p = UnePartie()
 
     def titres(self):
-        return [q["titre"] for q in self.p.morts[-1]["points"]]
+        return [q["titre"] for q in moteur.points(self.p.morts[-1]["faits"])]
 
     def test_seul_chez_eux_avec_des_souls(self):
         self.p.etat[1]["souls"] = 1800
         self.p.avancer(700, 760)
         self.p.mourir(760)
         m, = self.p.morts
-        self.assertEqual((m["temps"], m["tueur"], m["allies"], m["ennemis"]), ("11:39", 3, 0, 2))
+        self.assertEqual((m["temps"], m["tueur"], m["faits"]["allies"], m["faits"]["ennemis"]), ("11:39", 3, 0, 2))
         self.assertEqual(self.titres(), ["Seul contre 2 chez eux", "1\u202f800 souls non dépensées"])
         self.assertLess(m["carte"][1], 0.5)  # moitié nord de la carte
 
@@ -128,7 +129,7 @@ class Morts(unittest.TestCase):
         self.p.etat[1] |= {"vivant": True, "vie": 1000}
         self.p.avancer(772, 780)
         self.p.mourir(780)
-        self.assertEqual(self.p.morts[0]["duree"], 80)  # la vie d'avant la renaissance compte
+        self.assertEqual(self.p.morts[0]["faits"]["duree"], 80)  # la vie d'avant la renaissance compte
         self.assertNotIn("retour", " ".join(self.titres()))
 
     def test_entre_deux_morts(self):
@@ -160,7 +161,7 @@ class Morts(unittest.TestCase):
         with mock.patch.object(self.p.s, "_ou", lambda *a: None):
             self.p.avancer(700, 760)
             self.p.mourir(760)
-        self.assertEqual((self.p.morts[0]["allies"], self.p.morts[0]["carte"]), (None, None))
+        self.assertEqual((self.p.morts[0]["faits"]["allies"], self.p.morts[0]["carte"]), (None, None))
 
 
 class Orchestre(Fichiers):
@@ -219,8 +220,8 @@ class Orchestre(Fichiers):
             m = c.prevenir(p.morts[0])
             c.prevenir(None)
         affiche = montrer.call_args_list[0].args[0]
-        self.assertEqual(affiche["titre"], "Mort à 11:39 contre Haze")
-        self.assertEqual(affiche["pied"], "Conseil : Reste groupé")
+        self.assertEqual(affiche["titre"], "11:39, tué par Haze")
+        self.assertEqual(affiche["pied"], "Reste groupé")
         self.assertEqual((m["tueur"], m["conseil"]["onglet"]), ("Haze", "macro"))
 
     def test_objets_cites(self):

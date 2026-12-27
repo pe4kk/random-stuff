@@ -100,10 +100,6 @@ class Journal:
 
 # ---------------------------------------------------------------- ce qui se passe dans la partie
 
-def milliers(n):
-    return f"{round(n):,}".replace(",", "\u202f")
-
-
 class Suivi:
     """Reçoit les données de la partie et explique les morts d'un joueur. Aucun réseau ici."""
     def __init__(self, compte):
@@ -195,54 +191,30 @@ class Suivi:
                     ennemis += proche or j is auteur
             avance = ici[1] * (1 if moi["equipe"] == EQUIPES[0] else -1) > 0
         gains = {k: fin[k] - depart[k] for k in ("valeur", "structures", "kills", "assists")}
+        avant = [p for p in self.lieux[fin["pion"] & MASQUE] if p[0] <= tick - 15 * TICKS]
+        faits = {
+            "seconde": int(seconde), "allies": allies, "ennemis": ennemis, "chez_eux": avance if ici else None,
+            "duree": round(duree), "revenu": revenu is not None, "souls": fin["souls"], "valeur": fin["valeur"],
+            "vie": 100 * avant[-1][3] if avant and duree > 15 else None,
+            "ultime": bool(fin["ultime"] and (fin["ultime_fin"] or 0) < heure - 15),
+            "structures": gains["structures"], **self._equipe(depart, tick, duree, gains)}
         self.numero += 1
         return {
-            "numero": self.numero, "temps": coach.horodatage(int(seconde)),
-            "heros": moi["heros"], "tueur": auteur["heros"] if auteur else None, "allies": allies, "ennemis": ennemis,
-            "carte": analyse.sur_carte(*ici[:2]) if ici else None,
-            "duree": round(duree), "gains": gains,
-            "points": self._points(tick, heure, depart, fin, duree, gains, allies, ennemis, avance,
-                                   revenu is not None),
-        }
+            "numero": self.numero, "seconde": int(seconde), "temps": coach.horodatage(int(seconde)),
+            "heros": moi["heros"], "tueur": auteur["heros"] if auteur else None,
+            "carte": analyse.sur_carte(*ici[:2]) if ici else None, "sud": moi["equipe"] == EQUIPES[0],
+            "gains": gains, "faits": faits}
 
-    def _points(self, tick, heure, depart, fin, duree, gains, allies, ennemis, avance, revenu):
-        """Les erreurs de cette vie, de la plus grave à la moins grave : trois au plus."""
-        points, seconde = [], heure - self.debut
-
-        def dire(titre, texte, mesure):
-            points.append({"titre": titre, "texte": texte, "mesure": mesure})
-        if seconde >= analyse.FIN_DE_LANE and allies is not None:
-            if allies == 0 and avance and ennemis:
-                dire(f"Seul contre {ennemis} chez eux" if ennemis > 1 else "Seul en zone ennemie",
-                     "Avant d'avancer, vérifie qu'un allié peut venir t'aider.", "isolee")
-            elif ennemis >= allies + (3 if allies else 2):
-                dire(f"Vous étiez {allies + 1} contre {ennemis}" if allies else f"Seul contre {ennemis}",
-                     "Quand le compte n'est pas bon, recule tout de suite.", "inferiorite")
-        if revenu and duree < 90:
-            dire(f"Mort {round(duree)} s après ton retour", "Rejoins d'abord un allié avant de te battre.", "enchainee")
-        if fin["souls"] >= 1600 and fin["souls"] >= 0.15 * fin["valeur"]:
-            dire(f"{milliers(fin['souls'])} souls non dépensées", "Achète avant de repartir te battre.", "souls20")
-        avant = [p for p in self.lieux[fin["pion"] & MASQUE] if p[0] <= tick - 15 * TICKS]
-        if avant and duree > 15 and 0 < avant[-1][3] < 0.4:
-            dire(f"Déjà à {round(100 * avant[-1][3])} % de vie", "C'était 15 s avant ta mort. Recule plus tôt.", "morts")
-        if fin["ultime"] and (fin["ultime_fin"] or 0) < heure - 15:
-            dire("Ton ultime était prêt", "Tu ne l'as pas utilisé dans ce combat.", "participation")
-        if duree >= 180:
-            equipe = [p for j in self.joueurs.values() if j["equipe"] == fin["equipe"] and j["id"] != fin["id"]
-                      if (p := [l for l in self.passe[j["id"]] if depart["tick"] <= l["tick"] < tick])]
-            leurs = statistics.mean([p[-1]["valeur"] - p[0]["valeur"] for p in equipe] or [0])
-            if gains["valeur"] < 0.7 * leurs:
-                dire(f"{milliers(gains['valeur'] * 60 / duree)} souls par minute",
-                     f"Tes coéquipiers : {milliers(leurs * 60 / duree)}. Farme entre deux combats.",
-                     "souls20" if seconde > analyse.BILAN_DE_LANE else "souls9")
-            kills = gains["kills"] + sum(p[-1]["kills"] - p[0]["kills"] for p in equipe)
-            if kills >= 4 and gains["kills"] + gains["assists"] < 0.25 * kills:
-                dire(f"{kills} kills de ton équipe, {gains['kills'] + gains['assists']} avec toi",
-                     "Rejoins les combats plus tôt.", "participation")
-            if gains["structures"] <= 0 and seconde >= 12 * 60 and duree >= 240:
-                dire(f"Aucune structure frappée en {round(duree / 60)} min",
-                     "Après un combat gagné, tape un Walker ou un Guardian.", "structures")
-        return points[:3]
+    def _equipe(self, depart, tick, duree, gains):
+        """Ce que tes coéquipiers ont fait pendant cette vie, à partir d'une minute."""
+        if duree < 60:
+            return {}
+        autres = [p for j in self.joueurs.values() if j["equipe"] == depart["equipe"] and j["id"] != depart["id"]
+                  if (p := [l for l in self.passe[j["id"]] if depart["tick"] <= l["tick"] < tick])]
+        return {"farm": gains["valeur"] * 60 / duree,
+                "farm_equipe": statistics.mean([p[-1]["valeur"] - p[0]["valeur"] for p in autres] or [0]) * 60 / duree,
+                "kills_equipe": gains["kills"] + sum(p[-1]["kills"] - p[0]["kills"] for p in autres),
+                "kills_moi": gains["kills"] + gains["assists"]}
 
 
 # ---------------------------------------------------------------- diffusion

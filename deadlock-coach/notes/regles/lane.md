@@ -72,9 +72,9 @@ Confirme les orbes à distance, et n'utilise le coup de mêlée que si personne 
 
 Avant d'aller aider une autre lane, envoie d'abord ta vague chez l'ennemi.
 
-**Détails :** Midknight conseille de tourner surtout avant 5 minutes. À 10 minutes, quitter ta lane sans prendre une tour en échange n'est pas rentable.
+**Détails :** Midknight conseille de tourner surtout avant 5 minutes. À 10 minutes, quitter ta lane sans prendre un Guardian en échange n'est pas rentable.
 
-**Erreur fréquente :** Partir en laissant la vague chez toi : tu perds des souls et ta tour.
+**Erreur fréquente :** Partir en laissant la vague chez toi : tu perds des souls et ton Guardian.
 
 **Corrige :** dégâts aux structures, souls à 9 min
 
@@ -121,7 +121,7 @@ Ne reste pas à découvert devant leur vague.
 
 ## 11. Trop bas en PV : rentre
 
-Mieux vaut un aller-retour à la base que mourir sous ta tour.
+Mieux vaut un aller-retour à la base que mourir sous ton Guardian.
 
 **Erreur fréquente :** Rester avec très peu de vie : tu invites l'ennemi à venir te tuer.
 
@@ -135,7 +135,7 @@ Achète Monster Rounds (800 souls) pour nettoyer plus vite.
 
 **Détails :** Cultist Sacrifice aide aussi à rattraper un retard, plus tard dans la partie.
 
-**Erreur fréquente :** Laisser les vagues s'écraser sous ta tour sans rien changer.
+**Erreur fréquente :** Laisser les vagues s'écraser sous ton Guardian sans rien changer.
 
 **Corrige :** sbires tués à 9 min, souls à 9 min
 

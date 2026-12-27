@@ -61,8 +61,6 @@ Reste près de ta base et laisse passer leur bonus.
 
 **Erreur fréquente :** Se battre au milieu de la carte pendant qu'ils sont plus forts.
 
-**Corrige :** morts à peine revenu
-
 ▶ [How to Position (Midknight), 33:10](https://www.youtube.com/watch?v=c32x_V3a6qk&t=1990s)  
 ▶ [You Can't Just Farm (Midknight), 26:10](https://www.youtube.com/watch?v=19gKDmxn0Gc&t=1570s)  
 
@@ -83,8 +81,6 @@ Attends ton équipe et joue depuis les hauteurs. À moitié vie, va te soigner a
 Attends l'équipe avant de la contester, avec un héros qui fait de gros dégâts. Frappe les orbes en mêlée, puis repars.
 
 **Erreur fréquente :** Y aller à deux, ou continuer à se battre après l'avoir déposée.
-
-**Corrige :** souls à 20 min
 
 ▶ [How to Position (Midknight), 22:15](https://www.youtube.com/watch?v=c32x_V3a6qk&t=1335s)  
 ▶ [How to Position (Midknight), 12:02](https://www.youtube.com/watch?v=c32x_V3a6qk&t=722s)  

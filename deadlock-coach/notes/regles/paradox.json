@@ -3,349 +3,153 @@
   "titre": "Ne tiens pas une lane de côté tout seul",
   "quoi_faire": "En milieu de partie, reste près du centre ou d'un allié. Laisse les lanes latérales aux héros qui les tiennent bien et demande-le au micro si besoin.",
   "erreur": "Farmer seul sur un côté : l'équipe adverse vient à plusieurs et tu n'as aucune compétence pour fuir.",
-  "pour": [
-   "isolee",
-   "inferiorite"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1030
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1110
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 715
-   }
-  ],
-  "details": "Tu peux rôder près d'une lane sans te montrer dessus, prêt à punir l'ennemi qui avance trop."
+  "pour": ["isolee", "inferiorite"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1030}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1110}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 715}],
+  "details": "Tu peux rôder près d'une lane sans te montrer dessus, prêt à punir l'ennemi qui avance trop.",
+  "groupe": "Placement",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Seul sur un côté : ils viennent à trois.", "vue": [0.42, 0.45, 0.85], "pions": [["toi", 0.15, 0.46], ["ennemi", 0.21, 0.34], ["ennemi", 0.27, 0.4], ["ennemi", 0.26, 0.48]], "fleches": [["ennemi", 0.235, 0.4, 0.18, 0.44]]}, {"ton": "bien", "legende": "Rôde entre le centre et la lane, près d’un allié.", "vue": [0.42, 0.52, 0.85], "zones": [["toi", 0.33, 0.57, 0.09]], "pions": [["toi", 0.31, 0.56], ["allie", 0.41, 0.6], ["ennemi", 0.16, 0.4]], "fleches": [["toi", 0.28, 0.545, 0.19, 0.46]]}]},
+  "quand": [{"allies": [0, 0], "lieu": ["lane"], "minute": [10, null]}]
  },
  {
   "titre": "Va chercher des kills dès que ton Swap est prêt",
   "quoi_faire": "Dès que Paradoxical Swap est disponible, bouge : jungle ennemie, lane fragile, ennemi isolé. Appelle un allié avec toi.",
   "erreur": "Farmer en attendant la bonne occasion. Dans la partie analysée, le joueur a utilisé son Swap 12 fois en 43 minutes : trop peu.",
-  "pour": [
-   "participation"
-  ],
-  "sources": [
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 780
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1500
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1355
-   }
-  ],
-  "details": "Si tu te demandes si tu peux tuer sans l'ultime, utilise-le. Avec certains builds, il revient en une dizaine de secondes en fin de partie."
+  "pour": ["participation"],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 780}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1500}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1355}],
+  "details": "Si tu te demandes si tu peux tuer sans l'ultime, utilise-le. Avec certains builds, il revient en une dizaine de secondes en fin de partie.",
+  "groupe": "Placement",
+  "schema": {"type": "suite", "etapes": [["Paradoxical Swap", "Ton Swap est prêt", "C’est le signal"], ["Dynamo", "Appelle un allié", "Au micro ou au ping"], ["Haze", "Cible isolée", "Jungle ennemie, lane fragile"]]},
+  "quand": [{"ultime": true}, {"kills_equipe": [4, null], "part_farm": [70, null]}]
  },
  {
   "titre": "Fais fondre les structures avec deux bombes",
   "quoi_faire": "Quand un Walker ou un Shrine est mal défendu, lance deux Pulse Grenades dessus, puis continue de loin avec Kinetic Carbine.",
   "erreur": "Repartir farmer après un kill sans toucher à la structure à côté.",
-  "pour": [
-   "structures"
-  ],
-  "sources": [
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 349
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 381
-   }
-  ],
-  "details": "Echo Shard permet de lancer la bombe deux fois. En fin de partie, mourir pour détruire un Shrine est un bon échange, selon Ando."
+  "pour": ["structures"],
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 349}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 381}],
+  "details": "Echo Shard permet de lancer la bombe deux fois. En fin de partie, mourir pour détruire un Shrine est un bon échange, selon Ando.",
+  "groupe": "Placement",
+  "schema": {"type": "suite", "etapes": [["walker", "Structure mal défendue", "Un Walker ou un Shrine"], ["Pulse Grenade", "Première bombe", "", "1"], ["Echo Shard", "Deuxième bombe", "Cet objet la recharge"], ["Kinetic Carbine", "Finis de loin", "À la Carbine", "3"]]},
+  "quand": [{"structures": [0, 0], "minute": [12, null], "duree": [240, null]}]
  },
  {
   "titre": "Swappe de loin, vers ton équipe",
   "quoi_faire": "Utilise le Swap à longue portée, pour sortir un ennemi de sa position sûre et le livrer à tes alliés.",
   "erreur": "Sauter au visage de l'ennemi pour le swapper à bout portant : tu te retrouves au milieu de son équipe.",
-  "pour": [
-   "inferiorite"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1720
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1800
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2255
-   }
-  ],
-  "details": "Près de la fosse du Mid Boss, reste sur le bord ou à l'extérieur, bien en retrait, pour isoler vraiment ta cible."
+  "pour": ["inferiorite"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1720}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1800}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2255}],
+  "details": "Près de la fosse du Mid Boss, reste sur le bord ou à l'extérieur, bien en retrait, pour isoler vraiment ta cible.",
+  "groupe": "Combo",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "À bout portant, tu finis au milieu d’eux.", "pions": [["toi", 66, 36], ["ennemi", 78, 24, "Haze"], ["ennemi", 84, 44, "Seven"], ["ennemi", 58, 54, "Bebop"], ["allie", 12, 30, "Dynamo"], ["allie", 14, 50, "Ivy"]], "fleches": [["toi", 24, 38, 56, 36]]}, {"ton": "bien", "legende": "De loin, l’ennemi arrive au milieu de ton équipe.", "pions": [["toi", 34, 36], ["allie", 14, 24, "Dynamo"], ["allie", 16, 50, "Ivy"], ["ennemi", 82, 36, "Haze"], ["ennemi", 90, 14, "Seven"]], "zones": [["allie", 20, 37, 17]], "fleches": [["tir toi", 42, 33, 74, 33], ["ennemi", 75, 42, 42, 42]]}]},
+  "quand": [{"ennemis": [3, null], "chez_eux": true, "minute": [9, null]}]
  },
  {
   "titre": "Le combo principal : bombe, Swap, mur, Carbine",
   "quoi_faire": "Lance Pulse Grenade à tes pieds, fais Paradoxical Swap pour amener l'ennemi dedans, pose Time Wall tout de suite, puis finis avec Kinetic Carbine.",
   "erreur": "Attendre trop longtemps après la bombe, ou oublier le mur.",
-  "pour": [
-   "degats"
-  ],
-  "sources": [
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 139
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2123
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1435
-   }
-  ],
-  "details": "Pose le mur pendant que l'animation du Swap commence : ça ne ralentit rien. Place-le là où l'ennemi doit passer pour revenir."
+  "pour": ["degats"],
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 139}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2123}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1435}],
+  "details": "Pose le mur pendant que l'animation du Swap commence : ça ne ralentit rien. Place-le là où l'ennemi doit passer pour revenir.",
+  "groupe": "Combo",
+  "schema": {"type": "suite", "etapes": [["Pulse Grenade", "Bombe", "À tes pieds", "1"], ["Paradoxical Swap", "Swap", "Il arrive dans la bombe", "4"], ["Time Wall", "Mur", "Tout de suite, derrière lui", "2"], ["Kinetic Carbine", "Carbine", "Pour finir", "3"]], "scenes": [{"ton": null, "legende": "Vu du dessus, avant : ta bombe est à tes pieds, tu vises l’ennemi.", "zones": [["violet", 22, 35, 15, "Bombe"]], "pions": [["toi", 22, 35], ["ennemi", 80, 35, "Haze"]], "fleches": [["tir toi", 30, 35, 71, 35]], "decor": "dessus"}, {"ton": null, "legende": "Après : il a pris ta place dans la bombe, le mur lui barre la route.", "zones": [["violet", 22, 35, 15, "Bombe"]], "barres": [[43, 16, 43, 54, "Mur"]], "pions": [["ennemi", 22, 35, "Haze"], ["toi", 80, 35]], "fleches": [["tir toi", 71, 35, 49, 35]], "decor": "dessus"}]}
  },
  {
   "titre": "Garde ta bombe pour la vague",
   "quoi_faire": "En lane, garde Pulse Grenade prête pour nettoyer la vague d'un coup et garder l'avantage.",
   "erreur": "La lancer au hasard : elle est longue à revenir et l'ennemi pousse pendant ce temps.",
-  "pour": [
-   "sbires9",
-   "souls9"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 40
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2113
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 924
-   }
-  ],
-  "details": "Vise pour toucher des sbires et un héros en même temps. Les sbires bloqués par un mur ou un angle sont groupés : c'est le bon moment."
+  "pour": ["sbires9", "souls9"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 40}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2113}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 924}],
+  "details": "Vise pour toucher des sbires et un héros en même temps. Les sbires bloqués par un mur ou un angle sont groupés : c'est le bon moment.",
+  "groupe": "Lane",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Lancée au hasard : un seul sbire, longue recharge.", "zones": [["violet", 30, 24, 12]], "pions": [["sbires_e", 62, 46], ["sbires_e", 80, 30], ["image", 30, 24, "Pulse Grenade", 1.2], ["toi", 12, 54]], "decor": "dessus"}, {"ton": "bien", "legende": "Vague groupée contre le mur, avec un héros dedans.", "murs": [[84, 8, 8, 54]], "zones": [["violet", 68, 34, 20]], "pions": [["sbires_e", 62, 42], ["sbires_e", 74, 46], ["ennemi", 70, 24, "Haze"], ["toi", 14, 40]], "fleches": [["toi", 22, 39, 46, 35]], "decor": "dessus"}]}
  },
  {
   "titre": "Bombe et Carbine ensemble",
   "quoi_faire": "Pour punir une cible isolée en lane, touche avec Kinetic Carbine, puis enchaîne aussitôt avec Pulse Grenade.",
   "erreur": "Lancer la bombe seule : c'est gaspiller des dégâts.",
-  "pour": [
-   "degats"
-  ],
-  "sources": [
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 33
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 88
-   }
-  ],
-  "details": "Petit plus : recharge ton arme pendant que tu actives la Carbine, tu ne perds pas de temps."
+  "pour": ["degats"],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 33}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 88}],
+  "details": "Petit plus : recharge ton arme pendant que tu actives la Carbine, tu ne perds pas de temps.",
+  "groupe": "Lane",
+  "schema": {"type": "suite", "etapes": [["Haze", "Cible isolée", "En lane"], ["Kinetic Carbine", "Touche à la Carbine", "Recharge ton arme pendant ce temps", "3"], ["Pulse Grenade", "Bombe aussitôt", "Jamais la bombe seule", "1"]]}
  },
  {
   "titre": "Sers-toi de la Carbine pour courir",
   "quoi_faire": "Pour fuir ou te replacer, active Kinetic Carbine et cours avec : elle donne 30 % de vitesse. Ne tire qu'au dernier moment.",
   "erreur": "Tirer tout de suite et perdre le bonus de vitesse.",
-  "pour": [
-   "morts"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 755
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1190
-   }
-  ],
-  "details": "Fais un dash au moment où tu l'actives, plutôt qu'un saut : tu vas bien plus loin."
+  "pour": ["morts"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 755}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1190}],
+  "details": "Fais un dash au moment où tu l'actives, plutôt qu'un saut : tu vas bien plus loin.",
+  "groupe": "Survivre",
+  "schema": {"type": "suite", "etapes": [["Kinetic Carbine", "Active la Carbine", "", "3"], ["Kinetic Dash", "Dash au même moment", "Plus loin qu’un saut"], ["Kinetic Carbine", "Cours", "30 % plus vite"], ["Haze", "Tire à la fin", "Le tir coupe la vitesse"]]},
+  "quand": [{"vie": [0, 40], "duree": [15, null], "minute": [2, null]}]
  },
  {
   "titre": "Reste invisible sur la carte",
   "quoi_faire": "Quand tu ne te bats pas, passe hors de la vue des ennemis. Tant qu'ils ne savent pas où tu es, ils doivent jouer prudemment partout.",
   "erreur": "Nettoyer longtemps une vague à la vue de tous : l'ennemi sait que les autres lanes sont tranquilles.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2185
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1385
-   }
-  ]
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2185}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1385}],
+  "groupe": "Placement",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Visible sur la lane : ils savent où tu es.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.15, 0.53], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.44], ["allie", 0.5, 0.6]], "zones": [["ennemi", 0.15, 0.53, 0.07]]}, {"ton": "bien", "legende": "Caché dans la jungle : les trois lanes doivent faire attention.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.33, 0.55], ["ennemi", 0.16, 0.42], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.41], ["allie", 0.5, 0.62]], "fleches": [["toi", 0.3, 0.53, 0.19, 0.45], ["toi", 0.37, 0.53, 0.49, 0.44]]}]}
  },
  {
   "titre": "Recule quand tes compétences sont en recharge",
   "quoi_faire": "Une fois ton Swap et tes sorts utilisés, passe derrière ton équipe et tire de loin.",
   "erreur": "Rester devant sans rien pour te défendre : tu es une cible prioritaire et fragile.",
-  "pour": [
-   "morts",
-   "enchainee"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1885
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2060
-   }
-  ]
+  "pour": ["morts"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1885}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2060}],
+  "groupe": "Survivre",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Devant, sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]]}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]]}]},
+  "quand": [{"ultime": false, "allies": [1, null], "minute": [9, null]}]
  },
  {
   "titre": "Swappe l'ennemi qui passe un angle",
   "quoi_faire": "Lance le Swap juste avant qu'il disparaisse derrière le mur : il est obligé d'aller tout droit, donc facile à toucher.",
   "erreur": "Le lancer quand il peut encore changer de direction.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1730
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1740
-   }
-  ]
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1730}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1740}],
+  "groupe": "Combo",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "En terrain ouvert, il esquive sur le côté.", "pions": [["toi", 14, 35], ["ennemi", 66, 35, "Haze"]], "fleches": [["tir toi", 22, 35, 56, 35], ["ennemi", 68, 26, 74, 10], ["ennemi", 68, 44, 74, 60]], "decor": "dessus"}, {"ton": "bien", "legende": "Au bord du mur, il ne peut aller que tout droit.", "murs": [[60, 8, 40, 22], [60, 44, 40, 18]], "pions": [["toi", 14, 37], ["ennemi", 54, 37, "Haze"]], "fleches": [["tir toi", 22, 37, 45, 37], ["ennemi", 62, 37, 82, 37]], "decor": "dessus"}]}
  },
  {
   "titre": "Attends que l'ennemi mobile ait utilisé ses dashs",
   "quoi_faire": "Contre un héros comme Lash, laisse-le dépenser sa mobilité, puis lance ton combo.",
   "erreur": "Lancer ton combo pendant qu'il peut encore s'échapper.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1141
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 321
-   }
-  ],
-  "details": "Slowing Hex aide à le garder dans la bombe après le Swap."
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1141}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
+  "details": "Slowing Hex aide à le garder dans la bombe après le Swap.",
+  "groupe": "Combo",
+  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 3, "legende": "Ses dashs sont prêts : il sortira de ta bombe."}, {"ton": "bien", "total": 3, "plein": 0, "legende": "Il a tout dépensé : lance ton combo."}]},
+  "quand": [{"tueur": ["Lash"], "minute": [5, null]}]
  },
  {
   "titre": "Les paliers de ton build",
   "quoi_faire": "Début : Long Range et Sharpshooter, puis commence à bouger. Milieu : Express Shot et Tankbuster pour la Carbine. Fin : Escalating Exposure et Echo Shard pour les bombes.",
   "erreur": "Rester sur la Carbine en fin de partie : l'ennemi la contre facilement avec Spellbreaker.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 18
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 43
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 57
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 200
-   }
-  ],
-  "details": "Conseil de décembre 2026 : un build peut changer au prochain patch."
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 18}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 43}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 57}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 200}],
+  "details": "Conseil de décembre 2026 : un build peut changer au prochain patch.",
+  "groupe": "Objets",
+  "schema": {"type": "paliers", "colonnes": [["Début", ["Long Range", "Sharpshooter"], "Puis commence à bouger"], ["Milieu", ["Express Shot", "Tankbuster"], "Pour la Carbine"], ["Fin", ["Escalating Exposure", "Echo Shard"], "Pour les bombes"]]}
  },
  {
   "titre": "Prends de quoi te déplacer et survivre",
   "quoi_faire": "Warp Stone pour engager ou t'échapper, Kinetic Dash tôt dans la partie, Metal Skin contre les gros dégâts d'arme.",
   "erreur": "N'acheter que des dégâts : Paradox n'a aucune vraie compétence de fuite.",
-  "pour": [
-   "morts"
-  ],
-  "sources": [
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 269
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 655
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1950
-   }
-  ],
-  "details": "Metal Skin est encore meilleur avec Superior Duration. Regarde le détail des dégâts reçus avant de choisir ton armure."
+  "pour": ["morts"],
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 269}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 655}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1950}],
+  "details": "Metal Skin est encore meilleur avec Superior Duration. Regarde le détail des dégâts reçus avant de choisir ton armure.",
+  "groupe": "Objets",
+  "schema": {"type": "choix", "lignes": [["Lash", "Engager ou t’échapper", "Warp Stone", "Warp Stone"], ["Dynamo", "Te déplacer tôt dans la partie", "Kinetic Dash", "Kinetic Dash"], ["Haze", "Gros dégâts d’arme", "Metal Skin", "Metal Skin"]]}
  },
  {
   "titre": "Au Mid Boss : mur sur le Rejuvenator, bombe dans la fosse",
   "quoi_faire": "Pose Time Wall directement sur le Rejuvenator pour bloquer ceux qui veulent le prendre, et lance Pulse Grenade dans la fosse.",
   "erreur": "Poser le mur en hauteur, ou descendre toi-même dans la fosse.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1585
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1618
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1595
-   }
-  ]
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1585}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1618}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1595}],
+  "groupe": "Objectifs",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu descends dans la fosse : tu es coincé.", "zones": [["neutre", 50, 35, 26, "Fosse"]], "pions": [["image", 50, 30, "rejuvenator", 1.4], ["toi", 42, 44], ["ennemi", 62, 42, "Haze"], ["ennemi", 58, 20, "Seven"], ["ennemi", 36, 24, "Bebop"]], "decor": "dessus"}, {"ton": "bien", "legende": "Reste au bord : mur sur le Rejuvenator, bombe dans la fosse.", "zones": [["neutre", 56, 35, 26, "Fosse"], ["violet", 62, 38, 14]], "barres": [[42, 20, 50, 46]], "pions": [["image", 46, 33, "rejuvenator", 1.4], ["ennemi", 66, 42, "Haze"], ["ennemi", 64, 26, "Seven"], ["toi", 12, 35]], "fleches": [["tir toi", 20, 35, 36, 34]], "decor": "dessus"}]}
  }
 ]

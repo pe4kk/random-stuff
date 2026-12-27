@@ -124,7 +124,7 @@ Une fois ton Swap et tes sorts utilisés, passe derrière ton équipe et tire de
 
 **Erreur fréquente :** Rester devant sans rien pour te défendre : tu es une cible prioritaire et fragile.
 
-**Corrige :** morts, morts à peine revenu
+**Corrige :** morts
 
 ▶ [How to Position (Midknight), 31:25](https://www.youtube.com/watch?v=c32x_V3a6qk&t=1885s)  
 ▶ [How to Position (Midknight), 34:20](https://www.youtube.com/watch?v=c32x_V3a6qk&t=2060s)  

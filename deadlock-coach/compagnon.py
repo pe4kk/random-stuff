@@ -26,6 +26,7 @@ from pathlib import Path
 import analyse
 import coach
 import direct
+import moteur
 from coach import Erreur
 
 API = "https://api.deadlock-api.com/v1"
@@ -38,6 +39,7 @@ PAUSE = 5
 REGLES_EN_LIGNE = ("https://raw.githubusercontent.com/pe4kk/random-stuff/"
                    "claude/awesome-curie-1qg859/deadlock-coach/notes/regles/")
 TAILLE_REGLES = 200_000   # octets
+CARTE = "https://assets-bucket.deadlock-api.com/assets-api-res/images/maps/minimap_midtown_mid.png"
 THEMES = {"lane": "Bien laner", "macro": "Macro", "combat": "Combats"}
 
 
@@ -132,8 +134,15 @@ def regles_valides(brut):
             raise ValueError("champ pour invalide")
         return noms
 
+    def schema(r):  # la page ne dessine que ce qu'elle connaît ; ici on borne seulement la taille
+        if not isinstance(r["schema"], dict) or len(json.dumps(r["schema"])) > 8000:
+            raise ValueError("schéma invalide")
+        return r["schema"]
+
     return [{**{k: texte(r, k, 3000) for k in ("titre", "quoi_faire", "erreur")},
-             **({"details": texte(r, "details", 3000)} if r.get("details") else {}), "pour": erreurs(r),
+             **{k: texte(r, k, 3000) for k in ("details", "groupe") if r.get(k)}, "pour": erreurs(r),
+             **({"schema": schema(r)} if r.get("schema") else {}),
+             **({"quand": moteur.verifier(r["quand"])} if r.get("quand") else {}),
              "sources": [source(s) for s in liste(r.get("sources"), 20)]} for r in liste(json.loads(brut), 60)]
 
 
@@ -162,6 +171,31 @@ def telecharger_regles(heros, dossier):
 
 # ---------------------------------------------------------------- images
 
+def lire_terrain(carte):
+    """Ce que contient la vraie carte du jeu, en parts de largeur et de hauteur."""
+    def lieux(liste, *champs):
+        return [[round(o["left_relative"], 4), round(o["top_relative"], 4), *(o.get(c) for c in champs)] for o in liste]
+
+    def couleur(code):
+        r, v, b = (int(code[i:i + 2], 16) for i in (1, 3, 5))
+        return "bleue" if b > r and b > v else "verte" if v > r else "jaune"
+    e, lanes = carte.get("entities") or {}, {}
+    for l in carte.get("zipline_paths") or []:
+        x, y = l["origin"][:2]
+        lanes[couleur(l["color"])] = [analyse.sur_carte(x + p[0], y + p[1]) for p in l["P0_points"]]
+    structures = []
+    for nom, p in (carte.get("objective_positions") or {}).items():
+        if m := re.fullmatch(r"team([01])_(tier1|tier2|titan)(?:_\d)?", nom):
+            # Ces positions sont le coin d'une icône large d'un dixième de la carte.
+            structures.append([round(p["left_relative"] + .05, 4), round(p["top_relative"] + .05, 4),
+                               {"tier1": "guardian", "tier2": "walker", "titan": "patron"}[m[2]], int(m[1])])
+    return {"lanes": lanes, "structures": structures,
+            "camps": lieux(carte.get("neutral_camps") or [], "kind"),
+            "caisses": lieux(e.get("crates") or []), "boutiques": lieux(e.get("shops") or [], "kind"),
+            "soins": lieux(e.get("healing_snacks") or []), "bonus": lieux(e.get("bridge_buffs") or []),
+            "urne": lieux(e.get("soul_urn_pads") or [])}
+
+
 def illustrations():
     """Noms et images des héros, des objets et des compétences, tels que le jeu les fournit."""
     heros, objets = api("/assets/heroes"), api("/assets/items")
@@ -172,6 +206,11 @@ def illustrations():
     return {
         "noms": {h["id"]: h["name"] for h in heros},
         "heros": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small_webp"))},
+        "fonds": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "background_image_webp"))},
+        "cartes": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_hero_card_webp"))},
+        "classes": {o["class_name"]: [o["name"], adresse(o, "shop_image_webp", "image_webp", "shop_image", "image")]
+                    for o in objets if o.get("name") and o["name"] != o["class_name"]},
+        "terrain": lire_terrain(api("/assets/map")),
         "portraits": {h["id"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small"))},
         "objets": {o["name"]: [o["type"], a] for o in objets
                    if (o.get("type") == "upgrade" and o.get("shopable") or o.get("type") == "ability")
@@ -187,6 +226,16 @@ def cites(regle, objets):
     return [[nom, *objets[nom]] for _, nom in trouves[:6]]
 
 
+def icones(schema, objets):
+    """Les images des objets et compétences dessinés dans un schéma."""
+    if isinstance(schema, str):
+        return {schema: objets[schema][1]} if schema in objets else {}
+    trouvees = {}
+    for x in schema.values() if isinstance(schema, dict) else schema if isinstance(schema, list) else ():
+        trouvees |= icones(x, objets)
+    return trouvees
+
+
 def onglets(dossier, heros, objets=None):
     """Un onglet par fichier de règles présent : d'abord les thèmes, puis les héros."""
     noms = {**THEMES, **{coach.slug(h): h for h in heros}, "general": "Autres conseils"}
@@ -197,7 +246,8 @@ def onglets(dossier, heros, objets=None):
         except (OSError, ValueError):
             continue
         trouves.append({"nom": nom, "titre": titre, "heros": titre in heros,
-                        "regles": [{**r, "objets": cites(r, objets or {})} for r in regles]})
+                        "regles": [{**r, "objets": cites(r, objets or {}), "icones": icones(r.get("schema"), objets or {})}
+                                   for r in regles]})
     return trouves
 
 
@@ -291,6 +341,7 @@ class Compagnon:
         self.images, self.prochaines_images = {"heros": {}, "portraits": {}, "objets": {}}, 0
         self.direct = direct.Direct(config.get("direct", {}), lambda: registre(r"Software\Valve\Steam", "SteamPath"),
                                     lambda: self.compte, self.prevenir)
+        self.deja, self._memoire_directe = [], None
         self.reveil = threading.Event()  # l'IA a du nouveau à afficher
 
     # -- parties
@@ -374,12 +425,13 @@ class Compagnon:
             if nouveau != (objectif, dernier):
                 objectif, dernier = nouveau
                 self.memoire.ecrire(cle, nouveau)
+        regles = onglets(self.dossier_regles, self.config["heros"], self.images["objets"])
         self.etat = {
             "message": self.message, "ia": self.ia, "videos": self.videos,
-            "maj": datetime.now().strftime("%H:%M"), 
-            "parties": [{**b, "revue": analyse.revue(b["mesures"])} for b in bilans[::-1][:10]],
-            "onglets": onglets(self.dossier_regles, self.config["heros"], self.images["objets"]),
-            "images": self.images["heros"], "nombre": len(comptees),
+            "maj": datetime.now().strftime("%H:%M"),
+            "parties": [self.relire(b, regles) for b in bilans[::-1][:10]], "onglets": regles,
+            "images": {k: self.images.get(k, {}) for k in ("heros", "fonds", "cartes")},
+            "terrain": self.images.get("terrain"), "attendus": self.config["heros"], "nombre": len(comptees),
             "profil": analyse.profil(comptees), "objectif": objectif, "dernier": dernier,
             "suivi": analyse.suivre(comptees, objectif) if objectif else None}
 
@@ -405,53 +457,87 @@ class Compagnon:
 
     # -- partie en cours
 
-    def conseil(self, heros, points):
-        """Le conseil vidéo qui répond à l'erreur la plus grave."""
-        rang = {"macro": 1, "combat": 2, "lane": 3}
-        propres = [o for o in onglets(self.dossier_regles, self.config["heros"]) if not o["heros"] or o["titre"] == heros]
-        for p in points:
-            for o in sorted(propres, key=lambda o: 0 if o["heros"] else rang.get(o["nom"], 4)):
-                for regle in o["regles"]:
-                    if p["mesure"] in regle.get("pour", []):
-                        return {"onglet": o["nom"], "titre": regle["titre"]}
-        return None
+    def relire(self, bilan, regles):
+        """Explique chaque mort d'une partie finie. Ce qui a été vu en direct est plus précis : on s'en sert."""
+        direct_vu, deja, morts = self.memoire.lire(f"direct-{bilan['id']}") or [], [], []
+        for m in bilan["morts"]:
+            vus = next((d for d in direct_vu if abs(d["seconde"] - m["seconde"]) <= 4), {})
+            faits = {**m["faits"], **{k: v for k, v in vus.items() if v is not None}, "heros": bilan["heros"],
+                     "tueur": m["tueur"]}
+            morts.append({k: v for k, v in m.items() if k != "faits"}
+                         | self.expliquer(faits, m["carte"], bilan.get("sud"), regles, deja))
+        subis = bilan.get("degats_subis")
+        if subis:
+            classes = self.images.get("classes", {})
+            subis = {**subis, "sources": [[h, *classes.get(n, [None, None]), d] for h, n, d in subis["sources"]]}
+        return {**bilan, "morts": morts, "degats_subis": subis, "revue": analyse.revue(bilan["mesures"])}
+
+    def expliquer(self, faits, carte, sud, regles, deja):
+        """Les erreurs d'une mort, l'endroit, et le conseil vidéo qui y répond. deja : conseils déjà donnés."""
+        genre, lieu = moteur.situer(carte, sud, self.images.get("terrain")) if sud is not None else (None, None)
+        faits = {**faits, "lieu": genre}
+        erreurs = moteur.points(faits)
+        conseil = moteur.choisir(regles, faits, erreurs, deja)
+        if conseil:
+            deja.append(conseil["titre"])
+        return {"lieu": lieu, "points": erreurs, "conseil": conseil,
+                "tot": faits.get("seconde", 0) < analyse.FIN_DE_LANE}
+
+    def memoire_directe(self):
+        """Le direct a son propre fil d'exécution, donc sa propre connexion."""
+        if not self._memoire_directe:
+            self._memoire_directe = Memoire(coach.DONNEES / "coach.db")
+        return self._memoire_directe
 
     def portrait(self, heros):
-        """Le fichier image d'un héros, téléchargé la première fois. None si c'est impossible."""
-        fichier = coach.DONNEES / "images" / f"{heros}.png"
+        return self.fichier(heros, self.images["portraits"].get(heros))
+
+    def fichier(self, nom, adresse):
+        """Une image du jeu, téléchargée la première fois. None si c'est impossible."""
+        fichier = coach.DONNEES / "images" / f"{nom}.png"
         try:
-            if not fichier.exists() and heros in self.images["portraits"]:
-                demande = urllib.request.Request(self.images["portraits"][heros],
-                                                 headers={"User-Agent": "deadlock-coach/2.0"})
+            if not fichier.exists() and adresse:
+                demande = urllib.request.Request(adresse, headers={"User-Agent": "deadlock-coach/2.0"})
                 with urllib.request.urlopen(demande, timeout=5) as r:
-                    image = r.read(500_000)
+                    image = r.read(2_000_000)
                 fichier.parent.mkdir(parents=True, exist_ok=True)
                 fichier.write_bytes(image)
         except OSError as e:
-            print(f"Portrait indisponible : {e}")
+            print(f"Image indisponible : {e}")
         return str(fichier) if fichier.exists() else None
 
     def prevenir(self, mort):
-        """Complète une mort avec les noms et le conseil, puis affiche la pop-up."""
+        """Explique une mort en direct et affiche la pop-up. Sans mort : confirme que la partie est suivie."""
         reglages = self.config.get("direct", {})
         contenu = {"titre": "Unlock suit ta partie", "duree": 7, "cote": reglages.get("cote", "droite"),
                    "sous_titre": "Après chaque mort, je t'explique quoi corriger."}
         if mort:
+            partie = self.direct.etat.get("partie")
+            if mort["numero"] == 1:
+                self.deja = []
             tueur, heros = self.noms.get(mort["tueur"]), self.noms.get(mort["heros"], "?")
-            mort = {**mort, "tueur": tueur or "sbires ou structure", "heros": heros,
-                    "conseil": self.conseil(heros, mort["points"])}
-            g, (minutes, secondes) = mort["gains"], divmod(mort["duree"], 60)
+            regles = onglets(self.dossier_regles, self.config["heros"], self.images["objets"])
+            faits = {**mort["faits"], "heros": heros, "tueur": tueur}
+            mort = {k: v for k, v in mort.items() if k != "faits"} | {
+                "tueur": tueur or "sbires ou structure", "heros": heros, "allies": faits["allies"],
+                "ennemis": faits["ennemis"], "duree": faits["duree"],
+                **self.expliquer(faits, mort["carte"], mort["sud"], regles, self.deja)}
+            if partie:  # l'analyse d'après-partie s'en servira
+                cle = f"direct-{partie}"
+                self.memoire_directe().ecrire(cle, [*(self.memoire_directe().lire(cle) or []),
+                                                    {k: v for k, v in faits.items() if k not in ("heros", "tueur")}])
             contenu |= {
-                "titre": f"Mort à {mort['temps']}" + (f" contre {tueur}" if tueur else ""),
-                "sous_titre": f"Cette vie : {minutes} min {secondes:02}, {direct.milliers(g['valeur'])} souls, "
-                              f"{g['kills']} kill{'s' * (g['kills'] > 1)}, {g['assists']} assist{'s' * (g['assists'] > 1)}",
+                "titre": f"{mort['temps']}, tué par {tueur}" if tueur else f"Mort à {mort['temps']}",
+                "sous_titre": (mort["lieu"] or "").capitalize(), "carte": mort["carte"],
                 "points": mort["points"] or [{"titre": "Pas d'erreur évidente", "texte": "Combat perdu, ça arrive."}],
-                "pied": f"Conseil : {mort['conseil']['titre']}" if mort["conseil"] else "",
+                "pied": mort["conseil"]["titre"] if mort["conseil"] else "",
                 "duree": reglages.get("duree", 14)}
         if reglages.get("popup", True):
             try:
-                if mort and tueur:
-                    contenu["image"] = self.portrait(next(i for i, n in self.noms.items() if n == tueur))
+                if mort:
+                    contenu["fond"] = self.fichier("carte", CARTE)
+                    if tueur:
+                        contenu["image"] = self.portrait(next(i for i, n in self.noms.items() if n == tueur))
                 direct.montrer(contenu)
             except OSError as e:
                 print(f"Pop-up impossible : {e}")
@@ -565,7 +651,11 @@ class Serveur(ThreadingHTTPServer):
 
 
 def servir(compagnon, port=PORT):
-    page = (coach.ICI / "page.html").read_bytes()
+    genres = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
+    pages = {"/": ((coach.ICI / "page.html").read_bytes(), "text/html; charset=utf-8")}
+    for f in (coach.ICI / "interface").iterdir():  # rien d'autre que ces fichiers n'est jamais servi
+        if f.suffix in genres:
+            pages[f"/interface/{f.name}"] = f.read_bytes(), genres[f.suffix]
 
     class Reponse(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -574,8 +664,8 @@ def servir(compagnon, port=PORT):
                 return self.send_error(403)
             if self.path == "/etat.json":
                 corps, genre = json.dumps({**compagnon.etat, "direct": compagnon.direct.etat}).encode(), "application/json"
-            elif self.path == "/":
-                corps, genre = page, "text/html; charset=utf-8"
+            elif self.path in pages:
+                corps, genre = pages[self.path]
             else:
                 return self.send_error(404)
             self.send_response(200)

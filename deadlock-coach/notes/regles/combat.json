@@ -3,139 +3,67 @@
   "titre": "Ne cherche jamais un combat équitable",
   "quoi_faire": "Engage quand vous êtes plus nombreux, ou par surprise.",
   "erreur": "Accepter un duel parce que tu penses pouvoir le gagner.",
-  "pour": [
-   "inferiorite",
-   "isolee"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2210
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 670
-   }
-  ]
+  "pour": ["inferiorite", "isolee"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670}],
+  "groupe": "Avant de te battre",
+  "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Un duel équitable : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
+  "quand": [{"allies": [0, 0], "ennemis": [2, null]}, {"ecart": [2, null], "minute": [9, null]}]
  },
  {
   "titre": "Bats-toi depuis les hauteurs",
   "quoi_faire": "Cherche un toit, un balcon ou un escalier avant de tirer.",
   "erreur": "Se battre au fond d'une fosse ou au milieu de la rue.",
-  "pour": [
-   "morts"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2275
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2035
-   }
-  ]
+  "pour": ["morts"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2275}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2035}],
+  "groupe": "Avant de te battre",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au fond, ils tirent tous sur toi.", "murs": [[0, 30, 30, 40], [70, 30, 30, 40], [30, 60, 40, 10, "Fosse"]], "pions": [["toi", 50, 52], ["ennemi", 18, 22, "Haze"], ["ennemi", 82, 22, "Seven"]], "fleches": [["tir ennemi", 25, 26, 43, 46], ["tir ennemi", 75, 26, 57, 46]], "decor": "facade"}, {"ton": "bien", "legende": "Sur un toit, tu tires et tu te caches.", "murs": [[0, 58, 100, 12], [0, 32, 36, 26, "Toit"]], "pions": [["toi", 26, 26], ["ennemi", 66, 51, "Haze"], ["ennemi", 84, 51, "Seven"]], "fleches": [["tir toi", 34, 29, 59, 46]], "decor": "facade"}]}
  },
  {
   "titre": "Sache t'arrêter",
   "quoi_faire": "Tu lui as pris la moitié de sa vie et ça tourne mal ? Recule, tu as déjà gagné l'échange.",
   "erreur": "Forcer le kill jusqu'à mourir.",
-  "pour": [
-   "morts",
-   "isolee"
-  ],
-  "sources": [
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1455
-   }
-  ]
+  "pour": ["morts", "isolee"],
+  "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1455}],
+  "groupe": "Pendant le combat",
+  "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 5]], "eux": [["Haze", 20]], "signe": "→", "legende": "Tu forces le kill : tu meurs juste avant lui."}, {"ton": "bien", "nous": [["toi", 45]], "eux": [["Haze", 50]], "signe": "←", "legende": "Sa vie est à moitié partie : recule, c’est déjà gagné."}]},
+  "quand": [{"ennemis": [1, 1], "vie": [0, 60], "duree": [30, null]}]
  },
  {
   "titre": "Garde ta parade pour un vrai coup de mêlée",
   "quoi_faire": "Attends que l'ennemi soit assez près pour frapper.",
   "erreur": "Parer trop tôt, ou juste après avoir éloigné l'ennemi.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1570
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1907
-   }
-  ]
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1570}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1907}],
+  "groupe": "Pendant le combat",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Il est trop loin : ta parade part dans le vide.", "pions": [["toi", 18, 36], ["ennemi", 80, 36, "Abrams"]], "zones": [["neutre", 18, 36, 14]]}, {"ton": "bien", "legende": "Il est au contact et frappe : pare maintenant.", "pions": [["toi", 40, 36], ["ennemi", 58, 36, "Abrams"]], "zones": [["bien", 40, 36, 14]]}]}
  },
  {
   "titre": "N'utilise pas toute ton endurance d'un coup",
   "quoi_faire": "Garde un dash pour fuir. Fais des dashs simples au sol plutôt que des doubles sauts.",
   "erreur": "Enchaîner tous tes dashs, puis ne plus pouvoir bouger quand le danger arrive.",
-  "pour": [
-   "morts"
-  ],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2085
-   },
-   {
-    "titre": "You Can't Just Farm (Midknight)",
-    "video": "19gKDmxn0Gc",
-    "seconde": 1173
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 58
-   }
-  ]
+  "pour": ["morts"],
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2085}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1173}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 58}],
+  "groupe": "Pendant le combat",
+  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 0, "legende": "Tout est dépensé : tu ne peux plus fuir."}, {"ton": "bien", "total": 3, "plein": 1, "legende": "Il te reste un dash pour partir."}]}
  },
  {
   "titre": "Achète l'objet qui répond à ton problème",
   "quoi_faire": "Dégâts d'arme : Metal Skin. Beaucoup de contrôles : Counterspell. Saignement ou brûlure : Dispel Magic. Héros mobile : Slowing Hex.",
   "erreur": "Suivre le même build à chaque partie.",
-  "pour": [
-   "morts"
-  ],
-  "sources": [
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 93
-   },
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 2285
-   },
-   {
-    "titre": "10 Tips Paradox (Ando)",
-    "video": "OBudvZQlCpc",
-    "seconde": 321
-   }
-  ],
-  "details": "Regarde dans le détail des dégâts reçus si ce sont les armes ou l'esprit qui te tuent."
+  "pour": ["morts"],
+  "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 93}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2285}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
+  "details": "Regarde dans le détail des dégâts reçus si ce sont les armes ou l'esprit qui te tuent.",
+  "groupe": "Achats",
+  "schema": {"type": "choix", "lignes": [["Haze", "Dégâts d’arme", "Metal Skin", "Metal Skin"], ["Dynamo", "Beaucoup de contrôles", "Counterspell", "Counterspell"], ["Infernus", "Saignement ou brûlure", "Dispel Magic", "Dispel Magic"], ["Lash", "Héros très mobile", "Slowing Hex", "Slowing Hex"]]}
  },
  {
   "titre": "Tu entends l'ultime d'Ivy : rentre dans un bâtiment",
   "quoi_faire": "Mets-toi à couvert dès le son.",
   "erreur": "Rester dehors, là où elle peut lâcher quelqu'un sur toi.",
   "pour": [],
-  "sources": [
-   {
-    "titre": "How to Position (Midknight)",
-    "video": "c32x_V3a6qk",
-    "seconde": 1455
-   }
-  ]
+  "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1455}],
+  "groupe": "Pendant le combat",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "murs": [[0, 58, 100, 12], [66, 26, 30, 32, "Bâtiment"]], "pions": [["toi", 30, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 30, 20, 30, 41]], "decor": "facade"}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "murs": [[0, 58, 100, 12], [56, 24, 40, 5], [92, 24, 4, 34]], "pions": [["toi", 76, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 37, 14, 64, 20]], "decor": "facade"}]},
+  "quand": [{"tueur": ["Ivy"], "minute": [8, null]}]
  }
 ]

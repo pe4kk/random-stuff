@@ -26,11 +26,18 @@ def page(titre, regles):
     return "\n".join(lignes)
 
 
+def ecrire(regles):
+    """Un champ par ligne : les schémas restent lisibles et les différences aussi."""
+    champs = lambda r: ",\n  ".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in r.items())
+    return "[\n" + ",\n".join(f" {{\n  {champs(r)}\n }}" for r in regles) + "\n]\n"
+
+
 if __name__ == "__main__":
     coach.sorties_utf8()
     heros = coach.lire_toml(coach.ICI / "config.toml")["heros"]
     for o in compagnon.onglets(DOSSIER, heros):
         fichier = DOSSIER / f"{o['nom']}.json"
         regles = compagnon.regles_valides(fichier.read_bytes())  # une erreur arrête tout avant publication
+        fichier.write_text(ecrire(json.loads(fichier.read_text(encoding="utf-8"))), encoding="utf-8")
         fichier.with_suffix(".md").write_text(page(o["titre"], regles), encoding="utf-8")
         print(f"{o['titre']} : {len(regles)} conseils")

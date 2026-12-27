@@ -1,0 +1,196 @@
+// Dessine les schémas des conseils à partir des vraies images du jeu : carte, portraits, icônes.
+// Un schéma est une simple description dans notes/regles/*.json ; le guide est dans notes/SCHEMAS.md.
+const BASE = "https://assets-bucket.deadlock-api.com/assets-api-res/images/";
+const JEU = {
+  sbire: "shop/images/npcs/trooper", guardian: "shop/images/npcs/tier_1_boss", walker: "shop/images/npcs/tier_2_boss",
+  patron: "shop/images/npcs/patron", shrine: "shop/images/npcs/shield_generator", monstre: "shop/images/npcs/neutral_bot",
+  t1: "shop/images/getting_started/map_t1", t2: "shop/images/getting_started/map_t2",
+  rejuvenator: "shop/images/getting_started/map_rejuv", orbe: "shop/images/guide/orb_icon",
+  camp: "shop/images/minimap/neutral_medium", "petit camp": "shop/images/minimap/neutral_small",
+  "gros camp": "shop/images/minimap/neutral_large", coffre: "shop/images/minimap/neutral_vault",
+  boutique: "shop/images/minimap/minimap_shop", soin: "shop/images/minimap/health_pad",
+  caisse: "shop/images/minimap/item_crate_spawn", urne: "shop/images/minimap/soul_jar_marker",
+  "sbire et orbe": "shop/images/getting_started/lane_training_trooper_coin", logo: "shop/images/main_menu/logo_logo",
+};
+const CARTE = BASE + "maps/minimap_midtown_mid.png";
+const imageDuJeu = nom => Object.hasOwn(JEU, nom) ? `${BASE}${JEU[nom]}.webp` : null;
+const COULEURS = {toi: "#e8b64c", allie: "#5aa9e6", ennemi: "#ef6f5c", neutre: "#c3cac7", bien: "#6cc79a", mal: "#ef6f5c", violet: "#a77bd8"};
+const LANES = {jaune: "#f1cc30", bleue: "#29b1cc", verte: "#59b247"};
+const ALLIES = ["Abrams", "Dynamo", "Ivy", "Kelvin", "McGinnis"], ENNEMIS = ["Haze", "Seven", "Bebop", "Wraith", "Infernus", "Lash"];
+
+const L = 360;  // largeur d'une scène, en unités du dessin
+let numeroSvg = 0;
+function trait(nom, attributs, ...enfants) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", nom);
+  for (const [k, v] of Object.entries(attributs)) if (v != null) e.setAttribute(k, v);
+  e.append(...enfants.filter(x => x != null));
+  return e;
+}
+function vignetteSvg(adresse, x, y, l, h = l, plus = {}) {
+  if (!adresse) return null;
+  const i = trait("image", {href: adresse, x: x - l / 2, y: y - h / 2, width: l, height: h, ...plus});
+  i.addEventListener("error", () => i.remove());
+  return i;
+}
+const texteSvg = (t, x, y, plus = {}) => trait("text", {x, y, "text-anchor": "middle", class: "t", ...plus}, String(t));
+
+// Sans carte, une scène mesure 100 sur 70 et se passe dans une vraie rue du jeu, contre une façade, ou vue du dessus.
+const DECORS = {
+  rue: h => [vignetteSvg(`${BASE}shop/images/main_menu/bg_city.webp`, 330, 62, 1268, 420), trait("rect", {width: L, height: h, fill: "#10171a", opacity: .5})],
+  facade: h => [vignetteSvg(`${BASE}shop/images/main_menu/three_lane_map_db_image.webp`, 40, 110, 960, 320), trait("rect", {width: L, height: h, fill: "#10171a", opacity: .55})],
+  dessus: h => [trait("rect", {width: L, height: h, fill: "#2a3438"}), ...[12, h - 12].map(y => trait("line", {x1: 0, x2: L, y1: y, y2: y, stroke: "#5d6d70", "stroke-width": 3})),
+    trait("line", {x1: 0, x2: L, y1: h / 2, y2: h / 2, stroke: "#4c5a5e", "stroke-width": 3, "stroke-dasharray": "18 16"})],
+};
+// Écarte les pions qui se touchent, sans les emmener loin de leur vraie place.
+function ecarter(points, mini) {
+  for (let tour = 0; tour < 30; tour++) for (const [i, a] of points.entries()) for (const b of points.slice(i + 1)) {
+    const dx = b.x - a.x || .01, dy = b.y - a.y || .01, d = Math.hypot(dx, dy), k = (mini - d) / d / 2;
+    if (d < mini) { a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; }
+  }
+  return points;
+}
+// Une scène : un bout de la vraie carte (vue : centre et largeur), ou un décor.
+function scene(s, ctx) {
+  const id = `s${++numeroSvg}`, nombre = v => Number(v) || 0;
+  const H = nombre(s.hauteur) || 250;
+  const vue = Array.isArray(s.vue) ? s.vue.map(nombre) : null;
+  const e = vue ? L / vue[2] : L / 100;
+  const X = x => vue ? (nombre(x) - vue[0]) * e + L / 2 : nombre(x) * e;
+  const Y = y => vue ? (nombre(y) - vue[1]) * e + H / 2 : nombre(y) * e;
+  const svg = trait("svg", {viewBox: `0 0 ${L} ${H}`, class: "scene", role: "img", "aria-label": s.legende || "Schéma"});
+  const defs = trait("defs", {}), dessin = trait("g", {});
+  for (const [nom, c] of Object.entries(COULEURS))
+    defs.append(trait("marker", {id: `${id}-${nom}`, viewBox: "0 0 10 10", refX: 7, refY: 5, markerWidth: 4.2, markerHeight: 4.2, orient: "auto-start-reverse"},
+      trait("path", {d: "M0 0 10 5 0 10Z", fill: c})));
+  svg.append(defs, trait("rect", {width: L, height: H, fill: "#343f43"}), dessin);
+  const mettre = (...x) => dessin.append(...x.filter(Boolean));
+
+  if (vue) {
+    mettre(trait("image", {href: CARTE, x: X(0), y: Y(0), width: e, height: e}));
+    const t = ctx.terrain ?? {}, calques = s.calques ?? ["lanes", "structures"];
+    const dedans = ([x, y]) => X(x) > -20 && X(x) < L + 20 && Y(y) > -20 && Y(y) < H + 20;
+    if (calques.includes("lanes")) for (const [nom, ligne] of Object.entries(t.lanes ?? {}))
+      mettre(trait("polyline", {points: ligne.map(([x, y]) => `${X(x)},${Y(y)}`).join(" "), fill: "none", stroke: LANES[nom] ?? "#999", "stroke-width": 5, "stroke-linejoin": "round", opacity: .5}));
+    if (calques.includes("caisses")) for (const p of (t.caisses ?? []).filter(dedans))
+      mettre(trait("rect", {x: X(p[0]) - 3, y: Y(p[1]) - 3, width: 6, height: 6, rx: 1, fill: "#e0a765"}));
+    const poser = (calque, choisir, taille) => calques.includes(calque) && (t[calque] ?? []).filter(dedans).forEach(p =>
+      mettre(vignetteSvg(imageDuJeu(choisir(p)), X(p[0]), Y(p[1]), taille)));
+    poser("camps", p => ({weak: "petit camp", medium: "camp", strong: "gros camp", vault: "coffre"})[p[2]] ?? "camp", 50);
+    poser("boutiques", () => "boutique", 26);
+    poser("soins", () => "soin", 13);
+    poser("urne", () => "urne", 26);
+    if (calques.includes("bonus")) for (const p of (t.bonus ?? []).filter(dedans)) mettre(
+      trait("circle", {cx: X(p[0]), cy: Y(p[1]), r: 11, fill: "#7c4ec4", stroke: "#fff", "stroke-width": 1.5}), texteSvg("+", X(p[0]), Y(p[1]) + 6, {class: "t gros"}));
+    if (calques.includes("structures")) for (const [x, y, genre, equipe] of (t.structures ?? []).filter(dedans)) {
+      const c = equipe === (ctx.equipe ?? 0) ? COULEURS.allie : COULEURS.ennemi, r = genre === "patron" ? 15 : 11;
+      mettre(trait("rect", {x: X(x) - r, y: Y(y) - r, width: 2 * r, height: 2 * r, rx: 4, fill: "#10171a", stroke: c, "stroke-width": 2}),
+        genre === "patron" ? vignetteSvg(imageDuJeu("patron"), X(x), Y(y), 25) : vignetteSvg(imageDuJeu(genre === "walker" ? "t2" : "t1"), X(x), Y(y), 15));
+    }
+  }
+  if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H));
+  for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
+    trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, rx: 3, fill: "#5b4238", stroke: "#8a6a5b"}),
+    nom ? texteSvg(nom, X(nombre(x) + nombre(l) / 2), Y(nombre(y) + nombre(h) / 2) + 4, {class: "t doux"}) : null);
+  for (const [ton, x, y, r, nom] of s.zones ?? []) mettre(
+    trait("circle", {cx: X(x), cy: Y(y), r: nombre(r) * e, fill: COULEURS[ton] ?? COULEURS.neutre, "fill-opacity": .2, stroke: COULEURS[ton] ?? COULEURS.neutre, "stroke-width": 2, "stroke-dasharray": "5 4"}),
+    nom ? texteSvg(nom, X(x), Y(y) + nombre(r) * e + 15) : null);
+  for (const [x1, y1, x2, y2, nom] of s.barres ?? []) mettre(
+    trait("line", {x1: X(x1), y1: Y(y1), x2: X(x2), y2: Y(y2), stroke: "#b48be4", "stroke-width": 8, "stroke-linecap": "round"}),
+    nom ? texteSvg(nom, (X(x1) + X(x2)) / 2, Math.max(Y(y1), Y(y2)) + 18) : null);
+  for (const [genre, ...p] of s.fleches ?? []) {
+    const tir = genre.startsWith("tir"), qui = tir ? genre.slice(4) || "toi" : genre, c = COULEURS[qui] ?? COULEURS.neutre;
+    const pts = []; for (let i = 0; i + 1 < p.length; i += 2) pts.push(`${X(p[i])},${Y(p[i + 1])}`);
+    mettre(trait("polyline", {points: pts.join(" "), class: "contour", fill: "none"}),
+      trait("polyline", {points: pts.join(" "), fill: "none", stroke: c, "stroke-width": tir ? 2.5 : 4, "stroke-linejoin": "round", "stroke-linecap": "round",
+        "stroke-dasharray": tir ? "2 7" : null, "marker-end": `url(#${id}-${COULEURS[qui] ? qui : "neutre"})`}));
+  }
+  let a = 0, n = 0;
+  const pions = (s.pions ?? []).map(([genre, x, y, nom, taille]) => ({genre, nom, x: X(x), y: Y(y), r: (nombre(taille) || 1) * (vue ? 16 : 21)}));
+  if (vue) ecarter(pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires")), 33);
+  for (const {genre, nom, x: px, y: py, r} of pions) {
+    if (genre === "?") { mettre(trait("rect", {x: px - 13, y: py - 13, width: 26, height: 26, rx: 5, fill: "#2a1f1d", stroke: COULEURS.ennemi, "stroke-width": 2, "stroke-dasharray": "4 3"}), texteSvg("?", px, py + 7, {class: "t gros"})); continue; }
+    if (genre === "image") {
+      mettre(vignetteSvg(ctx.icones?.[nom] ?? imageDuJeu(nom), px, py, 2 * r)); continue;
+    }
+    if (genre.startsWith("sbires")) {
+      const c = genre === "sbires" ? COULEURS.allie : COULEURS.ennemi;
+      for (const [dx, dy] of (vue ? [[-9, 5], [9, 5], [0, -8]] : [[-14, 8], [14, 8], [0, -12]])) mettre(trait("circle", {cx: px + dx, cy: py + dy, r: vue ? 7.5 : 12, fill: "#10171a", stroke: c, "stroke-width": 2}),
+        vignetteSvg(imageDuJeu("sbire"), px + dx, py + dy, vue ? 12 : 19));
+      continue;
+    }
+    const camp = genre === "toi" ? "toi" : genre === "allie" ? "allie" : "ennemi";
+    const heros = camp === "toi" ? nom ?? ctx.heros : nom ?? (camp === "allie" ? ALLIES[a++ % 5] : ENNEMIS[n++ % 6]);
+    // Les ennemis sont carrés, les alliés ronds : la couleur n'est jamais le seul repère.
+    const forme = plus => camp === "ennemi" ? trait("rect", {x: px - r, y: py - r, width: 2 * r, height: 2 * r, rx: 4, ...plus}) : trait("circle", {cx: px, cy: py, r, ...plus});
+    const decoupe = `${id}-p${dessin.childNodes.length}`;
+    defs.append(trait("clipPath", {id: decoupe}, forme({})));
+    mettre(forme({fill: "#4a6067"}), vignetteSvg(ctx.portraits?.[heros], px, py, 2 * r, 2 * r, {"clip-path": `url(#${decoupe})`}),
+      forme({fill: "none", stroke: COULEURS[camp], "stroke-width": camp === "toi" ? 3.5 : 2.5}),
+      camp === "toi" ? texteSvg("TOI", px, py + r + 13, {class: "t toi"}) : null);
+  }
+  for (const [x, y, nom] of s.numeros ?? []) mettre(
+    trait("circle", {cx: X(x), cy: Y(y), r: 10, fill: COULEURS.toi}), texteSvg(nom, X(x), Y(y) + 5, {class: "t nuit"}));
+  for (const [x, y, nom, ton] of s.textes ?? []) mettre(texteSvg(nom, X(x), Y(y), {fill: COULEURS[ton] ?? null}));
+  return svg;
+}
+
+const TONS = {mal: ["À éviter", "✗"], bien: ["À faire", "✓"]};
+function legende(s) {
+  const [mot, signe] = TONS[s.ton] ?? ["", ""];
+  return el("figcaption", "", mot ? el("b", s.ton, `${signe} ${mot}`) : null, s.legende ? el("span", "", s.legende) : null);
+}
+function icone(nom, ctx, taille = 44) {
+  if (nom === "bonus") return el("span", "case bonus", "+");  // le bonus du pont est une boule violette sans icône officielle
+  if (nom.endsWith("camp")) nom = "monstre";  // l'icône de la minimap serait minuscule
+  const visage = ctx.portraits?.[nom], adresse = ctx.icones?.[nom] ?? imageDuJeu(nom) ?? visage;
+  const i = image(adresse, taille, "icone");
+  return el("span", visage ? "case visage" : "case", i ?? "");
+}
+
+const GENRES = {
+  // Une ou deux scènes côte à côte.
+  scenes: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", scene(x, ctx), legende(x)))),
+  // Un enchaînement : combo, liste à cocher, étapes.
+  suite: (s, ctx) => el("ol", "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
+    el("li", "", icone(nom, ctx, 64), el("b", "", titre), texte ? el("span", "", texte) : null, touche ? el("kbd", "", touche) : null))),
+  // Les étapes d'un build.
+  paliers: (s, ctx) => el("ol", "paliers", ...s.colonnes.map(([nom, objets, texte]) =>
+    el("li", "", el("b", "", nom), ...objets.map(o => el("span", "objet", icone(o, ctx, 44), o)), el("small", "", texte)))),
+  // Une ligne du temps, en minutes. « bandes » : les grandes périodes.
+  frise: (s, ctx) => {
+    const part = m => `${100 * Math.min(1, m / s.fin)}%`;
+    const bandes = el("div", "bandes", ...(s.bandes ?? []).map(([de, a, nom]) => {
+      const b = el("span", "", nom); b.style.left = part(de); b.style.width = `calc(${part(a - de)} - 3px)`; return b;
+    }));
+    const ligne = el("div", "ligne", ...s.moments.map(([minute, nom, texte]) => {
+      const m = el("div", "moment", icone(nom, ctx, 40), el("b", "", minute >= 60 ? "" : `${Math.floor(minute)}:${String(Math.round(minute % 1 * 60)).padStart(2, "0")}`), el("span", "", texte));
+      m.style.left = part(minute); return m;
+    }));
+    return el("div", "frise", bandes, ligne);
+  },
+  // Deux camps et leurs barres de vie.
+  duel: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => {
+    const camp = (liste, nom) => el("div", `camp ${nom}`, ...liste.map(([heros, vie]) => {
+      const barre = el("i", ""); barre.style.width = `${vie}%`;
+      return el("div", "combattant", image(ctx.portraits?.[heros === "toi" ? ctx.heros : heros], 52, ""), el("span", "vie", barre), el("small", "", heros === "toi" ? "Toi" : `${vie} %`));
+    }));
+    return el("figure", x.ton ?? "", el("div", "duel", camp(x.nous, "nous"), el("b", "contre", x.signe ?? "contre"), camp(x.eux, "eux")), legende(x));
+  })),
+  // Problème, puis réponse.
+  choix: (s, ctx) => el("div", "choix", ...s.lignes.map(([nom, si, reponse, alors]) => el("div", "", icone(nom, ctx, 34), el("span", "", si), el("i", "", "→"), icone(reponse, ctx, 44), el("b", "", alors)))),
+  // Des crans pleins ou vides : endurance, recharges.
+  jauge: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", el("div", "crans", ...Array.from({length: x.total}, (_, i) => el("i", i < x.plein ? "plein" : ""))), legende(x)))),
+};
+function schema(s, ctx) {
+  try { return Object.hasOwn(GENRES, s?.type) ? el("div", "schema", GENRES[s.type](s, ctx), s.type !== "scenes" && s.type !== "duel" && s.type !== "jauge" && s.scenes ? GENRES.scenes(s, ctx) : null) : null; }
+  catch (e) { console.warn("schéma illisible", e); return null; }  // le texte du conseil suffit
+}
+// Une petite image pour reconnaître un conseil replié : sa bonne scène, ou ses premières icônes.
+function apercu(s, ctx) {
+  try {
+    if (s?.type === "scenes") return el("span", "apercu", scene(s.scenes.find(x => x.ton === "bien") ?? s.scenes[0], ctx));
+    const noms = {suite: () => s.etapes.map(e => e[0]), frise: () => s.moments.map(e => e[1]), choix: () => s.lignes.map(e => e[2]), paliers: () => s.colonnes.flatMap(e => e[1]),
+      duel: () => { const x = s.scenes.find(x => x.ton === "bien") ?? s.scenes[0]; return [...x.nous, ...x.eux].map(e => e[0] === "toi" ? ctx.heros : e[0]); }}[s?.type]?.();
+    return noms ? el("span", "apercu", ...noms.slice(0, 4).map(n => icone(n, ctx, noms.length > 3 ? 30 : 36))) : s?.type === "jauge" ? el("span", "apercu", GENRES.jauge({scenes: [{...s.scenes[0], legende: "", ton: null}]}, ctx)) : null;
+  } catch { return null; }
+}

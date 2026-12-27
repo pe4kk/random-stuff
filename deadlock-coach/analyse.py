@@ -5,7 +5,7 @@ import statistics
 
 from coach import Erreur, horodatage
 
-VERSION = 4               # à augmenter quand les calculs changent : les parties sont alors refaites
+VERSION = 5               # à augmenter quand les calculs changent : les parties sont alors refaites
 UNITES_PAR_METRE = 39.37  # le moteur Source compte en pouces
 CARTE = 10752             # rayon de la carte, en unités du jeu
 RAYON = 35                # mètres : 90 % des tueurs sont plus près que ça
@@ -66,13 +66,21 @@ class Trajets:
             reperes.insert(0, (0, 1))
         return reperes
 
+    def vie(self, joueur, instant):
+        """Part de vie à cet instant, en %."""
+        t = self.trajets.get(joueur)
+        i = self._indice(joueur, instant) if t else -1
+        return t["health"][i] if t and 0 <= i < len(t.get("health") or []) else None
+
     def position(self, joueur, instant):
-        t, r = self.trajets.get(joueur), self.reperes.get(joueur)
-        if not t:
-            return None
+        t = self.trajets.get(joueur)
+        return self._brut(t, self._indice(joueur, instant)) if t else None
+
+    def _indice(self, joueur, instant):
+        r = self.reperes[joueur]
         k = bisect.bisect([a for a, _ in r], instant)
         proche = min(r[max(0, k - 1):k + 1], key=lambda a: abs(a[0] - instant))
-        return self._brut(t, round(instant / self.pas + proche[1]) - 1)
+        return round(instant / self.pas + proche[1]) - 1
 
 
 def en_vie(joueur, instant):
@@ -104,6 +112,7 @@ def morts_de(moi, joueurs, trajets, lieux):
         tueur = par_place.get(m.get("killer_player_slot"))
         ici = (m["death_pos"]["x"], m["death_pos"]["y"]) if m.get("death_pos") else None
         allies = ennemis = avance = None
+        autour = []
         if ici and trajets.trajets:
             allies = ennemis = 0
             for j in joueurs:
@@ -111,6 +120,8 @@ def morts_de(moi, joueurs, trajets, lieux):
                 if j is moi or not p or not en_vie(j, t):
                     continue
                 proche = math.dist(ici, p) <= RAYON * UNITES_PAR_METRE
+                if math.dist(ici, p) <= 2 * RAYON * UNITES_PAR_METRE:
+                    autour.append([j["hero_id"], j["team"] == moi["team"], *sur_carte(*p)])
                 if j["team"] == moi["team"]:
                     allies += proche
                 else:
@@ -126,11 +137,54 @@ def morts_de(moi, joueurs, trajets, lieux):
                 erreurs.append("inferiorite")
         if retour is not None and t - retour < 90:
             erreurs.append("enchainee")
-        retour = t + (m.get("death_duration_s") or 0)
+        duree = t - (retour or 0)
+        retour_avant, retour = retour is not None, t + (m.get("death_duration_s") or 0)
         morts.append({"seconde": t, "allies": allies, "ennemis": ennemis, "avance": avance,
-                      "carte": sur_carte(*ici) if ici else None,
-                      "tueur": tueur["hero_id"] if tueur else None, "erreurs": erreurs})
+                      "carte": sur_carte(*ici) if ici else None, "autour": autour,
+                      "tueur": tueur["hero_id"] if tueur else None, "erreurs": erreurs,
+                      "faits": {"seconde": t, "allies": allies, "ennemis": ennemis, "chez_eux": avance,
+                                "duree": duree, "revenu": retour_avant,
+                                "vie": trajets.vie(moi["player_slot"], t - 15) if duree > 15 else None}})
     return morts
+
+
+GENRES = {"Bullet": "armes", "Ability": "competences", "Melee": "melee"}
+
+
+def degats_subis(info, place, noms):
+    """D'où viennent les dégâts reçus des héros ennemis : par genre, puis les trois pires sources."""
+    d = info.get("damage_matrix") or {}
+    details = d.get("source_details") or {}
+    heros = {j["player_slot"]: j["hero_id"] for j in info["players"] if j["player_slot"] != place}
+    genres, sources = dict.fromkeys(GENRES.values(), 0), {}
+    for donneur in d.get("damage_dealers") or []:
+        qui = donneur.get("dealer_player_slot")
+        for s in donneur.get("damage_sources") or []:
+            i = s["source_details_index"]
+            if qui not in heros or details["stat_type"][i] != 0:  # 0 : dégâts reçus par la cible
+                continue
+            recus = sum(c["damage"][-1] for c in s["damage_to_players"]
+                        if c["target_player_slot"] == place and c["damage"])
+            nom = details["source_name"][i]
+            if nom in GENRES:
+                genres[GENRES[nom]] += recus
+            elif nom[:1].islower() and recus:
+                cle = heros[qui], nom.removesuffix("_crit")
+                sources[cle] = sources.get(cle, 0) + recus
+    if not sum(genres.values()):
+        return None
+    pires = sorted(sources.items(), key=lambda s: -s[1])[:3]
+    return {"genres": genres, "sources": [[noms.get(h, "?"), nom, n] for (h, nom), n in pires]}
+
+
+ORIGINES = {"sbires": ("gold_lane_creep", "gold_lane_creep_orbs", "gold_denied"),
+            "jungle": ("gold_neutral_creep", "gold_neutral_creep_orbs"), "caisses": ("gold_treasure",),
+            "kills": ("gold_player", "gold_player_orbs"), "structures": ("gold_boss", "gold_boss_orb")}
+
+
+def origine_des_souls(joueur):
+    fin = (joueur.get("stats") or [{}])[-1]
+    return {k: sum(fin.get(c) or 0 for c in champs) for k, champs in ORIGINES.items()}
 
 
 def nom_objectif(numero):
@@ -202,6 +256,8 @@ def analyser(partie, compte, noms):
                           statistics.mean(releve(j, BILAN_DE_LANE, champ) for j in lane)]
     miennes = morts[moi["player_slot"]]
     victoire = moi["team"] == info.get("winning_team")
+    coequipiers = [origine_des_souls(j) for j in equipe if j is not moi]
+    miens = origine_des_souls(moi)
     return {
         "id": info["match_id"], "date": info.get("start_time") or 0, "duree": horodatage(duree),
         "heros": noms.get(moi["hero_id"], "?"), "victoire": victoire,
@@ -210,8 +266,15 @@ def analyser(partie, compte, noms):
         "comptee": (info.get("game_mode", 1) == 1 and info.get("match_mode", 1) in (1, 4)
                     and not info.get("not_scored") and not moi.get("abandon_match_time_s")
                     and moi.get("player_match_outcome", 1) in (1, 2) and bool(trajets.trajets)),
+        "sud": lieux[moi["team"]][1] < 0 if moi["team"] in lieux else None,
+        "souls": {k: [n, statistics.mean(c[k] for c in coequipiers)] for k, n in miens.items()} if coequipiers else {},
+        "courbe": [[s["time_stamp_s"], s.get("net_worth") or 0,
+                    round(statistics.mean(releve(j, s["time_stamp_s"]) for j in equipe if j is not moi))]
+                   for s in moi.get("stats") or []] if coequipiers else [],
+        "degats_subis": degats_subis(info, moi["player_slot"], noms),
         "mesures": mesures, "tournant": None if victoire else tournant(info, moi, miennes),
         "morts": [{**m, "temps": horodatage(m["seconde"]),
+                   "autour": [[noms.get(h, "?"), *reste] for h, *reste in m["autour"]],
                    "tueur": noms.get(m["tueur"], "?") if m["tueur"] is not None else "sbires ou structure"}
                   for m in miennes],
     }

@@ -4,12 +4,13 @@ C'est une fenêtre Windows ordinaire : rien n'est injecté dans le jeu. Les clic
 elle ne prend jamais le clavier. Il faut jouer en « fenêtré sans bordure » pour la voir.
 """
 import json
+import math
 import sys
 import tkinter as tk
 from tkinter import font
 
-FOND, CARTE, TEXTE, DOUX, OR, MAL = "#14181a", "#1d2325", "#ece7da", "#a3aba8", "#e3b25f", "#ef8a74"
-LARGEUR = 400
+FOND, TEXTE, DOUX, OR, MAL = "#0f1618", "#f0eadc", "#aab5b2", "#e8b64c", "#f08573"
+LARGEUR = 430
 
 
 def laisser_jouer(fenetre):
@@ -31,43 +32,72 @@ def construire(racine, contenu):
     ecran = racine.winfo_screenheight()
     e = max(1, ecran / 1080)  # même taille apparente en 1440p et en 4K
 
-    def police(taille, gras=False):
-        return font.Font(family="Segoe UI", size=-round(taille * e), weight="bold" if gras else "normal")
-    cadre = tk.Frame(racine, bg=FOND, highlightthickness=1, highlightbackground="#333c3e")
-    cadre.pack(fill="both", expand=True)
-    marge = round(16 * e)
-    largeur = place = round(LARGEUR * e) - 2 * marge - 2
-    tete = tk.Frame(cadre, bg=FOND)
-    tete.pack(fill="x", padx=marge, pady=(marge, round(6 * e)))
-    if contenu.get("image"):
-        try:
-            image = tk.PhotoImage(file=contenu["image"])
-            image = image.subsample(max(1, round(image.width() / (56 * e))))
-            place -= image.width() + round(12 * e)
-            tete.image = image  # sinon Tk l'efface aussitôt
-            tk.Label(tete, image=image, bg=FOND, bd=0).pack(side="left", padx=(0, round(12 * e)))
-        except tk.TclError:
-            pass  # sans portrait, le reste suffit
+    def u(n):
+        return round(n * e)
 
-    def ligne(parent, texte, taille, couleur, gras=False, dessous=0, place=largeur):
-        tk.Label(parent, text=texte, font=police(taille, gras), fg=couleur, bg=FOND, justify="left", anchor="w",
-                 bd=0, padx=0, wraplength=place - 4).pack(fill="x", pady=(0, round(dessous * e)))
-    titres = tk.Frame(tete, bg=FOND)
-    titres.pack(side="left", fill="x", expand=True)
-    ligne(titres, contenu["titre"], 18, TEXTE, True, place=place)
+    def ligne(parent, texte, taille, couleur, place, gras=False, dessous=0):
+        police = font.Font(family="Segoe UI", size=-u(taille), weight="bold" if gras else "normal")
+        tk.Label(parent, text=texte, font=police, fg=couleur, bg=FOND, justify="left", anchor="w",
+                 bd=0, padx=0, wraplength=place).pack(fill="x", pady=(0, u(dessous)))
+
+    def bloc(parent, **place):
+        f = tk.Frame(parent, bg=FOND)
+        f.pack(**place)
+        return f
+    tk.Frame(racine, bg=OR, height=u(4)).pack(fill="x")
+    cadre = bloc(racine, fill="both", expand=True, padx=u(18), pady=(u(12), u(14)))
+    largeur, cote = u(LARGEUR) - 2 * u(18), u(132)
+
+    tete = bloc(cadre, fill="x", pady=(0, u(8)))
+    try:
+        visage = tk.PhotoImage(file=contenu["image"])
+        visage = visage.subsample(max(1, round(visage.width() / u(44))))
+        tete.image = visage  # sinon Tk l'efface aussitôt
+        tk.Label(tete, image=visage, bg="#4a6067", bd=0).pack(side="left", padx=(0, u(12)))
+    except (KeyError, TypeError, tk.TclError):
+        pass  # sans portrait, le reste suffit
+    noms = bloc(tete, side="left", fill="x", expand=True)
+    ligne(noms, contenu["titre"], 16, TEXTE, largeur - u(60), True)
     if contenu.get("sous_titre"):
-        ligne(titres, contenu["sous_titre"], 14, DOUX, place=place)
-    corps = tk.Frame(cadre, bg=FOND)
-    corps.pack(fill="x", padx=marge, pady=(round(4 * e), round(8 * e)))
-    for p in contenu.get("points", []):
-        ligne(corps, p["titre"], 16, MAL, True)
-        ligne(corps, p["texte"], 15, TEXTE, dessous=8)
+        ligne(noms, contenu["sous_titre"], 14, DOUX, largeur - u(60))
+
+    points = contenu.get("points", [])
+    if points:  # une seule erreur en grand : en pleine partie, on ne lit que ça
+        milieu = bloc(cadre, fill="x", pady=(0, u(6)))
+        plan = mini_carte(milieu, contenu, cote)
+        if plan:
+            plan.pack(side="right", padx=(u(14), 0))
+        texte = bloc(milieu, side="left", fill="x", expand=True, anchor="n")
+        place = largeur - (cote + u(18) if plan else 0)
+        ligne(texte, points[0]["titre"], 25, MAL, place, True, 4)
+        ligne(texte, points[0]["texte"], 16, TEXTE, place)
+        for p in points[1:]:
+            ligne(cadre, f"+  {p['titre']}", 15, DOUX, largeur, dessous=2)
     if contenu.get("pied"):
-        ligne(corps, contenu["pied"], 14, OR, dessous=4)
+        ligne(cadre, f"→  {contenu['pied']}", 16, OR, largeur, True)
     racine.update_idletasks()
-    haut, bord = racine.winfo_reqheight(), round(24 * e)
-    x = bord if contenu.get("cote") == "gauche" else racine.winfo_screenwidth() - round(LARGEUR * e) - bord
-    racine.geometry(f"{round(LARGEUR * e)}x{haut}+{x}+{round((ecran - haut) * 0.4)}")
+    haut, bord = racine.winfo_reqheight(), u(24)
+    x = bord if contenu.get("cote") == "gauche" else racine.winfo_screenwidth() - u(LARGEUR) - bord
+    racine.geometry(f"{u(LARGEUR)}x{haut}+{x}+{round((ecran - haut) * 0.4)}")
+
+
+def mini_carte(parent, contenu, cote):
+    """L'endroit de la mort sur la carte du jeu, en entier."""
+    try:
+        x, y = contenu["carte"]
+        carte = tk.PhotoImage(file=contenu["fond"])
+    except (KeyError, TypeError, ValueError, tk.TclError):
+        return None
+    n = max(1, math.ceil(carte.width() / cote))
+    carte = carte.subsample(n)
+    c, l = tk.Canvas(parent, width=cote, height=cote, bg="#343f43", bd=0, highlightthickness=0), carte.width()
+    bord = (cote - l) / 2
+    c.image = carte
+    c.create_image(cote / 2, cote / 2, image=carte)
+    x, y, r = bord + x * l, bord + y * l, cote / 16
+    c.create_oval(x - 2 * r, y - 2 * r, x + 2 * r, y + 2 * r, outline=MAL, width=2)
+    c.create_oval(x - r, y - r, x + r, y + r, fill=MAL, outline=FOND, width=2)
+    return c
 
 
 def afficher(contenu):
