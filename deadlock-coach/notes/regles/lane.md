@@ -200,3 +200,115 @@ Si ton héros le vide lentement, laisse l'ennemi s'en approcher et tire-lui dess
 
 ▶ [The Only Lane Guide (Shotty), 6:10](https://www.youtube.com/watch?v=SNmByf4pHHs&t=370s)  
 ▶ [The Only Lane Guide (Shotty), 6:15](https://www.youtube.com/watch?v=SNmByf4pHHs&t=375s)  
+
+## 18. On te plonge sous ton Guardian : monte sur le toit
+
+Dès qu'ils montent l'escalier vers toi, grimpe sur le toit d'à côté et tourne autour. S'ils te suivent, le Guardian leur tire dessus.
+
+**Détails :** Du toit, tu peux aussi tirer sur la vague. Vise d'abord le sbire soigneur. Ce toit existe sur les lanes de côté, pas au milieu.
+
+**Erreur fréquente :** Attendre qu'ils soient sur toi pour chercher une sortie.
+
+**Corrige :** morts avant 9 min
+
+▶ [The Only Lane Guide (Shotty), 12:00](https://www.youtube.com/watch?v=SNmByf4pHHs&t=720s)  
+▶ [The Only Lane Guide (Shotty), 12:13](https://www.youtube.com/watch?v=SNmByf4pHHs&t=733s)  
+▶ [The Only Lane Guide (Shotty), 11:48](https://www.youtube.com/watch?v=SNmByf4pHHs&t=708s)  
+
+## 19. Ton Guardian est perdu ? Garde ta vie
+
+Si le défendre peut te tuer, recule et laisse-le tomber.
+
+**Détails :** Le Guardian tombé, ils ont accès à plus de bonus. Ta mort en plus agrandit encore l'écart.
+
+**Erreur fréquente :** Mourir pour un Guardian déjà condamné : ils ont le Guardian et le kill.
+
+**Corrige :** morts avant 9 min
+
+▶ [The Only Lane Guide (Shotty), 15:00](https://www.youtube.com/watch?v=SNmByf4pHHs&t=900s)  
+
+## 20. À 4:50, nettoie la vague, puis prends le bonus du pont
+
+Dépense tes souls, tue toute la vague à 4:50, puis sois au pont à 5:00 pile.
+
+**Détails :** Ce bonus vaut à peu près un objet à 1 600 souls. S'ils l'ont pris, joue en retrait et attends qu'il se termine.
+
+**Erreur fréquente :** Arriver après eux, ou avec beaucoup de souls en poche.
+
+**Corrige :** souls à 9 min
+
+▶ [The Only Lane Guide (Shotty), 12:30](https://www.youtube.com/watch?v=SNmByf4pHHs&t=750s)  
+▶ [The Only Lane Guide (Shotty), 10:00](https://www.youtube.com/watch?v=SNmByf4pHHs&t=600s)  
+▶ [The Only Lane Guide (Shotty), 10:46](https://www.youtube.com/watch?v=SNmByf4pHHs&t=646s)  
+▶ [The Only Lane Guide (Shotty), 11:16](https://www.youtube.com/watch?v=SNmByf4pHHs&t=676s)  
+
+## 21. Dépense tes souls avant de te battre
+
+Tu reviens des caisses ou des camps ? Passe acheter avant de reprendre le combat.
+
+**Détails :** Les souls des caisses et des camps tombent au sol si tu meurs. C'est facile d'en offrir 400 d'un coup.
+
+**Erreur fréquente :** Rentrer du farm et se battre tout de suite.
+
+**Corrige :** morts avant 9 min
+
+▶ [The Only Lane Guide (Shotty), 10:06](https://www.youtube.com/watch?v=SNmByf4pHHs&t=606s)  
+▶ [The Only Lane Guide (Shotty), 10:16](https://www.youtube.com/watch?v=SNmByf4pHHs&t=616s)  
+▶ [The Only Lane Guide (Shotty), 10:00](https://www.youtube.com/watch?v=SNmByf4pHHs&t=600s)  
+
+## 22. Cale tes sorties sur les vagues : toutes les 30 secondes
+
+Vague tuée ? Tu as 15 à 20 secondes pour des caisses, puis tu reviens pour la suivante.
+
+**Détails :** Ne laisse pas ton allié seul longtemps : plus le niveau monte, plus il se fait attaquer vite. Au milieu, les caisses sont si proches qu'un court trajet suffit.
+
+**Erreur fréquente :** Partir trop loin pour quelques caisses et rater une vague.
+
+**Corrige :** souls à 9 min, sbires tués à 9 min
+
+▶ [The Only Lane Guide (Shotty), 20:39](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1239s)  
+▶ [The Only Lane Guide (Shotty), 20:27](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1227s)  
+▶ [The Only Lane Guide (Shotty), 22:20](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1340s)  
+
+## 23. À 5 minutes, passe par les égouts
+
+Descends l'escalier juste derrière ton Guardian : les caisses des égouts viennent d'apparaître.
+
+**Détails :** Le passage montré dans la vidéo est celui de la lane du milieu.
+
+**Erreur fréquente :** Oublier cette zone : c'est un trajet très court pour quelques centaines de souls.
+
+**Corrige :** souls à 9 min
+
+▶ [The Only Lane Guide (Shotty), 21:35](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1295s)  
+
+## 24. Au milieu : un sur le pont, un dessous
+
+Avec Paradox, prends le pont. Avec Violet, joue dessous : celui qui a le plus de vie ou tire de près descend.
+
+**Détails :** S'il fuit les tirs du pont, il descend droit sur ton allié. Un héros fragile qui descend sous le pont meurt au premier étourdissement. C'est la lane la plus dure à tenir : on s'y bat à 25 ou 30 mètres, et il n'y a pas de toit où fuir.
+
+**Erreur fréquente :** Rester tous les deux au même endroit : l'ennemi a toujours un coin sûr.
+
+**Corrige :** morts avant 9 min, sbires tués à 9 min
+
+▶ [The Only Lane Guide (Shotty), 17:10](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1030s)  
+▶ [The Only Lane Guide (Shotty), 17:43](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1063s)  
+▶ [The Only Lane Guide (Shotty), 19:35](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1175s)  
+▶ [The Only Lane Guide (Shotty), 16:45](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1005s)  
+▶ [The Only Lane Guide (Shotty), 20:00](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1200s)  
+
+## 25. La petite pièce à côté de la lane est un piège
+
+N'y va pas tôt dans la partie. À partir de 8 minutes, prends plutôt les deux machines ensemble au fond de la jungle.
+
+**Détails :** Le Sinner's Sacrifice (la machine à frapper) rend chaque coup de poing : environ 80 dégâts, plus de 300 pour une série complète. Demande à ton allié de surveiller pendant que tu frappes.
+
+**Erreur fréquente :** Y entrer trop tôt et ressortir avec 20 % de ta vie.
+
+**Corrige :** morts avant 9 min
+
+▶ [The Only Lane Guide (Shotty), 22:40](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1360s)  
+▶ [The Only Lane Guide (Shotty), 22:58](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1378s)  
+▶ [The Only Lane Guide (Shotty), 23:28](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1408s)  
+▶ [The Only Lane Guide (Shotty), 23:36](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1416s)  

@@ -98,3 +98,27 @@ Vide les camps de jungle et casse les caisses pendant tes déplacements.
 
 ▶ [You Can't Just Farm (Midknight), 15:08](https://www.youtube.com/watch?v=19gKDmxn0Gc&t=908s)  
 ▶ [You Can't Just Farm (Midknight), 4:15](https://www.youtube.com/watch?v=19gKDmxn0Gc&t=255s)  
+
+## 10. Lane gagnée : va jouer chez eux
+
+Leur Guardian est tombé avant 8 minutes ? Entre dans leur jungle et va aider une autre lane.
+
+**Détails :** Tu es plus fort que ton adversaire, donc sûrement aussi que ceux des autres lanes. Garde toujours de l'endurance pour t'enfuir : mourir chez eux annule tout.
+
+**Erreur fréquente :** Rester sur la lane gagnée, sans rien en faire.
+
+**Corrige :** dégâts aux structures, participation aux kills
+
+▶ [The Only Lane Guide (Shotty), 15:51](https://www.youtube.com/watch?v=SNmByf4pHHs&t=951s)  
+▶ [The Only Lane Guide (Shotty), 16:25](https://www.youtube.com/watch?v=SNmByf4pHHs&t=985s)  
+
+## 11. Seul en file : garde les bonus permanents
+
+Un bonus permanent est libre ? Prends-le pour toi.
+
+**Détails :** En équipe avec des amis, c'est différent : le soutien les laisse à celui qui fait les dégâts.
+
+**Erreur fréquente :** Le laisser à un inconnu qui n'en fera peut-être rien.
+
+▶ [The Only Lane Guide (Shotty), 15:30](https://www.youtube.com/watch?v=SNmByf4pHHs&t=930s)  
+▶ [The Only Lane Guide (Shotty), 15:08](https://www.youtube.com/watch?v=SNmByf4pHHs&t=908s)  

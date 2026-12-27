@@ -7,7 +7,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1030}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1110}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 715}],
   "details": "Tu peux rôder près d'une lane sans te montrer dessus, prêt à punir l'ennemi qui avance trop.",
   "groupe": "Placement",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Seul sur un côté : ils viennent à trois.", "vue": [0.42, 0.45, 0.85], "pions": [["toi", 0.15, 0.46], ["ennemi", 0.21, 0.34], ["ennemi", 0.27, 0.4], ["ennemi", 0.26, 0.48]], "fleches": [["ennemi", 0.235, 0.4, 0.18, 0.44]]}, {"ton": "bien", "legende": "Rôde entre le centre et la lane, près d’un allié.", "vue": [0.42, 0.52, 0.85], "zones": [["toi", 0.33, 0.57, 0.09]], "pions": [["toi", 0.31, 0.56], ["allie", 0.41, 0.6], ["ennemi", 0.16, 0.4]], "fleches": [["toi", 0.28, 0.545, 0.19, 0.46]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes seul sur un côté : ils viennent à trois.", "vue": [0.42, 0.45, 0.85], "pions": [["toi", 0.15, 0.46], ["ennemi", 0.21, 0.34], ["ennemi", 0.27, 0.4], ["ennemi", 0.26, 0.48]], "fleches": [["ennemi", 0.235, 0.4, 0.18, 0.44]]}, {"ton": "bien", "legende": "Rôde entre le centre et la lane, près d’un allié.", "vue": [0.42, 0.52, 0.85], "zones": [["toi", 0.33, 0.57, 0.09]], "pions": [["toi", 0.31, 0.56], ["allie", 0.41, 0.6], ["ennemi", 0.16, 0.4]], "fleches": [["toi", 0.28, 0.545, 0.19, 0.46]]}]},
   "quand": [{"allies": [0, 0], "lieu": ["lane"], "minute": [10, null]}]
  },
  {
@@ -18,7 +18,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 780}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1500}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1355}],
   "details": "Si tu te demandes si tu peux tuer sans l'ultime, utilise-le. Avec certains builds, il revient en une dizaine de secondes en fin de partie.",
   "groupe": "Placement",
-  "schema": {"type": "suite", "etapes": [["Paradoxical Swap", "Ton Swap est prêt", "C’est le signal"], ["Dynamo", "Appelle un allié", "Au micro ou au ping"], ["Haze", "Cible isolée", "Jungle ennemie, lane fragile"]]},
+  "schema": {"type": "suite", "etapes": [["Paradoxical Swap", "Ton Swap est prêt", "C’est le signal"], ["Dynamo", "Appelle un allié", "Au micro ou au ping"], ["Haze", "Cible isolée", "Jungle ennemie, lane fragile"], ["Paradoxical Swap", "Attire-le vers vous", "Et finissez-le à deux", "4"]]},
   "quand": [{"ultime": true}, {"kills_equipe": [4, null], "part_farm": [70, null]}]
  },
  {
@@ -29,7 +29,7 @@
   "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 349}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 381}],
   "details": "Echo Shard permet de lancer la bombe deux fois. En fin de partie, mourir pour détruire un Shrine est un bon échange, selon Ando.",
   "groupe": "Placement",
-  "schema": {"type": "suite", "etapes": [["walker", "Structure mal défendue", "Un Walker ou un Shrine"], ["Pulse Grenade", "Première bombe", "", "1"], ["Echo Shard", "Deuxième bombe", "Cet objet la recharge"], ["Kinetic Carbine", "Finis de loin", "À la Carbine", "3"]]},
+  "schema": {"type": "suite", "etapes": [["walker", "Structure mal défendue", "Un Walker ou un Shrine"], ["Pulse Grenade", "Première bombe", "", "1"], ["Echo Shard", "Deuxième bombe", "Echo Shard la recharge", "1"], ["Kinetic Carbine", "Finis de loin", "À la Carbine", "3"]]},
   "quand": [{"structures": [0, 0], "minute": [12, null], "duree": [240, null]}]
  },
  {
@@ -40,7 +40,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1720}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1800}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2255}],
   "details": "Près de la fosse du Mid Boss, reste sur le bord ou à l'extérieur, bien en retrait, pour isoler vraiment ta cible.",
   "groupe": "Combo",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "À bout portant, tu finis au milieu d’eux.", "pions": [["toi", 66, 36], ["ennemi", 78, 24, "Haze"], ["ennemi", 84, 44, "Seven"], ["ennemi", 58, 54, "Bebop"], ["allie", 12, 30, "Dynamo"], ["allie", 14, 50, "Ivy"]], "fleches": [["toi", 24, 38, 56, 36]]}, {"ton": "bien", "legende": "De loin, l’ennemi arrive au milieu de ton équipe.", "pions": [["toi", 34, 36], ["allie", 14, 24, "Dynamo"], ["allie", 16, 50, "Ivy"], ["ennemi", 82, 36, "Haze"], ["ennemi", 90, 14, "Seven"]], "zones": [["allie", 20, 37, 17]], "fleches": [["tir toi", 42, 33, 74, 33], ["ennemi", 75, 42, 42, 42]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu swappes de tout près : tu restes seul au milieu d’eux.", "decor": "dessus", "pions": [["toi", 64, 36], ["ennemi", 76, 24, "Haze"], ["ennemi", 82, 46, "Seven"], ["ennemi", 56, 56, "Bebop"], ["allie", 12, 24, "Dynamo"], ["allie", 12, 50, "Ivy"]], "fleches": [["ennemi", 75, 46, 69, 41]]}, {"ton": "bien", "legende": "1. De loin, à côté de ton équipe, tu vises l’ennemi.", "decor": "dessus", "pions": [["toi", 30, 36], ["allie", 12, 22, "Dynamo"], ["allie", 12, 50, "Ivy"], ["ennemi", 84, 36, "Haze"]], "fleches": [["tir toi", 38, 36, 75, 36]]}, {"ton": "bien", "legende": "2. Vous échangez vos places : il est entouré par ton équipe.", "decor": "dessus", "pions": [["ennemi", 30, 36, "Haze"], ["allie", 12, 22, "Dynamo"], ["allie", 12, 50, "Ivy"], ["toi", 84, 36]], "fleches": [["tir allie", 18, 27, 24, 31], ["tir allie", 18, 45, 24, 41], ["tir toi", 76, 36, 40, 36]]}]},
   "quand": [{"ennemis": [3, null], "chez_eux": true, "minute": [9, null]}]
  },
  {
@@ -61,7 +61,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 40}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2113}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 924}],
   "details": "Vise pour toucher des sbires et un héros en même temps. Les sbires bloqués par un mur ou un angle sont groupés : c'est le bon moment.",
   "groupe": "Lane",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Lancée au hasard : un seul sbire, longue recharge.", "zones": [["violet", 30, 24, 12]], "pions": [["sbires_e", 62, 46], ["sbires_e", 80, 30], ["image", 30, 24, "Pulse Grenade", 1.2], ["toi", 12, 54]], "decor": "dessus"}, {"ton": "bien", "legende": "Vague groupée contre le mur, avec un héros dedans.", "murs": [[84, 8, 8, 54]], "zones": [["violet", 68, 34, 20]], "pions": [["sbires_e", 62, 42], ["sbires_e", 74, 46], ["ennemi", 70, 24, "Haze"], ["toi", 14, 40]], "fleches": [["toi", 22, 39, 46, 35]], "decor": "dessus"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu la lances sur un sbire isolé : elle est en recharge quand la vague arrive.", "decor": "dessus", "zones": [["violet", 46, 20, 13]], "pions": [["image", 46, 20, "sbire", 0.9], ["sbires_e", 84, 46], ["toi", 14, 50]], "fleches": [["tir toi", 21, 44, 33, 29]]}, {"ton": "bien", "legende": "Tu touches toute la vague coincée contre le mur, et un héros avec.", "decor": "dessus", "murs": [[90, 8, 8, 54]], "zones": [["violet", 74, 35, 19]], "pions": [["sbires_e", 68, 42], ["sbires_e", 82, 44], ["ennemi", 74, 24, "Haze"], ["toi", 14, 40]], "fleches": [["tir toi", 22, 39, 52, 36]]}]}
  },
  {
   "titre": "Bombe et Carbine ensemble",
@@ -91,7 +91,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2185}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1385}],
   "groupe": "Placement",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Visible sur la lane : ils savent où tu es.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.15, 0.53], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.44], ["allie", 0.5, 0.6]], "zones": [["ennemi", 0.15, 0.53, 0.07]]}, {"ton": "bien", "legende": "Caché dans la jungle : les trois lanes doivent faire attention.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.33, 0.55], ["ennemi", 0.16, 0.42], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.41], ["allie", 0.5, 0.62]], "fleches": [["toi", 0.3, 0.53, 0.19, 0.45], ["toi", 0.37, 0.53, 0.49, 0.44]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes visible sur la lane : ils savent où tu es.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.15, 0.53], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.44], ["allie", 0.5, 0.6]], "zones": [["ennemi", 0.15, 0.53, 0.07]]}, {"ton": "bien", "legende": "Tu es dans la jungle, ils te cherchent : prudence sur les trois lanes.", "vue": [0.5, 0.5, 0.95], "pions": [["toi", 0.33, 0.55], ["ennemi", 0.16, 0.42], ["ennemi", 0.8, 0.4], ["ennemi", 0.53, 0.41], ["allie", 0.5, 0.62]], "textes": [[0.16, 0.36, "Où est-il ?", "mal"], [0.8, 0.34, "Où est-il ?", "mal"], [0.53, 0.35, "Où est-il ?", "mal"]]}]}
  },
  {
   "titre": "Recule quand tes compétences sont en recharge",
@@ -100,7 +100,7 @@
   "pour": ["morts"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1885}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2060}],
   "groupe": "Survivre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Devant, sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]]}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu restes devant sans sort : tu es la première cible.", "pions": [["toi", 52, 35], ["allie", 22, 22, "Dynamo"], ["allie", 22, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir ennemi", 75, 26, 60, 32], ["tir ennemi", 75, 44, 60, 38]]}, {"ton": "bien", "legende": "Derrière ton équipe, tu tires de loin en attendant.", "pions": [["toi", 12, 35], ["allie", 42, 22, "Dynamo"], ["allie", 42, 48, "Abrams"], ["ennemi", 82, 24, "Haze"], ["ennemi", 82, 46, "Seven"]], "fleches": [["tir toi", 20, 35, 74, 27]]}]},
   "quand": [{"ultime": false, "allies": [1, null], "minute": [9, null]}]
  },
  {
@@ -110,7 +110,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1730}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1740}],
   "groupe": "Combo",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "En terrain ouvert, il esquive sur le côté.", "pions": [["toi", 14, 35], ["ennemi", 66, 35, "Haze"]], "fleches": [["tir toi", 22, 35, 56, 35], ["ennemi", 68, 26, 74, 10], ["ennemi", 68, 44, 74, 60]], "decor": "dessus"}, {"ton": "bien", "legende": "Au bord du mur, il ne peut aller que tout droit.", "murs": [[60, 8, 40, 22], [60, 44, 40, 18]], "pions": [["toi", 14, 37], ["ennemi", 54, 37, "Haze"]], "fleches": [["tir toi", 22, 37, 45, 37], ["ennemi", 62, 37, 82, 37]], "decor": "dessus"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu swappes en terrain ouvert : il esquive sur le côté.", "pions": [["toi", 14, 35], ["ennemi", 66, 35, "Haze"]], "fleches": [["tir toi", 22, 35, 56, 35], ["ennemi", 68, 26, 74, 10], ["ennemi", 68, 44, 74, 60]], "decor": "dessus"}, {"ton": "bien", "legende": "Au bord du mur, il ne peut aller que tout droit.", "murs": [[60, 8, 40, 22], [60, 44, 40, 18]], "pions": [["toi", 14, 37], ["ennemi", 54, 37, "Haze"]], "fleches": [["tir toi", 22, 37, 45, 37], ["ennemi", 62, 37, 82, 37]], "decor": "dessus"}]}
  },
  {
   "titre": "Attends que l'ennemi mobile ait utilisé ses dashs",
@@ -120,7 +120,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1141}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
   "details": "Slowing Hex aide à le garder dans la bombe après le Swap.",
   "groupe": "Combo",
-  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 3, "legende": "Ses dashs sont prêts : il sortira de ta bombe."}, {"ton": "bien", "total": 3, "plein": 0, "legende": "Il a tout dépensé : lance ton combo."}]},
+  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 3, "legende": "Tu attaques alors que ses dashs sont prêts : il sort de ta bombe.", "qui": "Lash"}, {"ton": "bien", "total": 3, "plein": 0, "legende": "Il a tout dépensé : tu lances ton combo.", "qui": "Lash"}]},
   "quand": [{"tueur": ["Lash"], "minute": [5, null]}]
  },
  {

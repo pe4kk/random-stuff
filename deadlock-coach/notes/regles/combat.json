@@ -6,7 +6,7 @@
   "pour": ["inferiorite", "isolee"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2210}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 670}],
   "groupe": "Avant de te battre",
-  "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Un duel équitable : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
+  "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 100]], "eux": [["Haze", 100]], "legende": "Tu prends un duel à égalité : tu peux le perdre."}, {"ton": "bien", "nous": [["toi", 100], ["Dynamo", 100], ["Abrams", 100]], "eux": [["Haze", 100]], "legende": "Trois contre un : engage."}]},
   "quand": [{"allies": [0, 0], "ennemis": [2, null], "minute": [9, null]}, {"ecart": [2, null], "minute": [9, null]}]
  },
  {
@@ -16,7 +16,7 @@
   "pour": ["morts"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2275}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2035}],
   "groupe": "Avant de te battre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Au fond, ils tirent tous sur toi.", "murs": [[0, 30, 30, 40], [70, 30, 30, 40], [30, 60, 40, 10, "Fosse"]], "pions": [["toi", 50, 52], ["ennemi", 18, 22, "Haze"], ["ennemi", 82, 22, "Seven"]], "fleches": [["tir ennemi", 25, 26, 43, 46], ["tir ennemi", 75, 26, 57, 46]], "decor": "facade"}, {"ton": "bien", "legende": "Sur un toit, tu tires et tu te caches.", "murs": [[0, 58, 100, 12], [0, 32, 36, 26, "Toit"]], "pions": [["toi", 26, 26], ["ennemi", 66, 51, "Haze"], ["ennemi", 84, 51, "Seven"]], "fleches": [["tir toi", 34, 29, 59, 46]], "decor": "facade"}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu te bats au fond : ils tirent tous sur toi.", "murs": [[0, 30, 30, 40], [70, 30, 30, 40], [30, 60, 40, 10, "Fosse"]], "pions": [["toi", 50, 52], ["ennemi", 18, 22, "Haze"], ["ennemi", 82, 22, "Seven"]], "fleches": [["tir ennemi", 25, 26, 43, 46], ["tir ennemi", 75, 26, 57, 46]], "decor": "facade"}, {"ton": "bien", "legende": "Sur un toit, tu tires et tu te caches.", "murs": [[0, 58, 100, 12], [0, 32, 36, 26, "Toit"]], "pions": [["toi", 26, 26], ["ennemi", 66, 51, "Haze"], ["ennemi", 84, 51, "Seven"]], "fleches": [["tir toi", 34, 29, 59, 46]], "decor": "facade"}]}
  },
  {
   "titre": "Sache t'arrêter",
@@ -25,7 +25,7 @@
   "pour": ["morts", "isolee"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1455}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "duel", "scenes": [{"ton": "mal", "nous": [["toi", 5]], "eux": [["Haze", 20]], "signe": "→", "legende": "Tu forces le kill : tu meurs juste avant lui."}, {"ton": "bien", "nous": [["toi", 45]], "eux": [["Haze", 50]], "signe": "←", "legende": "Sa vie est à moitié partie : recule, c’est déjà gagné."}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu forces le kill : tu meurs juste avant lui.", "pions": [["toi", 50, 40, null, 1, 5], ["ennemi", 72, 36, "Haze", 1, 20]], "fleches": [["tir ennemi", 64, 36, 58, 38]]}, {"ton": "bien", "legende": "Il a perdu la moitié de sa vie : tu recules derrière le mur.", "murs": [[26, 14, 6, 38]], "pions": [["toi", 13, 40, null, 1, 45], ["ennemi", 80, 34, "Haze", 1, 50]], "fleches": [["toi", 48, 56, 20, 56]]}]},
   "quand": [{"ennemis": [1, 1], "vie": [0, 60], "duree": [30, null]}]
  },
  {
@@ -35,7 +35,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1570}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1907}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Il est trop loin : ta parade part dans le vide.", "pions": [["toi", 18, 36], ["ennemi", 80, 36, "Abrams"]], "zones": [["neutre", 18, 36, 14]]}, {"ton": "bien", "legende": "Il est au contact et frappe : pare maintenant.", "pions": [["toi", 40, 36], ["ennemi", 58, 36, "Abrams"]], "zones": [["bien", 40, 36, 14]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu pares alors qu’il est loin : ta parade part dans le vide.", "pions": [["toi", 18, 36], ["ennemi", 80, 36, "Abrams"]], "zones": [["neutre", 18, 36, 14]]}, {"ton": "bien", "legende": "Il est au contact et frappe : pare maintenant.", "pions": [["toi", 40, 36], ["ennemi", 58, 36, "Abrams"]], "zones": [["bien", 40, 36, 14]]}]}
  },
  {
   "titre": "N'utilise pas toute ton endurance d'un coup",
@@ -44,7 +44,7 @@
   "pour": ["morts"],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2085}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1173}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 58}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 0, "legende": "Tout est dépensé : tu ne peux plus fuir."}, {"ton": "bien", "total": 3, "plein": 1, "legende": "Il te reste un dash pour partir."}]}
+  "schema": {"type": "jauge", "scenes": [{"ton": "mal", "total": 3, "plein": 0, "legende": "Tu as tout dépensé : tu ne peux plus fuir."}, {"ton": "bien", "total": 3, "plein": 1, "legende": "Il te reste un dash pour partir."}]}
  },
  {
   "titre": "Achète l'objet qui répond à ton problème",
@@ -65,5 +65,15 @@
   "groupe": "Pendant le combat",
   "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "murs": [[0, 58, 100, 12], [66, 26, 30, 32, "Bâtiment"]], "pions": [["toi", 30, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 30, 20, 30, 41]], "decor": "facade"}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "murs": [[0, 58, 100, 12], [56, 24, 40, 5], [92, 24, 4, 34]], "pions": [["toi", 76, 51], ["ennemi", 30, 12, "Ivy"]], "fleches": [["ennemi", 37, 14, 64, 20]], "decor": "facade"}]},
   "quand": [{"tueur": ["Ivy"], "minute": [8, null]}]
+ },
+ {
+  "titre": "Finis au tir, pas au corps à corps",
+  "quoi_faire": "Il lui reste très peu de vie ? Tire deux balles de plus.",
+  "erreur": "Le coup de poing pour finir vite : il pare et c'est toi qui es étourdi.",
+  "details": "Même chose contre quelqu'un qui grimpe un rebord : beaucoup s'attendent au coup et parent. À l'inverse, quand c'est toi qui grimpes devant un ennemi, essaie de parer en arrivant en haut.",
+  "pour": ["morts"],
+  "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1132}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1100}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1120}],
+  "groupe": "Pendant le combat",
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Tu veux finir au poing : il pare, tu es étourdi.", "pions": [["toi", 46, 38], ["ennemi", 62, 38, "Haze"]], "barres": [], "textes": [[62, 14, "Parade", "mal"]], "zones": [["ennemi", 62, 38, 13]]}, {"ton": "bien", "legende": "Reste à distance et tire encore.", "pions": [["toi", 18, 42], ["ennemi", 80, 34, "Haze"]], "fleches": [["tir toi", 26, 41, 72, 35]]}]}
  }
 ]

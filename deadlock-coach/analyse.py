@@ -5,10 +5,11 @@ import statistics
 
 from coach import Erreur, horodatage
 
-VERSION = 5               # à augmenter quand les calculs changent : les parties sont alors refaites
+VERSION = 6               # à augmenter quand les calculs changent : les parties sont alors refaites
 UNITES_PAR_METRE = 39.37  # le moteur Source compte en pouces
 CARTE = 10752             # rayon de la carte, en unités du jeu
 RAYON = 35                # mètres : 90 % des tueurs sont plus près que ça
+MILIEU = 0.16          # au milieu de la carte, on n\'est chez personne : ni avancé, ni à l\'abri
 FIN_DE_LANE = 8 * 60
 BILAN_DE_LANE = 9 * 60    # Valve fait un relevé à cette minute
 MORTS = ("isolee", "inferiorite", "enchainee")
@@ -128,7 +129,8 @@ def morts_de(moi, joueurs, trajets, lieux):
                     ennemis += proche or j is tueur  # un tueur lointain compte aussi
             adverses = [l for e, l in lieux.items() if e != moi["team"]]
             if moi["team"] in lieux and adverses:
-                avance = math.dist(ici, adverses[0]) < math.dist(ici, lieux[moi["team"]])
+                a, b = lieux[moi["team"]], adverses[0]
+                avance = math.dist(ici, a) - math.dist(ici, b) > MILIEU * math.dist(a, b)
         erreurs = []
         if t >= FIN_DE_LANE and allies is not None:
             if allies == 0 and avance:  # seul de son côté de la carte, mourir n'est pas plus fréquent
@@ -197,14 +199,18 @@ def nom_objectif(numero):
     return "Shrine" if numero in (10, 11) else "Base Guardian"
 
 
+def avances(info, moi):
+    """[instant, souls de ton équipe moins souls de la leur], à chaque relevé."""
+    return [[t, sum(releve(j, t) * (1 if j["team"] == moi["team"] else -1) for j in info["players"])]
+            for t in (s["time_stamp_s"] for s in moi.get("stats") or [])]
+
+
 def tournant(info, moi, morts):
     """Le moment où l'avance de souls a le plus chuté, et ce qui s'y est passé."""
-    def avance(t):
-        return sum(releve(j, t) * (1 if j["team"] == moi["team"] else -1) for j in info["players"])
-    instants = [s["time_stamp_s"] for s in moi.get("stats") or []]
-    if len(instants) < 2:
+    releves = avances(info, moi)
+    if len(releves) < 2:
         return None
-    ecarts = [avance(t) for t in instants]
+    instants, ecarts = zip(*releves)
     k = min(range(1, len(instants)), key=lambda k: ecarts[k] - ecarts[k - 1])
     if ecarts[k] >= ecarts[k - 1]:
         return None
@@ -271,6 +277,7 @@ def analyser(partie, compte, noms):
         "courbe": [[s["time_stamp_s"], s.get("net_worth") or 0,
                     round(statistics.mean(releve(j, s["time_stamp_s"]) for j in equipe if j is not moi))]
                    for s in moi.get("stats") or []] if coequipiers else [],
+        "avances": avances(info, moi),
         "degats_subis": degats_subis(info, moi["player_slot"], noms),
         "mesures": mesures, "tournant": None if victoire else tournant(info, moi, miennes),
         "morts": [{**m, "temps": horodatage(m["seconde"]),

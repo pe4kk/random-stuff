@@ -176,11 +176,11 @@ def choisir(onglets, faits, erreurs, deja=()):
             rangs = [i for i, p in enumerate(erreurs) if p["mesure"] in r.get("pour", [])]
             if o["nom"] == "lane" and f.get("minute", 0) > 12:
                 continue  # un conseil de lane n'aide plus à 30 minutes
-            if erreurs and not rangs and r.get("pour"):
-                continue  # il corrige une autre erreur que celles de cette mort
+            if erreurs and 0 not in rangs and r.get("pour"):
+                continue  # il corrige autre chose que la cause affichée en grand
             if not justes and (not rangs or r.get("quand")):  # « quand » écrit mais faux : ce n'est pas le sujet
                 continue
-            note = 10 * max(justes, default=0) + ((12, 8, 4)[min(rangs)] if rangs else 0) + 4 * o["heros"]
+            note = 10 * max(justes, default=0) + 4 * o["heros"] + sum((0, 8, 4)[i] for i in rangs)
             notes.append((0 not in rangs, 15 * deja.count(r["titre"]) - note, n, o["nom"], r["titre"]))
     if not notes:
         return None

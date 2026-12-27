@@ -34,10 +34,13 @@ function vignetteSvg(adresse, x, y, l, h = l, plus = {}) {
 }
 const texteSvg = (t, x, y, plus = {}) => trait("text", {x, y, "text-anchor": "middle", class: "t", ...plus}, String(t));
 
+// Trois cadrages de la même rue : x, y, largeur, hauteur.
+const RUES = [[330, 62, 1268, 420], [-250, 40, 1268, 420], [60, 105, 1000, 332]];
 // Sans carte, une scène mesure 100 sur 70 et se passe dans une vraie rue du jeu, contre une façade, ou vue du dessus.
 const DECORS = {
-  rue: h => [vignetteSvg(`${BASE}shop/images/main_menu/bg_city.webp`, 330, 62, 1268, 420), trait("rect", {width: L, height: h, fill: "#10171a", opacity: .5})],
-  facade: h => [vignetteSvg(`${BASE}shop/images/main_menu/three_lane_map_db_image.webp`, 40, 110, 960, 320), trait("rect", {width: L, height: h, fill: "#10171a", opacity: .55})],
+  rue: (h, n) => [vignetteSvg(`${BASE}shop/images/main_menu/bg_city.webp`, ...RUES[n % RUES.length]), trait("rect", {width: L, height: h, fill: "#10171a", opacity: .5})],
+  facade: (h, n) => [vignetteSvg(`${BASE}shop/images/main_menu/${n % 2 ? "background_nyc_cityscape_bw" : "three_lane_map_db_image"}.webp`, ...(n % 2 ? [n % 4 > 1 ? 330 : -10, 60, 1010, 568] : [40, 110, 960, 320])),
+    trait("rect", {width: L, height: h, fill: n % 2 ? "#1c2f38" : "#10171a", opacity: .55})],
   dessus: h => [trait("rect", {width: L, height: h, fill: "#2a3438"}), ...[12, h - 12].map(y => trait("line", {x1: 0, x2: L, y1: y, y2: y, stroke: "#5d6d70", "stroke-width": 3})),
     trait("line", {x1: 0, x2: L, y1: h / 2, y2: h / 2, stroke: "#4c5a5e", "stroke-width": 3, "stroke-dasharray": "18 16"})],
 };
@@ -51,22 +54,31 @@ function ecarter(points, mini) {
 }
 // Une scène : un bout de la vraie carte (vue : centre et largeur), ou un décor.
 function scene(s, ctx) {
+  // Un conseil à deux héros nommés : si tu joues celui dessiné en allié, « TOI » change de place.
+  if (s.pions?.some(p => p[0] === "toi" && p[3] && p[3] !== ctx.heros) && s.pions.some(p => p[0] === "allie" && p[3] === ctx.heros)) {
+    const echange = x => x.map(([genre, ...p]) => [genre.replace(/toi|allie/, q => q === "toi" ? "allie" : "toi"), ...p]);
+    s = {...s, pions: echange(s.pions), fleches: echange(s.fleches ?? [])};
+  }
   const id = `s${++numeroSvg}`, nombre = v => Number(v) || 0;
   const H = nombre(s.hauteur) || 250;
   const vue = Array.isArray(s.vue) ? s.vue.map(nombre) : null;
   const e = vue ? L / vue[2] : L / 100;
-  const X = x => vue ? (nombre(x) - vue[0]) * e + L / 2 : nombre(x) * e;
-  const Y = y => vue ? (nombre(y) - vue[1]) * e + H / 2 : nombre(y) * e;
+  // Ta base est toujours en bas : pour l'autre équipe, toute la carte fait demi-tour.
+  const sens = vue && ctx.equipe === 1 ? -1 : 1;
+  const X = x => vue ? sens * (nombre(x) - vue[0]) * e + L / 2 : nombre(x) * e;
+  const Y = y => vue ? sens * (nombre(y) - vue[1]) * e + H / 2 : nombre(y) * e;
   const svg = trait("svg", {viewBox: `0 0 ${L} ${H}`, class: "scene", role: "img", "aria-label": s.legende || "Schéma"});
   const defs = trait("defs", {}), dessin = trait("g", {});
   for (const [nom, c] of Object.entries(COULEURS))
     defs.append(trait("marker", {id: `${id}-${nom}`, viewBox: "0 0 10 10", refX: 7, refY: 5, markerWidth: 4.2, markerHeight: 4.2, orient: "auto-start-reverse"},
       trait("path", {d: "M0 0 10 5 0 10Z", fill: c})));
+  defs.append(trait("pattern", {id: `${id}-brique`, width: 22, height: 14, patternUnits: "userSpaceOnUse"}, trait("rect", {width: 22, height: 14, fill: "#5e4338"}),
+    trait("path", {d: "M0 0H22M0 7H22M6 0V7M17 7V14", stroke: "#432e26", "stroke-width": 1.4, fill: "none"})));
   svg.append(defs, trait("rect", {width: L, height: H, fill: "#343f43"}), dessin);
   const mettre = (...x) => dessin.append(...x.filter(Boolean));
 
   if (vue) {
-    mettre(trait("image", {href: CARTE, x: X(0), y: Y(0), width: e, height: e}));
+    mettre(trait("image", {href: CARTE, x: L / 2 - vue[0] * e, y: H / 2 - vue[1] * e, width: e, height: e, transform: sens < 0 ? `rotate(180 ${L / 2} ${H / 2})` : null}));
     const t = ctx.terrain ?? {}, calques = s.calques ?? ["lanes", "structures"];
     const dedans = ([x, y]) => X(x) > -20 && X(x) < L + 20 && Y(y) > -20 && Y(y) < H + 20;
     if (calques.includes("lanes")) for (const [nom, ligne] of Object.entries(t.lanes ?? {}))
@@ -87,9 +99,10 @@ function scene(s, ctx) {
         genre === "patron" ? vignetteSvg(imageDuJeu("patron"), X(x), Y(y), 25) : vignetteSvg(imageDuJeu(genre === "walker" ? "t2" : "t1"), X(x), Y(y), 15));
     }
   }
-  if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H));
+  if (!vue) mettre(...(DECORS[s.decor] ?? DECORS.rue)(H, ctx.variante ?? 0));
   for (const [x, y, l, h, nom] of s.murs ?? []) mettre(
-    trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, rx: 3, fill: "#5b4238", stroke: "#8a6a5b"}),
+    trait("rect", {x: X(x), y: Y(y), width: nombre(l) * e, height: nombre(h) * e, fill: `url(#${id}-brique)`, stroke: "#2b1f1a", "stroke-width": 1.5}),
+    s.decor === "facade" ? trait("rect", {x: X(x) - 2, y: Y(y) - 2, width: nombre(l) * e + 4, height: 6, rx: 1, fill: "#b79a86"}) : null,
     nom ? texteSvg(nom, X(nombre(x) + nombre(l) / 2), Y(nombre(y) + nombre(h) / 2) + 4, {class: "t doux"}) : null);
   for (const [ton, x, y, r, nom] of s.zones ?? []) mettre(
     trait("circle", {cx: X(x), cy: Y(y), r: nombre(r) * e, fill: COULEURS[ton] ?? COULEURS.neutre, "fill-opacity": .2, stroke: COULEURS[ton] ?? COULEURS.neutre, "stroke-width": 2, "stroke-dasharray": "5 4"}),
@@ -105,9 +118,9 @@ function scene(s, ctx) {
         "stroke-dasharray": tir ? "2 7" : null, "marker-end": `url(#${id}-${COULEURS[qui] ? qui : "neutre"})`}));
   }
   let a = 0, n = 0;
-  const pions = (s.pions ?? []).map(([genre, x, y, nom, taille]) => ({genre, nom, x: X(x), y: Y(y), r: (nombre(taille) || 1) * (vue ? 16 : 21)}));
+  const pions = (s.pions ?? []).map(([genre, x, y, nom, taille, vie]) => ({genre, nom, vie, x: X(x), y: Y(y), r: (nombre(taille) || 1) * (vue ? 16 : 21)}));
   if (vue) ecarter(pions.filter(p => p.genre !== "image" && !p.genre.startsWith("sbires")), 33);
-  for (const {genre, nom, x: px, y: py, r} of pions) {
+  for (const {genre, nom, vie, x: px, y: py, r} of pions) {
     if (genre === "?") { mettre(trait("rect", {x: px - 13, y: py - 13, width: 26, height: 26, rx: 5, fill: "#2a1f1d", stroke: COULEURS.ennemi, "stroke-width": 2, "stroke-dasharray": "4 3"}), texteSvg("?", px, py + 7, {class: "t gros"})); continue; }
     if (genre === "image") {
       mettre(vignetteSvg(ctx.icones?.[nom] ?? imageDuJeu(nom), px, py, 2 * r)); continue;
@@ -126,7 +139,9 @@ function scene(s, ctx) {
     defs.append(trait("clipPath", {id: decoupe}, forme({})));
     mettre(forme({fill: "#4a6067"}), vignetteSvg(ctx.portraits?.[heros], px, py, 2 * r, 2 * r, {"clip-path": `url(#${decoupe})`}),
       forme({fill: "none", stroke: COULEURS[camp], "stroke-width": camp === "toi" ? 3.5 : 2.5}),
-      camp === "toi" ? texteSvg("TOI", px, py + r + 13, {class: "t toi"}) : null);
+      camp === "toi" ? texteSvg("TOI", px, Math.min(H - 4, py + r + 13), {class: "t toi"}) : null);
+    if (vie != null) mettre(trait("rect", {x: px - 20, y: py - r - 13, width: 40, height: 8, rx: 2, fill: "#10171a", stroke: "#f0eadc", "stroke-width": 1}),
+      trait("rect", {x: px - 19, y: py - r - 12, width: 38 * nombre(vie) / 100, height: 6, rx: 1, fill: vie < 35 ? COULEURS.ennemi : COULEURS.bien}));
   }
   for (const [x, y, nom] of s.numeros ?? []) mettre(
     trait("circle", {cx: X(x), cy: Y(y), r: 10, fill: COULEURS.toi}), texteSvg(nom, X(x), Y(y) + 5, {class: "t nuit"}));
@@ -143,13 +158,15 @@ function icone(nom, ctx, taille = 44) {
   if (nom === "bonus") return el("span", "case bonus", "+");  // le bonus du pont est une boule violette sans icône officielle
   if (nom.endsWith("camp")) nom = "monstre";  // l'icône de la minimap serait minuscule
   const visage = ctx.portraits?.[nom], adresse = ctx.icones?.[nom] ?? imageDuJeu(nom) ?? visage;
-  const i = image(adresse, taille, "icone");
+  const i = image(adresse, nom === "coffre" ? 1.6 * taille : taille, "icone");  // le jeu l'entoure de beaucoup de vide
   return el("span", visage ? "case visage" : "case", i ?? "");
 }
 
+// Les deux scènes d'un conseil gardent le même décor ; d'un conseil à l'autre, il change.
+const varier = (s, ctx, dessiner) => dessiner({...ctx, variante: ctx.variante ?? [...(s.scenes[0].legende ?? "")].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7)});
 const GENRES = {
   // Une ou deux scènes côte à côte.
-  scenes: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", scene(x, ctx), legende(x)))),
+  scenes: (s, ctx) => el("div", "scenes", ...varier(s, ctx, c => s.scenes.map(x => el("figure", x.ton ?? "", scene(x, c), legende(x))))),
   // Un enchaînement : combo, liste à cocher, étapes.
   suite: (s, ctx) => el("ol", "suite", ...s.etapes.map(([nom, titre, texte, touche]) =>
     el("li", "", icone(nom, ctx, 64), el("b", "", titre), texte ? el("span", "", texte) : null, touche ? el("kbd", "", touche) : null))),
@@ -172,14 +189,14 @@ const GENRES = {
   duel: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => {
     const camp = (liste, nom) => el("div", `camp ${nom}`, ...liste.map(([heros, vie]) => {
       const barre = el("i", ""); barre.style.width = `${vie}%`;
-      return el("div", "combattant", image(ctx.portraits?.[heros === "toi" ? ctx.heros : heros], 52, ""), el("span", "vie", barre), el("small", "", heros === "toi" ? "Toi" : `${vie} %`));
+      return el("div", heros === "toi" ? "combattant moi" : "combattant", image(ctx.portraits?.[heros === "toi" ? ctx.heros : heros], 52, ""), el("span", "vie", barre), el("small", "", heros === "toi" ? "Toi" : `${vie} %`));
     }));
     return el("figure", x.ton ?? "", el("div", "duel", camp(x.nous, "nous"), el("b", "contre", x.signe ?? "contre"), camp(x.eux, "eux")), legende(x));
   })),
   // Problème, puis réponse.
   choix: (s, ctx) => el("div", "choix", ...s.lignes.map(([nom, si, reponse, alors]) => el("div", "", icone(nom, ctx, 34), el("span", "", si), el("i", "", "→"), icone(reponse, ctx, 44), el("b", "", alors)))),
   // Des crans pleins ou vides : endurance, recharges.
-  jauge: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", el("div", "crans", ...Array.from({length: x.total}, (_, i) => el("i", i < x.plein ? "plein" : ""))), legende(x)))),
+  jauge: (s, ctx) => el("div", "scenes", ...s.scenes.map(x => el("figure", x.ton ?? "", el("div", x.qui && x.qui !== "toi" ? "crans eux" : "crans", image(ctx.portraits?.[!x.qui || x.qui === "toi" ? ctx.heros : x.qui], 52, "portrait"), ...Array.from({length: x.total}, (_, i) => el("i", i < x.plein ? "plein" : ""))), legende(x)))),
 };
 function schema(s, ctx) {
   try { return Object.hasOwn(GENRES, s?.type) ? el("div", "schema", GENRES[s.type](s, ctx), s.type !== "scenes" && s.type !== "duel" && s.type !== "jauge" && s.scenes ? GENRES.scenes(s, ctx) : null) : null; }
@@ -188,7 +205,7 @@ function schema(s, ctx) {
 // Une petite image pour reconnaître un conseil replié : sa bonne scène, ou ses premières icônes.
 function apercu(s, ctx) {
   try {
-    if (s?.type === "scenes") return el("span", "apercu", scene(s.scenes.find(x => x.ton === "bien") ?? s.scenes[0], ctx));
+    if (s?.type === "scenes") return el("span", "apercu", ...varier(s, ctx, c => [scene(s.scenes.find(x => x.ton === "bien") ?? s.scenes[0], c)]));
     const noms = {suite: () => s.etapes.map(e => e[0]), frise: () => s.moments.map(e => e[1]), choix: () => s.lignes.map(e => e[2]), paliers: () => s.colonnes.flatMap(e => e[1]),
       duel: () => { const x = s.scenes.find(x => x.ton === "bien") ?? s.scenes[0]; return [...x.nous, ...x.eux].map(e => e[0] === "toi" ? ctx.heros : e[0]); }}[s?.type]?.();
     return noms ? el("span", "apercu", ...noms.slice(0, 4).map(n => icone(n, ctx, noms.length > 3 ? 30 : 36))) : s?.type === "jauge" ? el("span", "apercu", GENRES.jauge({scenes: [{...s.scenes[0], legende: "", ton: null}]}, ctx)) : null;

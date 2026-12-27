@@ -26,7 +26,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const horloge = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const jour = p => new Date(p.date * 1000).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"});
 
-// Les mots du jeu, expliqués au survol.
+// Les mots du jeu, expliqués au survol, au toucher et au clavier.
 const LEXIQUE = {
   Walker: "La deuxième structure d'une lane, une grosse machine qui marche sur place", Guardian: "La première structure d'une lane",
   Shrine: "Les deux structures qui protègent le Patron, dans la base", Patron: "La structure finale : la détruire gagne la partie",
@@ -39,7 +39,8 @@ function riche(texte) {
     if (i % 2 === 0) return m;
     if (vus.has(m)) return m;
     vus.add(m);
-    const a = el("abbr", "", m); a.title = LEXIQUE[m] ?? LEXIQUE[m.slice(0, -1)]; return a;
+    const a = el("abbr", "", m), sens = LEXIQUE[m] ?? LEXIQUE[m.slice(0, -1)];
+    a.dataset.sens = sens; a.tabIndex = 0; a.setAttribute("aria-label", `${m} : ${sens}`); return a;
   });
 }
 
@@ -95,9 +96,10 @@ function plier(id, titre, ...contenu) {
 }
 // Mène au conseil exact, le montre, et permet de revenir où on était.
 function versConseil(onglet, titre, texte = titre) {
-  return bouton("lien", () => {
-    retour = {ouvert, y: scrollY};
-    ouvrir(onglet);
+  const b = bouton("lien", () => {
+    const freres = [...document.querySelectorAll("[data-vers]")].filter(x => x.dataset.vers === titre);
+    if (onglet !== ouvert) retour = {ouvert, y: scrollY, titre, rang: freres.indexOf(b)};
+    aller(onglet);
     const c = [...document.querySelectorAll("#conseils [data-titre]")].find(c => c.dataset.titre === titre);
     if (c) {
       c.open = true;
@@ -106,6 +108,8 @@ function versConseil(onglet, titre, texte = titre) {
       setTimeout(() => c.classList.remove("montre"), 2500);
     }
   }, texte);
+  b.dataset.vers = titre;
+  return b;
 }
 function trouver(conseil) {
   return etat.onglets.find(o => o.nom === conseil?.onglet)?.regles.find(r => r.titre === conseil.titre);
@@ -137,27 +141,32 @@ function objectif(d, reduit = false) {
 
 // ---------------------------------------------------------------- morts
 
+const tourner = (p, v) => p.sud === false ? 1 - v : v;  // ta base est toujours dessinée en bas
 const camp = p => p.sud === false ? 1 : 0;  // l'équipe 0 a sa base en bas de la carte
 // Les morts sur la vraie carte : le portrait de qui t'a tué, numéroté.
 function carteDesMorts(p, choisie, choisir) {
-  const vues = p.morts.map((m, i) => ({m, i, x: m.carte?.[0], y: m.carte?.[1]})).filter(v => v.m.carte);
+  const vues = p.morts.map((m, i) => ({m, i, x: m.carte && tourner(p, m.carte[0]), y: m.carte && tourner(p, m.carte[1])})).filter(v => v.m.carte);
+  const vraies = vues.map(v => [v.x, v.y]);
   if (!vues.length) return null;
   const m = p.morts[choisie], zoom = m?.carte && m.autour?.length;
   if (zoom) {
-    const bouts = [m.carte, ...m.autour.map(a => [a[2], a[3]])], largeur = 0.3;
+    const largeur = 0.3;
     const cx = Math.min(1.02 - largeur / 2, Math.max(largeur / 2 - .02, m.carte[0])), cy = Math.min(1.02 - largeur / 2, Math.max(largeur / 2 - .02, m.carte[1]));
     const s = scene({vue: [cx, cy, largeur], hauteur: 360, legende: `Ta mort à ${m.temps}, avec les joueurs autour`,
       pions: [...m.autour.map(([h, allie, x, y]) => [allie ? "allie" : "ennemi", x, y, h, .8]), ["toi", ...m.carte, p.heros, .9]]}, {...contexte(p.heros), equipe: camp(p)});
     return el("figure", "carte", s, el("figcaption", "", el("span", "", `${m.temps} : le moment de ta mort`), bouton("lien", () => choisir(null), "Voir toutes tes morts")));
   }
-  ecarter(vues, .098);
+  for (let i = 0; i < 12; i++) {  // les épingles ne se cachent ni entre elles, ni le nom des bases
+    ecarter(vues, .098);
+    for (const v of vues) if (Math.abs(v.x - (v.y > .5 ? .4405 : .5595)) < .15) v.y = Math.min(.875, Math.max(.125, v.y));
+  }
   const s = scene({vue: [.5, .5, 1], hauteur: 360, legende: "Carte de tes morts, numérotées dans l'ordre",
-    textes: [[.4405, .965, p.sud === false ? "LEUR BASE" : "TA BASE", p.sud === false ? "ennemi" : "allie"], [.5595, .055, p.sud === false ? "TA BASE" : "LEUR BASE", p.sud === false ? "allie" : "ennemi"]]},
+    textes: [[.4405, .965, "TA BASE", "allie"], [.5595, .055, "LEUR BASE", "ennemi"]].map(([x, y, ...t]) => [tourner(p, x), tourner(p, y) + (p.sud === false ? -.02 : 0), ...t])},
   {...contexte(p.heros), equipe: camp(p)});
-  for (const v of vues) {
-    const X = v.x * L, Y = v.y * L;
+  for (const [k, v] of vues.entries()) {
+    const X = v.x * L, Y = v.y * L, [vx, vy] = vraies[k];
     const g = trait("g", {class: "epingle"}, trait("title", {}, `${v.i + 1}. ${v.m.temps}, tué par ${v.m.tueur}`));
-    if (Math.hypot(v.x - v.m.carte[0], v.y - v.m.carte[1]) > .02) g.append(trait("line", {x1: X, y1: Y, x2: v.m.carte[0] * L, y2: v.m.carte[1] * L, stroke: "#fff", "stroke-width": 1.5}), trait("circle", {cx: v.m.carte[0] * L, cy: v.m.carte[1] * L, r: 3, fill: "#fff"}));
+    if (Math.hypot(v.x - vx, v.y - vy) > .02) g.append(trait("line", {x1: X, y1: Y, x2: vx * L, y2: vy * L, stroke: "#fff", "stroke-width": 1.5}), trait("circle", {cx: vx * L, cy: vy * L, r: 3, fill: "#fff"}));
     g.append(trait("rect", {x: X - 15, y: Y - 15, width: 30, height: 30, rx: 5, fill: "#4a6067", stroke: COULEURS.ennemi, "stroke-width": 2.5}));
     const i = vignetteSvg(etat.images?.heros?.[v.m.tueur], X, Y, 27); if (i) g.append(i);
     g.append(trait("circle", {cx: X + 13, cy: Y - 13, r: 8, fill: COULEURS.toi}), texteSvg(v.i + 1, X + 13, Y - 9, {class: "t nuit"}));
@@ -180,7 +189,7 @@ function morts(p) {
   };
   p.morts.forEach((m, i) => {
     const plus = el("div", "plus", ...m.points.map(q => el("p", "", el("b", "", `${q.titre}. `), q.texte)),
-      m.allies == null ? null : el("p", "note", `${pluriel(m.allies, "allié")} et ${pluriel(m.ennemis, "ennemi")} à moins de 35 m.`),
+      m.allies == null ? null : el("p", "note", `${m.allies ? pluriel(m.allies, "allié") : "Aucun allié"} et ${pluriel(m.ennemis, "ennemi")} à moins de 35 m.`),
       m.conseil ? el("p", "", "Le conseil : ", versConseil(m.conseil.onglet, m.conseil.titre)) : null);
     liste.append(el("li", "", bouton("ouvre", () => montrer(liste.children[i].classList.contains("choisie") ? null : i),
       el("span", "numero", String(i + 1)), portrait(m.tueur, 40), el("span", "", el("b", "", `${m.temps}, ${m.tueur}`), el("small", "", m.lieu ?? "")), constat(m)), plus));
@@ -192,7 +201,7 @@ function morts(p) {
 // ---------------------------------------------------------------- graphiques
 
 const enSecondes = t => t.split(":").reduce((n, x) => 60 * n + Number(x), 0);
-// Tes souls contre la moyenne de tes coéquipiers, avec tes morts et le tournant de la partie.
+// Tes souls contre la moyenne de tes coéquipiers, avec tes morts.
 function courbe(p) {
   if ((p.courbe?.length ?? 0) < 4) return null;
   const W = innerWidth < 700 ? 400 : 760, HT = 250, g = 38, d = 96, h = 16, b = 26, fin = p.courbe.at(-1)[0], max = Math.max(...p.courbe.flatMap(c => [c[1], c[2]])) * 1.05;
@@ -201,10 +210,6 @@ function courbe(p) {
   const pas = [5000, 10000, 20000].find(x => max / x < 6) ?? 40000;
   for (let v = 0; v < max; v += pas) s.append(trait("line", {x1: g, x2: W - d, y1: Y(v), y2: Y(v), class: "grille"}), texteSvg(v ? `${v / 1000}k` : "0", g - 8, Y(v) + 4, {"text-anchor": "end", class: "axe"}));
   for (let t = 0; t <= fin; t += W < 500 ? 1200 : 600) s.append(texteSvg(`${t / 60} min`, X(t), HT - 6, {class: "axe"}));
-  if (p.tournant) {
-    const [a, z] = [p.tournant.debut, p.tournant.fin].map(enSecondes);
-    s.append(trait("rect", {x: X(a), y: h, width: X(z) - X(a), height: HT - h - b, fill: COULEURS.mal, opacity: .16}), texteSvg("Tournant", (X(a) + X(z)) / 2, h + 12, {class: "axe fort"}));
-  }
   const pts = [[0, 0, 0], ...p.courbe];
   for (const [i, c] of [[2, COULEURS.allie], [1, COULEURS.toi]]) s.append(trait("polyline", {points: pts.map(q => `${X(q[0])},${Y(q[i])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round"}));
   const a = t => { const i = Math.max(1, pts.findIndex(q => q[0] >= t)), [u, v] = [pts[i - 1], pts[i]], f = (t - u[0]) / (v[0] - u[0]); return [1, 2].map(k => u[k] + f * (v[k] - u[k])); };
@@ -224,17 +229,33 @@ function courbe(p) {
     bulle.style.left = `${Math.min(76, Math.max(12, 100 * X(t) / W))}%`;
   });
   s.addEventListener("pointerleave", () => { bulle.hidden = true; trace.setAttribute("visibility", "hidden"); });
-  return el("section", "tuile large", el("h3", "", "Tes souls pendant la partie"), el("p", "note", "Les numéros sont tes morts."), boite);
+  return el("section", "tuile large", el("h3", "", "Tes souls pendant la partie"), p.morts.length ? el("p", "note", "Les numéros sont tes morts.") : null, boite);
+}
+// L'avance de souls de ton équipe : au-dessus de zéro vous menez, en dessous vous êtes menés.
+function avance(p) {
+  if ((p.avances?.length ?? 0) < 4 || !p.tournant) return null;
+  const W = 440, HT = 190, g = 44, h = 12, b = 24, pts = [[0, 0], ...p.avances], fin = pts.at(-1)[0];
+  const haut = Math.max(1000, ...pts.map(q => q[1])) * 1.12, bas = Math.min(-1000, ...pts.map(q => q[1])) * 1.12;
+  const X = t => g + (W - g - 12) * t / fin, Y = v => h + (HT - h - b) * (haut - v) / (haut - bas), k = v => `${v > 0 ? "+" : "−"}${nombre(Math.abs(v) / 1000)}k`;
+  const [a, z] = [p.tournant.debut, p.tournant.fin].map(enSecondes), [min, max] = [Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[1]))];
+  const s = trait("svg", {viewBox: `0 0 ${W} ${HT}`, class: "courbe", role: "img", "aria-label": `Avance de souls de ton équipe : au mieux ${nombre(max)}, à la fin ${nombre(pts.at(-1)[1])}`},
+    trait("rect", {x: X(a), y: h, width: X(z) - X(a), height: HT - h - b, fill: COULEURS.mal, opacity: .2}),
+    trait("line", {x1: g, x2: W - 12, y1: Y(0), y2: Y(0), class: "repere"}), texteSvg("0", g - 8, Y(0) + 4, {"text-anchor": "end", class: "axe"}));
+  for (const v of [min, max]) if (Math.abs(v) >= 1000 && Math.abs(Y(v) - Y(0)) > 14) s.append(texteSvg(k(v), g - 8, Y(v) + 4, {"text-anchor": "end", class: "axe"}));
+  for (let t = 600; t <= fin; t += 600) s.append(texteSvg(`${t / 60} min`, X(t), HT - 6, {class: "axe"}));
+  s.append(trait("polyline", {points: pts.map(q => `${X(q[0])},${Y(q[1])}`).join(" "), fill: "none", stroke: "#f0eadc", "stroke-width": 2, "stroke-linejoin": "round"}));
+  for (const [t, v] of [[a, p.tournant.avant], [z, p.tournant.apres]]) s.append(trait("circle", {cx: X(t), cy: Y(v), r: 5, fill: v >= 0 ? COULEURS.bien : COULEURS.mal, stroke: "#192225", "stroke-width": 2}));
+  return el("div", "graphique", s);
 }
 const SOURCES = {sbires: ["Sbires", "sbire"], jungle: ["Jungle", "monstre"], caisses: ["Caisses", "caisse"], kills: ["Kills", "crane"], structures: ["Structures", "walker"]};
 JEU.crane = "shop/images/minimap/boss_marker_neutral";
 function origine(p) {
   const s = Object.entries(p.souls ?? {}).filter(([, v]) => v[0] || v[1]);
   if (!s.length) return null;
-  const pire = s.filter(([k, v]) => k !== "kills" && v[1] - v[0] >= 1000 && v[0] < .75 * v[1]).sort((a, b) => (a[1][0] - a[1][1]) - (b[1][0] - b[1][1]))[0];
+  const pire = s.filter(([, v]) => v[1] - v[0] >= 1000 && v[0] < .75 * v[1]).sort((a, b) => (a[1][0] - a[1][1]) - (b[1][0] - b[1][1]))[0];
   const max = Math.max(...s.flatMap(([, v]) => v));
   return el("section", "tuile", el("h3", "", "D'où viennent tes souls"),
-    el("p", "note", pire ? `Il te manque surtout : ${SOURCES[pire[0]][0].toLowerCase()} (${nombre(pire[1][1] - pire[1][0])} de moins que tes coéquipiers).` : "Rien d'anormal face à tes coéquipiers."),
+    el("p", "note", pire ? `Le plus gros manque : ${SOURCES[pire[0]][0].toLowerCase()}, ${nombre(pire[1][1] - pire[1][0])} souls de moins que tes coéquipiers.` : "Aucun gros manque face à tes coéquipiers."),
     el("div", "origines", ...s.map(([k, [moi, eux]]) => {
       const i = el("i", "toi"), r = el("em", ""); i.style.width = `${100 * moi / max}%`; r.style.left = `${100 * eux / max}%`;
       const e = el("div", "", image(imageDuJeu(SOURCES[k][1]), 24, ""), el("span", "", SOURCES[k][0]), el("span", "piste", i, r), el("b", "", nombre(moi)));
@@ -257,15 +278,16 @@ function degats(p) {
 
 // ---------------------------------------------------------------- une partie
 
-function recit(t) {
+function recit(p) {
+  const t = p.tournant;
   if (!t) return null;
   const s = n => `${n >= 0 ? "+" : "−"}${nombre(Math.abs(n))}`;
   const faits = [`${pluriel(t.morts_equipe, "mort")} dans ton équipe${t.mes_morts.length ? `, dont toi à ${t.mes_morts.join(" et ")}` : ", mais pas toi"}`];
-  if (t.perdus.length) faits.push(`${pluriel(t.perdus.length, "structure")} perdue${t.perdus.length > 1 ? "s" : ""} (${t.perdus.join(", ")})`);
+  if (t.perdus.length) faits.push(`${pluriel(t.perdus.length, "structure")} perdue${t.perdus.length > 1 ? "s" : ""} (${[...new Set(t.perdus)].map(x => { const n = t.perdus.filter(y => y === x).length; return x === "Patron" ? x : `${n} ${x}${n > 1 ? "s" : ""}`; }).join(", ")})`);
   if (t.mid_boss_adverse) faits.push("le Mid Boss pris par les ennemis");
   return el("section", "tuile tournant", el("h3", "", "Le tournant de la défaite"),
     el("div", "ecart", el("span", "", el("small", "", t.debut), el("b", t.avant >= 0 ? "bien" : "mal", s(t.avant))), el("i", "", "→"), el("span", "", el("small", "", t.fin), el("b", t.apres >= 0 ? "bien" : "mal", s(t.apres)))),
-    el("p", "note", "Écart de souls entre ton équipe et la leur."), el("ul", "", ...faits.map(f => el("li", "", ...riche(f)))));
+    avance(p), el("p", "note", "Souls de ton équipe moins souls de la leur. En rouge, le tournant."), el("ul", "", ...faits.map(f => el("li", "", ...riche(f)))));
 }
 // Le conseil qui répond le mieux à une mesure : celui du héros joué, sinon celui dont c'est le premier sujet.
 function lienPour(k, heros) {
@@ -291,7 +313,7 @@ function partie(p) {
   return [p.comptee ? null : el("p", "note", "Partie spéciale ou non comptée : elle n'entre pas dans ton profil ni dans ton objectif."),
     p.resume ? el("p", "resume", p.resume) : null,
     el("section", "tuile large", el("h3", "", "Tes morts"), morts(p)),
-    el("div", "tuiles", revue(p), recit(p.tournant), origine(p), degats(p)), courbe(p)].filter(Boolean);
+    el("div", "tuiles paires", revue(p), recit(p), origine(p), degats(p)), courbe(p)].filter(Boolean);
 }
 function rangee(p) {
   const pire = p.morts.flatMap(m => m.points.slice(0, 1).map(q => q.mesure)), compte = k => pire.filter(x => x === k).length;
@@ -328,26 +350,42 @@ function profil(d) {
 
 // ---------------------------------------------------------------- conseils
 
-// Une ligne par vidéo, qui s'ouvre à la bonne seconde.
-const liens = regle => el("p", "videos", ...regle.sources.map(s => {
-  const a = el("a", "", `▶ ${s.titre}, ${horloge(s.seconde)}`);
-  a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
-  a.target = "_blank"; a.rel = "noopener";
-  return a;
-}));
+// Une vignette par vidéo, et un lien par passage, à la bonne seconde.
+function liens(regle) {
+  const videos = {};
+  for (const s of regle.sources) (videos[s.video] ??= []).push(s);
+  const lien = (s, classe, ...contenu) => {
+    const a = el("a", classe, ...contenu);
+    a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(s.video)}&t=${Number(s.seconde)}s`;
+    a.target = "_blank"; a.rel = "noopener";
+    return a;
+  };
+  return el("div", "videos", ...Object.values(videos).map(passages => {
+    const [s] = passages, vue = image(`https://i.ytimg.com/vi/${encodeURIComponent(s.video)}/mqdefault.jpg`, 128, "", ""), v = lien(s, "vignette", vue, el("i", "", "▶"));
+    vue.height = 72; v.setAttribute("aria-label", `Voir ${s.titre} à ${horloge(s.seconde)}`);
+    return el("div", "", v, el("span", "", el("b", "", s.titre), el("span", "", "Voir à ", ...passages.flatMap((q, i) => [i ? ", " : "", lien(q, "", horloge(q.seconde))]))));
+  }));
+}
 function detail(r, ctx) {
   const dessins = r.schema ? JSON.stringify(r.schema) : "", objets = (r.objets ?? []).filter(([nom]) => !dessins.includes(`"${nom}"`));
-  return [schema(r.schema, ctx), el("div", "mots", el("p", "faire", ...riche(r.quoi_faire)), r.details ? el("p", "", ...riche(r.details)) : null,
-    objets.length ? el("div", "objets", ...objets.map(([nom, , adresse]) => el("span", "", image(adresse, 30), nom))) : null,
-    el("p", "erreur", el("b", "", "✗ Erreur fréquente"), ...riche(r.erreur)), liens(r))].filter(Boolean);
+  return [schema(r.schema, ctx), el("div", "mots", el("div", "", el("p", "faire", ...riche(r.quoi_faire)), r.details ? el("p", "", ...riche(r.details)) : null,
+    objets.length ? el("div", "objets", ...objets.map(([nom, , adresse]) => el("span", "", image(adresse, 30), nom))) : null),
+    el("div", "", el("p", "erreur", el("b", "", "✗ Erreur fréquente"), ...riche(r.erreur)))), liens(r)].filter(Boolean);
 }
-function conseils(d, o) {
-  const heros = o.heros ? o.titre : monHeros(), ctx = r => contexte(heros, r.icones);
+// Un enchaînement se lit en largeur : le texte passe dessous.
+const corps = (r, ctx) => el("div", ["scenes", "duel", "jauge"].includes(r.schema?.type) && r.schema.scenes.length < 3 ? "corps" : "corps large", ...detail(r, ctx));
+// Ce qui compte pour toi : ton point faible, puis tes morts récentes.
+function classer(d) {
   const donnes = d.parties.flatMap(p => p.morts).map(m => m.conseil?.titre), reponses = r => donnes.filter(t => t === r.titre).length;
   const faibles = r => (r.pour ?? []).filter(k => d.profil[k]?.avis === "faible");
   const poids = r => 6 * faibles(r).length + reponses(r) + (r.pour ?? []).reduce((n, k) => n + d.parties.filter(p => p.revue.includes(k)).length, 0) / 10;
   const pourquoi = r => faibles(r).length ? `Ton point faible : ${faibles(r).map(k => MESURES[k].toLowerCase()).join(", ")}`
     : reponses(r) > 1 ? `Répond à ${reponses(r)} de tes morts récentes` : null;
+  return {poids, pourquoi};
+}
+function conseils(d, o) {
+  const heros = o.heros ? o.titre : monHeros(), ctx = r => contexte(heros, r.icones);
+  const {poids, pourquoi} = classer(d);
   const priorites = [...o.regles].sort((a, b) => poids(b) - poids(a)).slice(0, 3);
   const groupe = r => r.groupe ?? "Autres conseils";
   const groupes = [...new Set(o.regles.filter(r => !priorites.includes(r)).map(groupe))];
@@ -356,7 +394,7 @@ function conseils(d, o) {
   return [bandeau(o), el("nav", "puces", bouton("puce", () => $("priorites").scrollIntoView({block: "start"}), "Tes 3 priorités"), ...groupes.map(ancre)),
     Object.assign(el("h2", "", "Tes 3 priorités"), {id: "priorites"}),
     ...priorites.map((r, i) => {
-      const c = el("article", "priorite", el("header", "", el("span", "rang", String(i + 1)), el("div", "", pourquoi(r) ? el("p", "etiquette", pourquoi(r)) : null, el("h3", "", r.titre))), el("div", "corps", ...detail(r, ctx(r))));
+      const c = el("article", "priorite", el("header", "", el("span", "rang", String(i + 1)), el("div", "", pourquoi(r) ? el("p", "etiquette", pourquoi(r)) : null, el("h3", "", r.titre))), corps(r, ctx(r)));
       c.dataset.titre = r.titre; c.tabIndex = -1;
       return c;
     }),
@@ -366,7 +404,7 @@ function conseils(d, o) {
       return [titre, el("div", "grille", ...liste.map(r => {
         const c = el("details", "conseil", el("summary", "", apercu(r.schema, ctx(r)), el("span", "", el("b", "", r.titre), pourquoi(r) ? el("small", "etiquette", pourquoi(r)) : null)));
         c.dataset.titre = r.titre; c.dataset.id = r.titre;
-        c.addEventListener("toggle", () => { if (c.open && c.children.length === 1) c.append(el("div", "corps", ...detail(r, ctx(r)))); });
+        c.addEventListener("toggle", () => { if (c.open && c.children.length === 1) c.append(corps(r, ctx(r))); });
         return c;
       }))];
     }),
@@ -380,15 +418,37 @@ function bandeau(o) {
     ? jouees.length ? `${pluriel(jouees.length, "partie")} parmi tes 10 dernières, ${pluriel(gagnees, "victoire")}.` : "Aucune partie récente avec ce héros." : SOUS_TITRES[o.nom] ?? ""))].filter(Boolean));
   return b;
 }
+// Résumé des descriptions du jeu, pour les héros dont les conseils arrivent.
+const COMPETENCES = {
+  Violet: ["Dessine un trait d'encre. Utiliser une autre compétence recharge Flow State.", "Un pinceau qui avance tout seul : il ralentit, blesse, et vos glissades vont plus loin dans sa trace. Appuie encore pour le lancer d'un coup.",
+    "Garde l'ennemi en vue jusqu'à finir son portrait : il est étourdi. Ramasse le dessin, tu gagnes des statistiques pour toute la partie.", "Un cercle d'encre qui bloque la vue. Un ennemi qui en sort est ralenti et ne peut plus lancer de sorts."],
+};
+function competences(heros) {
+  const liste = etat.images?.competences?.[heros] ?? [];
+  return liste.length ? [el("h2", "", "Ses 4 compétences"), el("ol", "competences", ...liste.map(([nom, adresse], i) => el("li", "tuile", el("span", "case", image(adresse, 60, "icone") ?? ""), el("div", "", el("b", "", nom, " "), el("kbd", "", String(i + 1)), COMPETENCES[heros]?.[i] ? el("p", "", COMPETENCES[heros][i]) : null))))] : [];
+}
 function enPreparation(nom) {
-  return [bandeau({titre: nom, heros: true}), el("section", "tuile large", el("h3", "", `Les conseils ${nom} arrivent`),
-    el("p", "", `L'IA regarde de nouvelles vidéos chaque jour, et les guides ${nom} sont en tête de liste. Tu n'as rien à faire : l'onglet se remplira tout seul.`),
-    el("p", "", "En attendant, ces rubriques valent pour tous les héros : ", ...etat.onglets.filter(o => !o.heros).flatMap((o, i) => [i ? ", " : "", bouton("lien", () => { ouvrir(o.nom); scrollTo(0, 0); }, o.titre)]), "."))];
+  const jouees = etat.parties.filter(p => p.heros === nom && p.comptee), {poids, pourquoi} = classer(etat);
+  const mesures = ["structures", "degats", "participation"].filter(k => jouees.length && jouees.every(p => p.mesures[k]));
+  const moyenne = (k, i) => jouees.reduce((n, p) => n + p.mesures[k][i], 0) / jouees.length, nomme = r => JSON.stringify([r.quoi_faire, r.details]).includes(nom);
+  const trois = etat.onglets.filter(o => !o.heros).flatMap(o => o.regles).sort((a, b) => nomme(b) - nomme(a) || poids(b) - poids(a)).slice(0, 3);
+  return [bandeau({titre: nom, heros: true}), ...competences(nom),
+    ...(mesures.length ? [el("h2", "", `Tes chiffres avec ${nom}`), el("p", "note", `Moyenne sur ${jouees.length > 1 ? `${jouees.length} parties récentes` : "une partie récente"}, face à tes coéquipiers.`),
+      el("div", "tuiles", ...mesures.map(k => el("section", "tuile", comparaison(k, [moyenne(k, 0), moyenne(k, 1)]))))] : []),
+    el("h2", "", `Trois conseils pour commencer avec ${nom}`),
+    ...trois.map(r => { const c = el("article", "priorite", el("header", "", el("div", "", pourquoi(r) ? el("p", "etiquette", pourquoi(r)) : null, el("h3", "", r.titre))), corps(r, contexte(nom, r.icones))); c.dataset.titre = r.titre; c.tabIndex = -1; return c; }),
+    el("section", "tuile large", el("h3", "", `Bientôt : les conseils des meilleurs joueurs de ${nom}`), el("p", "", `L'IA regarde de nouvelles vidéos chaque jour, et les guides ${nom} sont en tête de liste. Cet onglet se remplira tout seul.`))];
 }
 
 // ---------------------------------------------------------------- en direct
 
 const COMPTEUR = {isolee: "seul en zone ennemie", inferiorite: "en infériorité", enchainee: "juste après ton retour", souls20: "avec trop de souls en poche", morts: "en restant blessé"};
+// Qui était à portée au moment de la mort. Des noms, jamais de position : la partie n'est pas finie.
+function presents(m) {
+  if (!m.autour?.length) return null;
+  const groupe = (classe, noms) => el("span", classe, ...noms.map(h => { const i = portrait(h, 48); if (i) { i.alt = h; i.title = h; } return i; }));
+  return el("div", "presents", groupe("nous", [m.heros, ...m.autour.filter(a => a[1]).map(a => a[0])]), el("b", "", "contre"), groupe("eux", m.autour.filter(a => !a[1]).map(a => a[0])));
+}
 function direct(d, tout) {
   if (!d?.partie) return [];
   const bloc = [el("div", "vivant", el("i", ""), el("b", "", "Partie en cours"), el("span", "", d.morts.length ? pluriel(d.morts.length, "mort") : "Tes morts s'afficheront ici, environ 35 secondes après."))];
@@ -401,8 +461,8 @@ function direct(d, tout) {
   const place = m.carte ? scene({vue: [m.carte[0], m.carte[1], .4], hauteur: 250, legende: `Ta mort, ${m.lieu ?? ""}`, pions: [["toi", ...m.carte, m.heros, 1.1]]}, {...contexte(m.heros), equipe: camp(m)}) : null;
   bloc.push(el("article", "derniere-mort", el("div", "mots", el("p", "sur", `Mort ${m.numero}, à ${m.temps}`),
     el("h2", "", premier?.titre ?? "Pas d'erreur évidente"), el("p", "faire", premier?.texte ?? "Combat perdu, ça arrive."),
-    el("p", "tueur", portrait(m.tueur, 36), `Tué par ${m.tueur}${m.lieu ? `, ${m.lieu}` : ""}`),
-    autres.length ? el("ul", "aussi", ...autres.map(q => el("li", "", el("b", "", q.titre), ` ${q.texte}`))) : null,
+    el("p", "tueur", portrait(m.tueur, 36), `Tué par ${m.tueur}${m.lieu ? `, ${m.lieu}` : ""}`), presents(m),
+    autres.length ? el("ul", "aussi", ...autres.map(q => el("li", "", el("b", "", `${q.titre}.`), ` ${q.texte}`))) : null,
     m.conseil ? el("p", "", "Le conseil : ", versConseil(m.conseil.onglet, m.conseil.titre)) : null), place ? el("figure", "carte", place) : null));
   if (r?.schema) bloc.push(el("section", "tuile large", el("h3", "", r.titre), schema(r.schema, contexte(m.heros, r.icones))));
   bloc.push(el("div", "tuiles", n > 1 ? el("aside", "tuile rappel", el("p", "sur", "Ce qui revient"), el("p", "but", `${n} morts sur ${d.morts.length} ${COMPTEUR[k]}`)) : null, but));
@@ -437,7 +497,7 @@ function accueil(d) {
   if (!d.parties?.length && d.onglets.length) {
     const choix = ["Joue la vie de ton duo, pas seulement la tienne", "Pas d'information, pas de push", "Attaque le côté où ils ne sont pas"];
     const trois = d.onglets.flatMap(o => o.regles.map(r => ({o, r}))).filter(x => choix.includes(x.r.titre));
-    if (trois.length) bloc.push(el("h2", "", "En attendant, trois conseils qui servent à tout le monde"), ...trois.map(({r}) => el("article", "priorite", el("header", "", el("h3", "", r.titre)), el("div", "corps", ...detail(r, contexte(monHeros(), r.icones))))));
+    if (trois.length) bloc.push(el("h2", "", "En attendant, trois conseils qui servent à tout le monde"), ...trois.map(({r}) => el("article", "priorite", el("header", "", el("h3", "", r.titre)), corps(r, contexte(monHeros(), r.icones)))));
   }
   return bloc;
 }
@@ -452,12 +512,12 @@ function ouvrir(nom) {
   const noms = rubriques(), o = noms.find(o => o.nom === nom) ?? noms[0];
   ouvert = o.nom;
   $("onglets").replaceChildren(...(noms.length > 1 ? noms.map(({nom, titre, heros}, i) => {
-    const b = bouton("", () => { retour = null; ouvrir(nom); scrollTo(0, 0); $(`onglet-${nom}`).focus(); }, heros ? portrait(titre, 26) : null, titre);
+    const b = bouton("", () => { retour = null; aller(nom); scrollTo(0, 0); $(`onglet-${nom}`).focus(); }, heros ? portrait(titre, 26) : null, titre);
     b.id = `onglet-${nom}`; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", nom === ouvert);
     b.setAttribute("aria-controls", nom === "parties" ? "parties" : "conseils"); b.tabIndex = nom === ouvert ? 0 : -1;
     b.onkeydown = e => {
       const pas = {ArrowRight: 1, ArrowLeft: -1}[e.key];
-      if (pas) { const n = noms[(i + pas + noms.length) % noms.length].nom; ouvrir(n); $(`onglet-${n}`).focus(); }
+      if (pas) { const n = noms[(i + pas + noms.length) % noms.length].nom; retour = null; aller(n); $(`onglet-${n}`).focus(); }
     };
     return b;
   }) : []));
@@ -467,7 +527,16 @@ function ouvrir(nom) {
   $("conseils").replaceChildren(...(ouvert === "parties" ? [] : o.attendu ? enPreparation(o.titre) : conseils(etat, o)));
   $("retour").hidden = !retour;
 }
-$("retour").onclick = () => { const r = retour; retour = null; ouvrir(r.ouvert); scrollTo(0, r.y); };
+// Chaque onglet a son adresse : Précédent et Recharger marchent comme sur un site.
+function aller(nom) { if (nom !== ouvert) history.pushState(null, "", `#${encodeURIComponent(nom)}`); ouvrir(nom); }
+const adresse = () => { try { return decodeURIComponent(location.hash.slice(1)) || "parties"; } catch { return "parties"; } };
+function revenir() {
+  const r = retour; retour = null; ouvrir(r.ouvert); scrollTo({top: r.y, behavior: "instant"});
+  [...document.querySelectorAll("[data-vers]")].filter(b => b.dataset.vers === r.titre)[r.rang]?.focus({preventScroll: true});
+}
+$("retour").onclick = () => history.back();
+addEventListener("popstate", () => { if (retour?.ouvert === adresse()) revenir(); else { retour = null; ouvrir(adresse()); } });
+ouvert = adresse();
 
 let vu = "";
 async function actualiser() {

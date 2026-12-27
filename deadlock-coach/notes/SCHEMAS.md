@@ -22,20 +22,21 @@ Sans fait mesurable (une parade ratée, par exemple), n'écris pas `quand`.
 
 | `type` | Pour montrer | Champs |
 |---|---|---|
-| `scenes` | où se placer, où aller | `scenes` : une ou deux scènes |
+| `scenes` | où se placer, où aller | `scenes` : une ou deux scènes, trois pour un avant / après |
 | `suite` | un enchaînement | `etapes` : `[image, titre, précision, touche]`, 3 ou 4. `scenes` peut s'ajouter dessous |
 | `frise` | des horaires | `fin` (minutes), `bandes` : `[de, à, nom]`, `moments` : `[minute, image, texte]` |
 | `duel` | un rapport de force | `scenes` : `{ton, legende, nous: [[héros, vie %]], eux: […]}` ; `"toi"` pour le joueur |
 | `choix` | quel objet acheter | `lignes` : `[image, problème, objet, réponse]` |
 | `paliers` | un build | `colonnes` : `[nom, [objets], texte]` |
-| `jauge` | l'endurance, les charges | `scenes` : `{ton, legende, total, plein}` |
+| `jauge` | l'endurance, les charges | `scenes` : `{ton, legende, total, plein, qui}` ; `qui` : un héros ennemi |
 
 Une image est le nom anglais exact d'un objet, d'une compétence ou d'un héros, ou un mot de `JEU` dans
 `interface/schemas.js` (`sbire`, `orbe`, `guardian`, `walker`, `shrine`, `patron`, `rejuvenator`, `urne`…).
 
 ### Une scène
 
-`ton` vaut `mal` ou `bien` (toujours dans cet ordre), `legende` tient en une phrase courte.
+`ton` vaut `mal` ou `bien` (toujours dans cet ordre), `legende` tient en une phrase courte. Celle de `mal` décrit la
+faute (« Tu avances alors que 4 ennemis ont disparu »), jamais le bon geste : lue vite, elle dirait le contraire.
 
 Avec `vue: [x, y, largeur]`, c'est la vraie carte du jeu, de 0 à 1. Ta base est en bas, la leur en haut. Repères :
 
@@ -51,8 +52,9 @@ Patrons : 0.44, 0.87 (toi) et 0.56, 0.13 (eux). `calques` : `lanes`, `structures
 
 Sans `vue`, la scène mesure 100 sur 70. `decor` : `rue` (par défaut), `facade` (vue de côté) ou `dessus`.
 
-- `pions` : `["toi" | "allie" | "ennemi" | "sbires" | "sbires_e" | "?" | "image", x, y, nom, taille]`
-- `fleches` : `["toi" | "allie" | "ennemi", x1, y1, x2, y2, …]` ; `"tir toi"` fait un pointillé
+- `pions` : `["toi" | "allie" | "ennemi" | "sbires" | "sbires_e" | "?" | "image", x, y, nom, taille, vie]` (`vie` en % ajoute une barre)
+- `fleches` : `["toi" | "allie" | "ennemi", x1, y1, x2, y2, …]`. Trait plein : on se déplace. `"tir toi"`, en pointillé :
+  on tire ou on lance une compétence
 - `zones` : `[ton, x, y, rayon, nom]`, `murs` : `[x, y, largeur, hauteur, nom]`, `barres` : `[x1, y1, x2, y2, nom]`
 - `numeros` : `[x, y, n]`, `textes` : `[x, y, texte, ton]`
 

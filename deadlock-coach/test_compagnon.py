@@ -77,6 +77,14 @@ class Analyse(unittest.TestCase):
     def test_seul_chez_soi_n_est_pas_une_erreur(self):
         self.assertEqual(self.erreurs([mort(900, metres=100)], joueur(7, 1, 110), metres=100), [[]])
 
+    def test_au_milieu_on_n_est_chez_personne(self):
+        for metres, attendu in ((210, []), (260, ["isolee"])):  # les bases sont à 0 et 400 m
+            self.assertEqual(self.erreurs([mort(900, metres=metres)], joueur(7, 1, metres + 5), metres=metres), [attendu])
+
+    def test_avance_de_l_equipe(self):
+        b = analyser(partie([joueur(1, 0, 300)]))  # la valeur vaut place × temps : 1 et 5 contre 12
+        self.assertEqual(b["avances"][0], [180, (1 + 5 - 12) * 180])
+
     def test_allie_mort_ne_compte_pas(self):
         self.assertEqual(self.erreurs([mort(900)], joueur(2, 0, 280, [mort(890, metres=280)]), joueur(7, 1, 310)),
                          [["isolee"]])

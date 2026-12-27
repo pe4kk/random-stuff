@@ -74,3 +74,17 @@ Mets-toi à couvert dès le son.
 **Erreur fréquente :** Rester dehors, là où elle peut lâcher quelqu'un sur toi.
 
 ▶ [How to Position (Midknight), 24:15](https://www.youtube.com/watch?v=c32x_V3a6qk&t=1455s)  
+
+## 8. Finis au tir, pas au corps à corps
+
+Il lui reste très peu de vie ? Tire deux balles de plus.
+
+**Détails :** Même chose contre quelqu'un qui grimpe un rebord : beaucoup s'attendent au coup et parent. À l'inverse, quand c'est toi qui grimpes devant un ennemi, essaie de parer en arrivant en haut.
+
+**Erreur fréquente :** Le coup de poing pour finir vite : il pare et c'est toi qui es étourdi.
+
+**Corrige :** morts
+
+▶ [The Only Lane Guide (Shotty), 18:52](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1132s)  
+▶ [The Only Lane Guide (Shotty), 18:20](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1100s)  
+▶ [The Only Lane Guide (Shotty), 18:40](https://www.youtube.com/watch?v=SNmByf4pHHs&t=1120s)  

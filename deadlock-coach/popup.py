@@ -9,7 +9,7 @@ import sys
 import tkinter as tk
 from tkinter import font
 
-FOND, TEXTE, DOUX, OR, MAL = "#0f1618", "#f0eadc", "#aab5b2", "#e8b64c", "#f08573"
+FOND, TEXTE, DOUX, OR, MAL, ALLIE = "#0f1618", "#f0eadc", "#aab5b2", "#e8b64c", "#f08573", "#5aa9e6"
 LARGEUR = 430
 
 
@@ -35,8 +35,12 @@ def construire(racine, contenu):
     def u(n):
         return round(n * e)
 
-    def ligne(parent, texte, taille, couleur, place, gras=False, dessous=0):
+    def ligne(parent, texte, taille, couleur, place, gras=False, dessous=0, mini=None):
+        """mini : rétrécit jusqu'à cette taille pour tenir sur une seule ligne."""
         police = font.Font(family="Segoe UI", size=-u(taille), weight="bold" if gras else "normal")
+        while mini and taille > mini and police.measure(texte) > place:
+            taille -= 1
+            police.configure(size=-u(taille))
         tk.Label(parent, text=texte, font=police, fg=couleur, bg=FOND, justify="left", anchor="w",
                  bd=0, padx=0, wraplength=place).pack(fill="x", pady=(0, u(dessous)))
 
@@ -49,13 +53,19 @@ def construire(racine, contenu):
     largeur, cote = u(LARGEUR) - 2 * u(18), u(132)
 
     tete = bloc(cadre, fill="x", pady=(0, u(8)))
-    try:
-        visage = tk.PhotoImage(file=contenu["image"])
-        visage = visage.subsample(max(1, round(visage.width() / u(44))))
-        tete.image = visage  # sinon Tk l'efface aussitôt
-        tk.Label(tete, image=visage, bg="#4a6067", bd=0).pack(side="left", padx=(0, u(12)))
-    except (KeyError, TypeError, tk.TclError):
-        pass  # sans portrait, le reste suffit
+    images = tete.images = []  # sinon Tk les efface aussitôt
+
+    def visage(fichier, taille, bord, **place):
+        try:
+            image = tk.PhotoImage(file=fichier)
+        except (TypeError, tk.TclError):
+            return  # sans portrait, le reste suffit
+        images.append(image.subsample(max(1, round(image.width() / u(taille)))))
+        tk.Label(tete, image=images[-1], bg="#4a6067", bd=0, highlightthickness=u(2),
+                 highlightbackground=bord).pack(**place)
+    visage(contenu.get("image"), 44, MAL, side="left", padx=(0, u(12)))
+    for fichier, allie in contenu.get("autour", [])[:4][::-1]:  # qui d'autre était là
+        visage(fichier, 30, ALLIE if allie else MAL, side="right", padx=(u(5), 0))
     noms = bloc(tete, side="left", fill="x", expand=True)
     ligne(noms, contenu["titre"], 16, TEXTE, largeur - u(60), True)
     if contenu.get("sous_titre"):
@@ -69,10 +79,10 @@ def construire(racine, contenu):
             plan.pack(side="right", padx=(u(14), 0))
         texte = bloc(milieu, side="left", fill="x", expand=True, anchor="n")
         place = largeur - (cote + u(18) if plan else 0)
-        ligne(texte, points[0]["titre"], 25, MAL, place, True, 4)
+        ligne(texte, points[0]["titre"], 26, MAL, place, True, 4, mini=18)
         ligne(texte, points[0]["texte"], 16, TEXTE, place)
         for p in points[1:]:
-            ligne(cadre, f"+  {p['titre']}", 15, DOUX, largeur, dessous=2)
+            ligne(cadre, f"Aussi : {p['titre'][0].lower()}{p['titre'][1:]}", 15, DOUX, largeur, dessous=2)
     if contenu.get("pied"):
         ligne(cadre, f"→  {contenu['pied']}", 16, OR, largeur, True)
     racine.update_idletasks()
@@ -82,19 +92,22 @@ def construire(racine, contenu):
 
 
 def mini_carte(parent, contenu, cote):
-    """L'endroit de la mort sur la carte du jeu, en entier."""
+    """L'endroit de la mort sur la carte du jeu, en entier. Ta base est toujours en bas."""
     try:
         x, y = contenu["carte"]
         carte = tk.PhotoImage(file=contenu["fond"])
     except (KeyError, TypeError, ValueError, tk.TclError):
         return None
     n = max(1, math.ceil(carte.width() / cote))
+    if contenu.get("sud") is False:
+        x, y, n = 1 - x, 1 - y, -n  # un pas négatif retourne l'image
     carte = carte.subsample(n)
     c, l = tk.Canvas(parent, width=cote, height=cote, bg="#343f43", bd=0, highlightthickness=0), carte.width()
     bord = (cote - l) / 2
     c.image = carte
     c.create_image(cote / 2, cote / 2, image=carte)
     x, y, r = bord + x * l, bord + y * l, cote / 16
+    c.create_text(cote / 2, cote - 2, text="Ta base", fill=TEXTE, font=("Segoe UI", -round(cote / 11)), anchor="s")
     c.create_oval(x - 2 * r, y - 2 * r, x + 2 * r, y + 2 * r, outline=MAL, width=2)
     c.create_oval(x - r, y - r, x + r, y + r, fill=MAL, outline=FOND, width=2)
     return c

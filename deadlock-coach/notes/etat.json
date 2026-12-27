@@ -2,7 +2,7 @@
  "consommation": [
   {
    "jour": "2026-12-26",
-   "secondes": 6936
+   "secondes": 7884
   }
  ],
  "videos": [
@@ -17,6 +17,20 @@
    "essais": 0,
    "erreur": null,
    "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "-lL1fJ9zhVw",
+   "titre": "How To Properly Siege Walkers In Deadlock",
+   "chaine": "AVG",
+   "publiee": "2026-12-03",
+   "duree": null,
+   "vues": 43275,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -202,6 +216,20 @@
    "publiee": "2026-11-01",
    "duree": null,
    "vues": 50572,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "6smrC2jdobA",
+   "titre": "Patch Notes Breakdown By Deadlock Pro!",
+   "chaine": "AVG",
+   "publiee": "2026-10-31",
+   "duree": null,
+   "vues": 20168,
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
@@ -447,6 +475,20 @@
    "resumes": []
   },
   {
+   "id": "Qyh624Jdbu8",
+   "titre": "Ranked Tierlist by Deadlock's Current Rank #1 Player!",
+   "chaine": "AVG",
+   "publiee": "2026-11-10",
+   "duree": null,
+   "vues": 159414,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "RjVKGkEimU8",
    "titre": "This Paradox Build is a Christmas Miracle | Deadlock",
    "chaine": "Ando's Hardstuck ",
@@ -499,7 +541,7 @@
    "essais": 0,
    "erreur": null,
    "imposee": 1,
-   "vu_jusqua": 600,
+   "vu_jusqua": 1500,
    "resumes": [
     {
      "debut": 0,
@@ -512,6 +554,24 @@
      "fin": 600,
      "modele": "gemini-3-flash-preview",
      "resume": "L'extrait détaille la progression stratégique entre la 2e et la 5e minute de jeu. L'auteur insiste sur le contrôle de positions clés comme le pont en mid lane pour poker l'adversaire sans risque. À 2 minutes, l'apparition des camps de Tier 1 impose un choix entre le farm rapide ou l'utilisation du camp comme appât. La gestion des points de vie est corrélée à l'économie : perdre un trade de PV revient à perdre des âmes potentielles. À 3 minutes, l'apparition des caisses devient la priorité pour creuser l'écart de farm. L'itemisation doit s'adapter dès le second objet, en privilégiant la régénération ou les PV si la lane est difficile. Une stratégie de duo est proposée : un joueur quitte la lane pendant 90 secondes pour vider les caisses de la carte. Enfin, l'apparition du Bridge Buff à 5 minutes conclut cette phase de mise en place économique."
+    },
+    {
+     "debut": 600,
+     "fin": 900,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait se concentre sur l'optimisation de la phase de lane et la gestion stratégique des ressources. L'auteur insiste sur l'importance de dépenser ses âmes non sécurisées (unsecured souls) au magasin central avant de tenter de récupérer le bridge buff pour minimiser les pertes en cas de mort. Le bridge buff est présenté comme un avantage majeur, équivalent à un objet de 1600 âmes, capable de faire basculer l'équilibre d'une lane. Des conseils tactiques sont fournis pour la défense en solo, notamment l'utilisation des toits pour contrer les plongeons (dives) ennemis et la priorité d'élimination des sbires de soin. Enfin, un timing précis à 4:50 est recommandé pour préparer la capture du bridge buff dès son apparition."
+    },
+    {
+     "debut": 900,
+     "fin": 1200,
+     "modele": "gemini-3-flash-preview",
+     "resume": "L'extrait analyse la transition de la phase de lane vers la macro-game, soulignant que la survie est plus importante que la défense d'un Guardian car sa perte renforce l'ennemi. L'auteur explique les spécificités de la mid lane, recommandant un partage stratégique du pont : les héros fragiles en haut pour la pression, et les tanks en bas pour punir les rotations. Des conseils tactiques sur le combat rapproché sont fournis, notamment pour éviter les parades lors des escalades ou contre des ennemis affaiblis. L'invasion de la jungle adverse et le roaming sont présentés comme essentiels pour transformer un avantage individuel en victoire collective. Enfin, l'importance de la précision au tir est rappelée pour dominer les engagements à longue distance typiques du milieu de carte."
+    },
+    {
+     "debut": 1200,
+     "fin": 1500,
+     "modele": "gemini-3-flash-preview",
+     "resume": "Cet extrait se concentre sur l'optimisation de la phase de lane et de la macro-économie en milieu de partie. L'instructeur explique comment les changements de carte ont allongé les distances d'engagement, nécessitant une meilleure précision à 25-30 mètres. Il détaille les routes de farm optimales pour les caisses (boxes) en mid lane, soulignant l'importance de caler ses rotations sur le cycle de réapparition des troopers toutes les 30 secondes. Des conseils tactiques sont donnés sur le contrôle des bâtiments latéraux près du Mid Boss pour mettre la pression sur le shop adverse. Enfin, il met en garde contre les 'pièges' comme les camps de Sinners proches des lanes qui infligent trop de dégâts tôt dans la partie, recommandant plutôt le farm en jungle avec l'aide d'un partenaire."
     }
    ]
   },
@@ -634,6 +694,20 @@
    "publiee": "2026-12-10",
    "duree": null,
    "vues": 4265,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "aH9CZWtbsQ4",
+   "titre": "How to Counter Permafighting in Deadlock Ranked",
+   "chaine": "AVG",
+   "publiee": "2026-12-15",
+   "duree": null,
+   "vues": 59105,
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,
@@ -859,6 +933,20 @@
    "resumes": []
   },
   {
+   "id": "gqufCrjMaOY",
+   "titre": "Rank #1 Player Teaches How To Win Lane!",
+   "chaine": "AVG",
+   "publiee": "",
+   "duree": null,
+   "vues": null,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "gwEul-FAWUk",
    "titre": "Fix Your Deadlock Macro in 30 Minutes (Patch Update)",
    "chaine": "DuckFilms",
@@ -985,6 +1073,20 @@
    "resumes": []
   },
   {
+   "id": "oK_C9E3-2Z8",
+   "titre": "This Patch FUNDAMENTALLY Changes Deadlock!",
+   "chaine": "AVG",
+   "publiee": "2026-11-27",
+   "duree": null,
+   "vues": 39143,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "p6YcMYbxKOQ",
    "titre": "Stop Being a Passenger in Your Own Games | Coaching a Mystic Paige",
    "chaine": "Midknight",
@@ -1023,6 +1125,20 @@
    "essais": 0,
    "erreur": null,
    "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "qi8css3PxxQ",
+   "titre": "How To Move Like A Pro In Deadlock!",
+   "chaine": "AVG",
+   "publiee": "2026-10-29",
+   "duree": null,
+   "vues": 55696,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
    "vu_jusqua": 0,
    "resumes": []
   },
@@ -1083,12 +1199,40 @@
    "resumes": []
   },
   {
+   "id": "wQCYfKbIkW4",
+   "titre": "How To Climb In Ranked By Deadlock's #1 Player!",
+   "chaine": "AVG",
+   "publiee": "2026-10-24",
+   "duree": null,
+   "vues": 110403,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 1,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
    "id": "x_O3jzKYLUc",
    "titre": "How to GET AHEAD and CARRY your games as Shiv in Deadlock | Full Build & Macro Guide",
    "chaine": "Tangerine",
    "publiee": "2026-10-29",
    "duree": null,
    "vues": 51066,
+   "statut": "a_voir",
+   "essais": 0,
+   "erreur": null,
+   "imposee": 0,
+   "vu_jusqua": 0,
+   "resumes": []
+  },
+  {
+   "id": "xoc1PifzQfE",
+   "titre": "Deadlock NA Pro Explains Why EU Is The Better Region",
+   "chaine": "AVG",
+   "publiee": "2026-11-02",
+   "duree": null,
+   "vues": 121176,
    "statut": "a_voir",
    "essais": 0,
    "erreur": null,

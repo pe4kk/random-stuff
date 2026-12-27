@@ -209,6 +209,7 @@ def illustrations():
     def adresse(objet, *champs):
         lien = next((objet[c] for c in champs if objet.get(c)), "")
         return lien if lien.startswith("https://assets-bucket.deadlock-api.com/") else None
+    par_classe = {o["class_name"]: [o["name"], adresse(o, "image_webp", "image")] for o in objets if o.get("name")}
     return {
         "noms": {h["id"]: h["name"] for h in heros},
         "heros": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small_webp"))},
@@ -216,6 +217,9 @@ def illustrations():
         "cartes": {h["name"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_hero_card_webp"))},
         "classes": {o["class_name"]: [o["name"], adresse(o, "shop_image_webp", "image_webp", "shop_image", "image")]
                     for o in objets if o.get("name") and o["name"] != o["class_name"]},
+        "competences": {h["name"]: [par_classe[c] for n in range(1, 5)
+                                    if (c := (h.get("items") or {}).get(f"signature{n}")) in par_classe]
+                        for h in heros},
         "terrain": lire_terrain(api("/assets/map")),
         "portraits": {h["id"]: a for h in heros if (a := adresse(h.get("images") or {}, "icon_image_small"))},
         "objets": {o["name"]: [o["type"], a] for o in objets
@@ -436,7 +440,7 @@ class Compagnon:
             "message": self.message, "ia": self.ia, "videos": self.videos,
             "maj": datetime.now().strftime("%H:%M"),
             "parties": [self.relire(b, regles) for b in bilans[::-1][:10]], "onglets": regles,
-            "images": {k: self.images.get(k, {}) for k in ("heros", "fonds", "cartes")},
+            "images": {k: self.images.get(k, {}) for k in ("heros", "fonds", "cartes", "competences")},
             "terrain": self.images.get("terrain"), "attendus": self.config["heros"], "nombre": len(comptees),
             "profil": analyse.profil(comptees), "objectif": objectif, "dernier": dernier,
             "suivi": analyse.suivre(comptees, objectif) if objectif else None}
@@ -496,7 +500,8 @@ class Compagnon:
         return self._memoire_directe
 
     def portrait(self, heros):
-        return self.fichier(heros, self.images["portraits"].get(heros))
+        numero = next((i for i, n in self.noms.items() if n == heros), None)
+        return self.fichier(numero, self.images["portraits"].get(numero))
 
     def fichier(self, nom, adresse):
         """Une image du jeu, téléchargée la première fois. None si c'est impossible."""
@@ -527,6 +532,7 @@ class Compagnon:
             mort = {k: v for k, v in mort.items() if k != "faits"} | {
                 "tueur": tueur or "sbires ou structure", "heros": heros, "allies": faits["allies"],
                 "ennemis": faits["ennemis"], "duree": faits["duree"],
+                "autour": [[self.noms.get(h, "?"), allie] for h, allie in mort.get("autour", [])],
                 **self.expliquer(faits, mort["carte"], mort["sud"], regles, self.deja)}
             if partie:  # l'analyse d'après-partie s'en servira
                 cle = f"direct-{partie}"
@@ -534,7 +540,7 @@ class Compagnon:
                                                     {k: v for k, v in faits.items() if k not in ("heros", "tueur")}])
             contenu |= {
                 "titre": f"{mort['temps']}, tué par {tueur}" if tueur else f"Mort à {mort['temps']}",
-                "sous_titre": (mort["lieu"] or "").capitalize(), "carte": mort["carte"],
+                "sous_titre": (mort["lieu"] or "").capitalize(), "carte": mort["carte"], "sud": mort["sud"],
                 "points": mort["points"] or [{"titre": "Pas d'erreur évidente", "texte": "Combat perdu, ça arrive."}],
                 "pied": mort["conseil"]["titre"] if mort["conseil"] else "",
                 "duree": reglages.get("duree", 14)}
@@ -543,7 +549,8 @@ class Compagnon:
                 if mort:
                     contenu["fond"] = self.fichier("carte", CARTE)
                     if tueur:
-                        contenu["image"] = self.portrait(next(i for i, n in self.noms.items() if n == tueur))
+                        contenu["image"] = self.portrait(tueur)
+                    contenu["autour"] = [[self.portrait(h), allie] for h, allie in mort["autour"] if h != tueur]
                 direct.montrer(contenu)
             except OSError as e:
                 print(f"Pop-up impossible : {e}")

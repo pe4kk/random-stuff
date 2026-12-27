@@ -177,7 +177,7 @@ class Suivi:
         ici = self._ou(moi, tick)
         auteur = next((j for j in self.joueurs.values() if tueur is not None and j["pion"] & MASQUE == tueur), None)
         allies = ennemis = None
-        avance = False
+        avance, autour = False, []
         if ici:
             allies = ennemis = 0
             for j in self.joueurs.values():
@@ -189,7 +189,10 @@ class Suivi:
                     allies += proche
                 else:
                     ennemis += proche or j is auteur
-            avance = ici[1] * (1 if moi["equipe"] == EQUIPES[0] else -1) > 0
+                if proche or j is auteur:  # les noms seulement : jamais la position d'un ennemi en pleine partie
+                    autour.append([j["heros"], j["equipe"] == moi["equipe"]])
+            # Même bande neutre qu'après la partie, voir MILIEU dans analyse.py.
+            avance = ici[1] * (1 if moi["equipe"] == EQUIPES[0] else -1) > 0.12 * analyse.CARTE
         gains = {k: fin[k] - depart[k] for k in ("valeur", "structures", "kills", "assists")}
         avant = [p for p in self.lieux[fin["pion"] & MASQUE] if p[0] <= tick - 15 * TICKS]
         faits = {
@@ -203,7 +206,7 @@ class Suivi:
             "numero": self.numero, "seconde": int(seconde), "temps": coach.horodatage(int(seconde)),
             "heros": moi["heros"], "tueur": auteur["heros"] if auteur else None,
             "carte": analyse.sur_carte(*ici[:2]) if ici else None, "sud": moi["equipe"] == EQUIPES[0],
-            "gains": gains, "faits": faits}
+            "gains": gains, "faits": faits, "autour": autour}
 
     def _equipe(self, depart, tick, duree, gains):
         """Ce que tes coéquipiers ont fait pendant cette vie, à partir d'une minute."""
