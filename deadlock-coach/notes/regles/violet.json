@@ -1,0 +1,20 @@
+[
+ {
+  "titre": "Débloque Still Life, puis Living Ink, puis Flow State",
+  "quoi_faire": "Prends-les dans cet ordre, puis monte Living Ink au maximum avant les autres.",
+  "erreur": "Mettre tes points dans une autre compétence avant d'avoir fini Living Ink.",
+  "pour": [],
+  "sources": [{"titre": "Violet Guide in 3 Minutes (3 Minute Deadlock)", "video": "lz40rN-cGrY", "seconde": 108}],
+  "groupe": "Compétences",
+  "schema": {"type": "suite", "etapes": [["Still Life", "D'abord", "Still Life", "3"], ["Living Ink", "Ensuite", "Living Ink", "1"], ["Flow State", "Puis", "Flow State", "2"], ["living ink", "Au maximum", "Living Ink avant les autres"]]}
+ },
+ {
+  "titre": "En lane : les sbires au tir, le héros aux tirs renforcés",
+  "quoi_faire": "Achève les sbires avec ton arme, et garde tes tirs renforcés (« Empower ») pour piquer le héros d'en face.",
+  "erreur": "Dépenser tes tirs renforcés sur les sbires.",
+  "pour": ["sbires9", "souls9"],
+  "sources": [{"titre": "Violet Guide in 3 Minutes (3 Minute Deadlock)", "video": "lz40rN-cGrY", "seconde": 130}],
+  "groupe": "Lane",
+  "schema": {"type": "scenes", "scenes": [{"ton": "bien", "legende": "Sur les sbires : ton arme suffit.", "photo": "lane violet", "pions": [["toi", 22, 46], ["sbires_e", 56, 22]], "fleches": [["tir toi", 30, 41, 49, 26]]}, {"ton": "bien", "legende": "Sur le héros : tes tirs renforcés.", "photo": "lane violet", "pions": [["toi", 22, 46], ["ennemi", 80, 34, "Haze"], ["sbires_e", 56, 18]], "fleches": [["tir toi", 31, 45, 71, 36]], "textes": [[50, 52, "Empower", "violet"]]}]}
+ }
+]

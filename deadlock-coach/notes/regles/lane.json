@@ -6,7 +6,7 @@
   "pour": ["sbires9", "morts9", "souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 215}],
   "groupe": "Premières minutes",
-  "schema": {"type": "suite", "etapes": [["Vindicta", "Tire de loin", "Sur le héros en face"], ["sbire", "Tue les sbires", ""], ["orbe", "Prends tes orbes", ""], ["orbe", "Bloque les siennes", "Tire dessus aussi"]]},
+  "schema": {"type": "suite", "etapes": [["Vindicta", "Tire de loin", "Sur le héros en face"], ["sbire", "Tue les sbires", "Avant tout le reste"], ["orbe", "Tire sur les orbes", "Les tiennes pour les prendre, les siennes pour les bloquer"]]},
   "quand": [{"minute": [0, 2.5]}]
  },
  {
@@ -80,7 +80,7 @@
  },
  {
   "titre": "Frappe quand il a utilisé ses compétences",
-  "quoi_faire": "Dès que l'ennemi gaspille ses sorts sur les sbires, échange des dégâts, surtout si ta vague est là.",
+  "quoi_faire": "Dès que l'ennemi gaspille ses compétences sur les sbires, échange des dégâts, surtout si ta vague est là.",
   "erreur": "L'attaquer quand il a tout de prêt.",
   "pour": ["morts9"],
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 105}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 80}],
@@ -125,7 +125,7 @@
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 100}],
   "details": "Exemple de la vidéo : Vindicta farme jusqu'à son ultime, puis domine sa lane.",
   "groupe": "Échanger des coups",
-  "schema": {"type": "suite", "etapes": [["sbire", "Avant", "Farme et reste prudent"], ["Assassinate", "Ton moment fort", "Exemple : l’ultime de Vindicta"], ["Vindicta", "Après", "Cherche les échanges"]]}
+  "schema": {"type": "suite", "etapes": [["renfort", "Avant", "Farme et reste prudent"], ["Assassinate", "Ton moment fort", "Exemple : l’ultime de Vindicta"], ["Vindicta", "Après", "Cherche les échanges"]]}
  },
  {
   "titre": "Tu perds tes échanges : deuxième objet défensif",
@@ -145,11 +145,11 @@
   "pour": ["souls9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 450}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["Healing Rite", "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["sbire", "Reviens en lane", "Soigné, avec des souls"]]}
+  "schema": {"type": "suite", "etapes": [["Healing Rite", "Lance ton soin", ""], ["caisse", "Fais le tour des caisses", "Loin des ennemis"], ["renfort", "Reviens en lane", "Soigné, avec des souls"]]}
  },
  {
   "titre": "Retiens les horaires du début",
-  "quoi_faire": "2:00, petits camps de jungle. 3:00, caisses. 5:00, bonus du pont.",
+  "quoi_faire": "Connais-les par cœur pour y être avant l'ennemi.",
   "erreur": "Les découvrir par hasard, après l'ennemi.",
   "pour": ["souls9", "souls20"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 323}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 445}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 580}],
@@ -217,7 +217,7 @@
   "pour": ["souls9", "sbires9"],
   "sources": [{"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1239}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1227}, {"titre": "The Only Lane Guide (Shotty)", "video": "SNmByf4pHHs", "seconde": 1340}],
   "groupe": "Farmer",
-  "schema": {"type": "suite", "etapes": [["sbire", "Tue la vague", ""], ["caisse", "15 à 20 secondes", "Les caisses toutes proches"], ["sbire", "Sois revenu", "La vague suivante arrive"]]}
+  "schema": {"type": "suite", "etapes": [["sbire", "Tue la vague", ""], ["caisse", "15 à 20 secondes", "Les caisses toutes proches"], ["renfort", "Sois revenu", "La vague suivante arrive"]]}
  },
  {
   "titre": "À 5 minutes, passe par les égouts",

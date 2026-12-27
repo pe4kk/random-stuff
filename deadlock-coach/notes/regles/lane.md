@@ -97,7 +97,7 @@ Choisis un trajet avec des caisses et des soins : tu gagnes des souls et tu vois
 
 ## 9. Frappe quand il a utilisé ses compétences
 
-Dès que l'ennemi gaspille ses sorts sur les sbires, échange des dégâts, surtout si ta vague est là.
+Dès que l'ennemi gaspille ses compétences sur les sbires, échange des dégâts, surtout si ta vague est là.
 
 **Détails :** À l'inverse, respecte un ennemi qui vient d'avoir son ultime, comme Vindicta.
 
@@ -178,7 +178,7 @@ Si tu as Healing Rite ou de la régénération, fais le tour des caisses pendant
 
 ## 16. Retiens les horaires du début
 
-2:00, petits camps de jungle. 3:00, caisses. 5:00, bonus du pont.
+Connais-les par cœur pour y être avant l'ennemi.
 
 **Détails :** Ces horaires peuvent changer avec un patch. La vidéo date d'octobre 2026.
 

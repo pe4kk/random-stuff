@@ -47,7 +47,7 @@
   "sources": [{"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1003}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1535}],
   "details": "Si l'ennemi arrive, arrêtez tous de frapper le boss et battez-vous. Continuer à taper le boss a fait perdre le combat dans l'exemple.",
   "groupe": "Objectifs",
-  "schema": {"type": "suite", "etapes": [["mort Haze", "Un ennemi mort", "Vous êtes plus nombreux"], ["sbire", "Vagues poussées", "Les lanes avancent seules"], ["Dynamo", "Équipe réunie", "Jamais seul"], ["Seven", "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
+  "schema": {"type": "suite", "etapes": [["mort Haze", "Un ennemi mort", "Vous êtes plus nombreux"], ["poussee", "Vagues poussées", "Les lanes avancent seules"], ["fosse", "Équipe réunie", "Lancez le Mid Boss ensemble"], ["Seven", "Ils arrivent ?", "Lâchez le boss, battez-vous"]]}
  },
  {
   "titre": "Ils ont le Rejuvenator : joue prudent",
@@ -57,7 +57,7 @@
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1990}, {"titre": "You Can't Just Farm (Midknight)", "video": "19gKDmxn0Gc", "seconde": 1570}],
   "details": "Défends pour leur faire perdre du temps, puis lâche la structure avant que tout le monde meure.",
   "groupe": "Défendre",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous vous battez au centre alors qu’ils sont plus forts.", "vue": [0.5, 0.6, 0.95], "zones": [["ennemi", 0.5, 0.47, 0.16]], "pions": [["toi", 0.47, 0.52], ["ennemi", 0.5, 0.41], ["ennemi", 0.57, 0.45], ["ennemi", 0.43, 0.42]]}, {"ton": "bien", "legende": "Reste près de ta base et laisse passer leur bonus.", "vue": [0.5, 0.7, 0.95], "zones": [["allie", 0.45, 0.78, 0.19]], "pions": [["toi", 0.43, 0.75], ["allie", 0.5, 0.74], ["ennemi", 0.5, 0.5], ["ennemi", 0.57, 0.53]]}]}
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Vous vous battez au centre alors qu’ils sont plus forts.", "vue": [0.5, 0.6, 0.95], "zones": [["ennemi", 0.5, 0.47, 0.16]], "pions": [["toi", 0.47, 0.52], ["ennemi", 0.5, 0.41], ["ennemi", 0.57, 0.45], ["ennemi", 0.43, 0.42]]}, {"ton": "bien", "legende": "Tu défends chez toi : leur bonus finit par s’arrêter.", "vue": [0.5, 0.7, 0.95], "zones": [["allie", 0.45, 0.78, 0.19]], "pions": [["toi", 0.36, 0.79], ["allie", 0.5, 0.74], ["ennemi", 0.5, 0.5], ["ennemi", 0.57, 0.53]]}]}
  },
  {
   "titre": "En défense de base, ne mourez pas un par un",

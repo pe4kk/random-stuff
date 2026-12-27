@@ -120,7 +120,7 @@ Quand tu ne te bats pas, passe hors de la vue des ennemis. Tant qu'ils ne savent
 
 ## 10. Recule quand tes compétences sont en recharge
 
-Une fois ton Swap et tes sorts utilisés, passe derrière ton équipe et tire de loin.
+Une fois ton Swap et le reste utilisés, passe derrière ton équipe et tire de loin.
 
 **Erreur fréquente :** Rester devant sans rien pour te défendre : tu es une cible prioritaire et fragile.
 
@@ -151,7 +151,7 @@ Contre un héros comme Lash, laisse-le dépenser sa mobilité, puis lance ton co
 
 ## 13. Les paliers de ton build
 
-Début : Long Range et Sharpshooter, puis commence à bouger. Milieu : Express Shot et Tankbuster pour la Carbine. Fin : Escalating Exposure et Echo Shard pour les bombes.
+Commence avec des objets d'arme pour la Carbine, puis passe aux bombes en fin de partie.
 
 **Détails :** Conseil de décembre 2026 : un build peut changer au prochain patch.
 

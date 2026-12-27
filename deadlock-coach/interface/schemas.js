@@ -2,7 +2,7 @@
 // Un schéma est une simple description dans notes/regles/*.json ; le guide est dans notes/SCHEMAS.md.
 const BASE = "https://assets-bucket.deadlock-api.com/assets-api-res/images/";
 const JEU = {
-  sbire: "shop/images/npcs/trooper", guardian: "shop/images/npcs/tier_1_boss", walker: "shop/images/npcs/tier_2_boss",
+  sbire: "shop/images/npcs/trooper", "sbire seul": "shop/images/npcs/trooper", guardian: "shop/images/npcs/tier_1_boss", walker: "shop/images/npcs/tier_2_boss",
   patron: "shop/images/npcs/patron", shrine: "shop/images/npcs/shield_generator", monstre: "shop/images/npcs/neutral_bot",
   t1: "shop/images/getting_started/map_t1", t2: "shop/images/getting_started/map_t2",
   rejuvenator: "shop/images/getting_started/map_rejuv", orbe: "shop/images/guide/orb_icon",
@@ -20,7 +20,8 @@ const PHOTOS = {
   "petite pièce": ["EM2ekxpxz60", 1, 33, 17, 45, "J Vo"], "deux machines": ["TYk1kx_rK0w", 2, 6, 10, 55, "V3sr"],
   "machine": ["XQ9Me39F8Fw", 1, 20, 11, 57, "Djinnsenng Games", [54, 11, 24]], "égouts": ["5KYooN40m7c", 1, 20, 2, 78, "Nolker Deadlock", [68, 42, 32]],
   barricade: ["dvs92LW8T_I", 1, 30, 4, 69, "Metro Deadlock"], avenue: ["gu0o5zaY1Ac", 1, 38, 20, 48, "Patron Saint"], place: ["lt5Lqi2ShZ4", 2, 56, 14, 44, "Side Quest"], taxi: ["FsN1rnj_VQ0", 1, 50, 12, 38, "Goober70"], boulevard: ["qsa0t5AdJKA", 3, 31, 13, 47, "Midknight"],
-  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["-PNzXND-Vd0", 1, 26, 22, 45, "2Retry"],
+  vague: ["DbunQheCEKg", 3, 20, 8, 56, "Side Quest"], sbire: ["DbunQheCEKg", 3, 14, 31, 22, "Side Quest", [30, 38, 7]], ivy: ["BV0x6QGkPcg", 2, 18, 14, 38, "Salendurrella"], renfort: ["L_yU-0kb24g", 2, 66, 20, 32, "Shotty"], rue: ["QMXSA11WOAg", 2, 31, 20, 50, "TheBrakeTrain"], mur: ["QMXSA11WOAg", 1, 22, 12, 56, "TheBrakeTrain"], "lane violet": ["lz40rN-cGrY", 3, 30, 13, 44, "3 Minute Deadlock"], "living ink": ["T0jI9Uk95Qc", 3, 28, 14, 42, "Deadlock Pro Gameplay"],
+  poussee: ["gxg1i2Cj4RA", 3, 18, 13, 50, "Cat In A Cauldron"],
   couloir: ["qsa0t5AdJKA", 1, 30, 12, 48, "Midknight"], angle: ["ls2P06a74HU", 2, 26, 10, 42, "Leif"], terrasse: ["D8PiCCqQo5g", 3, 21, 10, 50, "Leif"],
   walker: ["DEAb-LfSXq0", 2, 60, 12, 39, "Sensu", [66, 14, 30]],
   "sous le guardian": ["cz3vBILDWMI", 3, 27, 19, 50, "Midknight"], toit: ["AOprsvGL9Ag", 1, 14, 12, 70, "DuckFilms"],
@@ -80,8 +81,15 @@ function ecarter(points, mini) {
   }
   return points;
 }
+// La même scène vue par l'autre équipe : les pions ne bougent pas à l'écran, la carte tourne dessous.
+function retourner(s) {
+  const points = (liste, de) => liste?.map(p => p.map((v, i) => i >= de && i < de + 2 ? 1 - v : v));
+  return {...s, vue: [1 - s.vue[0], 1 - s.vue[1], s.vue[2]], pions: points(s.pions, 1), zones: points(s.zones, 1), textes: points(s.textes, 0), numeros: points(s.numeros, 0), tombees: points(s.tombees, 0),
+    fleches: s.fleches?.map(([genre, ...p]) => [genre, ...p.map(v => 1 - v)]), barres: s.barres?.map(p => p.map(v => typeof v === "number" ? 1 - v : v))};
+}
 // Une scène : un bout de la vraie carte (vue : centre et largeur), ou un décor.
 function scene(s, ctx) {
+  if (ctx.sol === 1 && s.vue) { s = retourner(s); ctx = {...ctx, equipe: 1}; }
   // Un conseil à deux héros nommés : si tu joues celui dessiné en allié, « TOI » change de place.
   if (s.pions?.some(p => p[0] === "toi" && p[3] && p[3] !== ctx.heros) && s.pions.some(p => p[0] === "allie" && p[3] === ctx.heros)) {
     const echange = x => x.map(([genre, ...p]) => [genre.replace(/toi|allie/, q => q === "toi" ? "allie" : "toi"), ...p]);

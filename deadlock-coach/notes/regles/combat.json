@@ -48,11 +48,11 @@
  },
  {
   "titre": "Achète l'objet qui répond à ton problème",
-  "quoi_faire": "Dégâts d'arme : Metal Skin. Beaucoup de contrôles : Counterspell. Saignement ou brûlure : Dispel Magic. Héros mobile : Slowing Hex.",
+  "quoi_faire": "Regarde ce qui te tue le plus, puis achète l'objet qui y répond.",
   "erreur": "Suivre le même build à chaque partie.",
   "pour": ["morts"],
   "sources": [{"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 93}, {"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 2285}, {"titre": "10 Tips Paradox (Ando)", "video": "OBudvZQlCpc", "seconde": 321}],
-  "details": "Regarde dans le détail des dégâts reçus si ce sont les armes ou l'esprit qui te tuent.",
+  "details": "Le bilan de chaque partie te le montre, dans « Ce qui t'a fait mal ».",
   "groupe": "Achats",
   "schema": {"type": "choix", "lignes": [["signe balle", "Dégâts d’arme", "Metal Skin", "Metal Skin"], ["signe eclair", "Beaucoup de contrôles", "Counterspell", "Counterspell"], ["signe flamme", "Saignement ou brûlure", "Dispel Magic", "Dispel Magic"], ["signe vitesse", "Héros très mobile", "Slowing Hex", "Slowing Hex"]]}
  },
@@ -63,7 +63,7 @@
   "pour": [],
   "sources": [{"titre": "How to Position (Midknight)", "video": "c32x_V3a6qk", "seconde": 1455}],
   "groupe": "Pendant le combat",
-  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "photo": "ivy", "pions": [["toi", 24, 56], ["ennemi", 56, 22, "Ivy"]], "fleches": [["ennemi", 50, 28, 31, 49]]}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "photo": "couloir", "pions": [["toi", 20, 50]], "textes": [[62, 60, "Dans un bâtiment", "bien"]]}]},
+  "schema": {"type": "scenes", "scenes": [{"ton": "mal", "legende": "Dehors, elle lâche quelqu’un sur toi.", "photo": "ivy", "pions": [["toi", 14, 50], ["ennemi", 82, 18, "Ivy"]], "fleches": [["ennemi", 73, 22, 24, 44]], "textes": [[60, 64, "Dehors", "mal"]]}, {"ton": "bien", "legende": "À l’intérieur, elle ne peut plus t’atteindre.", "photo": "couloir", "pions": [["toi", 20, 50]], "textes": [[62, 60, "Dans un bâtiment", "bien"]]}]},
   "quand": [{"tueur": ["Ivy"], "minute": [8, null]}]
  },
  {

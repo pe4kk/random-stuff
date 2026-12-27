@@ -55,9 +55,9 @@ Garde un dash pour fuir. Fais des dashs simples au sol plutôt que des doubles s
 
 ## 6. Achète l'objet qui répond à ton problème
 
-Dégâts d'arme : Metal Skin. Beaucoup de contrôles : Counterspell. Saignement ou brûlure : Dispel Magic. Héros mobile : Slowing Hex.
+Regarde ce qui te tue le plus, puis achète l'objet qui y répond.
 
-**Détails :** Regarde dans le détail des dégâts reçus si ce sont les armes ou l'esprit qui te tuent.
+**Détails :** Le bilan de chaque partie te le montre, dans « Ce qui t'a fait mal ».
 
 **Erreur fréquente :** Suivre le même build à chaque partie.
 

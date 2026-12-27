@@ -4,7 +4,7 @@
 
 - Analyse automatique de chaque partie, profil, objectif sur 5 parties, tournant des défaites.
 - Pop-up à chaque mort, environ 35 secondes après.
-- 59 conseils tirés de vidéos, chacun avec un schéma sur la vraie carte ou avec de vraies images du jeu.
+- 61 conseils tirés de vidéos, chacun avec un schéma sur la vraie carte ou avec de vraies images du jeu.
 - Pour chaque mort : l'endroit, qui était autour, la cause principale, le conseil qui y répond.
 - Après la partie : ce qui a fait mal, d'où viennent les souls, courbe comparée aux coéquipiers, avance de l'équipe.
 - Page Violet provisoire : ses compétences, tes chiffres avec Violet et trois conseils généraux.
